@@ -1,7 +1,7 @@
 import reactRenderer from "@astrojs/react/server.js";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import type { APIContext } from "astro";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { createApi } from "../../src/lib/api.ts";
 import SearchPage from "../../src/pages/fi/etsi.astro";
 import { GET } from "../../src/pages/fi/etsi.json.ts";

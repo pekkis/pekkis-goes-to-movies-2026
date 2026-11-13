@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { hitDetail, hitPath, hitWhen, queryOf } from "../../src/lib/film-search.ts";
 import { screening } from "../fixtures.ts";
 

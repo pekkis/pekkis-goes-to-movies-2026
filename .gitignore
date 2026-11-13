@@ -15,3 +15,5 @@ dist/
 .astro/
 
 docs/interviews
+
+.vitest/
