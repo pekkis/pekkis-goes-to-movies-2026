@@ -99,6 +99,7 @@ export const listScreenings = async (
       "l.year as listingYear",
       "l.runtimeMinutes as listingRuntime",
       "l.rating as listingRating",
+      "l.genres as listingGenres",
       "f.titleFi as filmTitleFi",
       "f.titleEn as filmTitleEn",
       "f.originalTitle as filmOriginalTitle",
@@ -106,6 +107,7 @@ export const listScreenings = async (
       "f.runtimeMinutes as filmRuntime",
       "f.rating as filmRating",
       "f.posterPath as filmPosterPath",
+      "f.genres as filmGenres",
     ])
     .select((eb) =>
       jsonArrayFrom(

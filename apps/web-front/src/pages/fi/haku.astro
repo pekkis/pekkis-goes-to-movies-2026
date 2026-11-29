@@ -3,7 +3,8 @@ import { LocateButton } from "../../components/LocateButton.tsx";
 import { SearchForm } from "../../components/SearchForm.tsx";
 import { SearchResults } from "../../components/SearchResults.tsx";
 import Base from "../../layouts/Base.astro";
-import { loadSearchPage, searchPageTitle } from "../../lib/search.ts";
+import { selectionFromParams, toProps } from "../../lib/facets.ts";
+import { foundFilmLabel, loadSearchPage, searchPageTitle } from "../../lib/search.ts";
 import { fi } from "../../lib/text.ts";
 import { programmeToday } from "@pgtm/model/time";
 import { sprinkles } from "../../styles/sprinkles.css.ts";
@@ -31,15 +32,17 @@ const placeName = page.place?.kind === "city" ? page.place.name : fi.myLocation;
         {page.params.film && (
           <p class={sprinkles({ marginBottom: "sm" })}>
             {page.films.length
-              ? `${fi.filmsFound}: ${page.films.map((f) => f.title).join(", ")}`
+              ? `${fi.filmsFound}: ${page.films.map(foundFilmLabel).join(", ")}`
               : fi.noFilmFound(page.params.film)}
           </p>
         )}
+        {page.films.length > 1 && <p class={sprinkles({ marginBottom: "sm" })}>{fi.filmsFoundFuzzy}</p>}
         <SearchResults
           client:idle
           screenings={page.screenings}
           distances={page.distances}
           providers={page.providers}
+          selection={toProps(selectionFromParams(Astro.url.searchParams))}
           now={Astro.locals.now.toString()}
         />
       </>

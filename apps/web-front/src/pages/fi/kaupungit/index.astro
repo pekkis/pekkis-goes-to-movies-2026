@@ -1,0 +1,21 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { listVenues } from "../../../lib/api.ts";
+import { citiesOf } from "../../../lib/cities.ts";
+import { fi } from "../../../lib/text.ts";
+import { sprinkles } from "../../../styles/sprinkles.css.ts";
+
+// Every city with a cinema, alphabetically, with how many cinemas it has. The nav's
+// "Kaupungit" leads here; it used to lead to the front page's list (focus group, 2026-11-10).
+const venues = await listVenues(Astro.locals.api);
+const counts = Map.groupBy(venues, (v) => v.city);
+const cities = citiesOf(venues);
+---
+
+<Base title={fi.cities}>
+  <h1 class={sprinkles({ marginBottom: "sm" })}>{fi.cities}</h1>
+  <p class={sprinkles({ marginBottom: "md" })}>{fi.citiesIntro(cities.length)}</p>
+  <ul role="list" class={sprinkles({ display: "flex", flexWrap: "wrap", gap: "sm" })}>
+    {cities.map((c) => <li><a href={`/fi/kaupungit/${c.slug}`}>{c.name}</a> ({fi.venueCount(counts.get(c.name)?.length ?? 0)})</li>)}
+  </ul>
+</Base>

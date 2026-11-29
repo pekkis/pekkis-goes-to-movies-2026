@@ -97,6 +97,10 @@ if (res.ok) {
 }
 ```
 
+**The film search** (`/v1/films/search`, `SearchHit`) gives each hit its `nextShowing` (first programme day from today on) and `lastShowing` (latest before today; history from 2026-10-09), null when none, and lists films with something coming first, then by match score. Since 2026-11-29, for the website's film search box and the mobile app; the MCP's `find_film` passes the same dates on.
+
+**A film in a screening** (`FilmSummary`) carries `genres` since 2026-11-29: TMDB's Finnish genres for a matched film, the cinema's own for an unmatched listing (often none). Added for the website's genre facet; an additive change, so existing clients are unaffected.
+
 ## Attribution (required in every client UI)
 
 - **Ratings are opt-in in the UI:** `ratings` is always in the data, but some people do not want to know critics' verdicts before seeing a film. Show scores only when the user asks (a toggle, or a score filter), as the CLI does.

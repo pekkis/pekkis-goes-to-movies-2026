@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseBbox } from "../../src/api/params.ts";
 import { toHelsinkiIso } from "@pgtm/model/time";
 import { toFilmSummary } from "../../src/queries/common.ts";
+import { upcomingFirst } from "../../src/queries/films.ts";
 import { decodeCursor, encodeCursor } from "../../src/queries/screenings.ts";
 
 describe("toHelsinkiIso", () => {
@@ -49,6 +50,7 @@ describe("toFilmSummary", () => {
     listingYear: null,
     listingRuntime: null,
     listingRating: null,
+    listingGenres: ["Draama"],
     filmTitleFi: null,
     filmTitleEn: null,
     filmOriginalTitle: null,
@@ -56,9 +58,34 @@ describe("toFilmSummary", () => {
     filmRuntime: null,
     filmRating: null,
     filmPosterPath: null,
+    filmGenres: null,
   };
+
+  it("carries genres: TMDB's for a film, the cinema's for a listing (2026-11-29)", () => {
+    expect(toFilmSummary(unmatched).genres).toEqual(["Draama"]);
+    expect(
+      toFilmSummary({ ...unmatched, filmId: "tmdb:1", filmGenres: ["Kauhu", "Trilleri"] }).genres,
+    ).toEqual(["Kauhu", "Trilleri"]);
+  });
 
   it("titles a Swedish-only listing in Swedish, not by its id", () => {
     expect(toFilmSummary(unmatched).title).toBe("BORTGLÖMDA ÖN");
+  });
+});
+
+describe("upcomingFirst", () => {
+  it("puts films with something coming first, each group in its own order (2026-11-29)", () => {
+    const hits = [
+      { id: "old namesake", nextShowing: null },
+      { id: "playing", nextShowing: "2026-12-04" },
+      { id: "older", nextShowing: null },
+      { id: "also playing", nextShowing: "2026-11-30" },
+    ];
+    expect(upcomingFirst(hits).map((h) => h.id)).toEqual([
+      "playing",
+      "also playing",
+      "old namesake",
+      "older",
+    ]);
   });
 });

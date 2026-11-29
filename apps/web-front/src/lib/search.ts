@@ -194,6 +194,16 @@ export const loadSearchPage = async (
 };
 
 /**
+ * A found film as the search page lists it: with its original title when that differs, so
+ * a fuzzy hit says why it came up ("Sysimetsä (Wildwood)" for "wild ho", 2026-11-29).
+ */
+export const foundFilmLabel = (film: Pick<FilmSummary, "title" | "originalTitle">): string =>
+  film.originalTitle &&
+  film.originalTitle.toLocaleLowerCase("fi") !== film.title.toLocaleLowerCase("fi")
+    ? `${film.title} (${film.originalTitle})`
+    : film.title;
+
+/**
  * The search page's title: what was searched for, so a tab, a bookmark or a shared link
  * says it ("Haku: Lapin sota · Tampere, enintään 25 km · pe 23.10.–su 25.10.").
  */

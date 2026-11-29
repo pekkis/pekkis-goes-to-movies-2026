@@ -37,6 +37,7 @@ export type FilmColumns = {
   listingYear: number | null;
   listingRuntime: number | null;
   listingRating: string | null;
+  listingGenres: string[];
   filmTitleFi: string | null;
   filmTitleEn: string | null;
   filmOriginalTitle: string | null;
@@ -44,6 +45,7 @@ export type FilmColumns = {
   filmRuntime: number | null;
   filmRating: string | null;
   filmPosterPath: string | null;
+  filmGenres: string[] | null;
 };
 
 /**
@@ -68,6 +70,7 @@ export const toFilmSummary = (r: FilmColumns): z.infer<typeof FilmSummary> =>
         runtimeMinutes: r.filmRuntime ?? r.listingRuntime,
         rating: r.filmRating ?? r.listingRating,
         posterUrl: posterUrl(r.filmPosterPath),
+        genres: r.filmGenres ?? [],
         ratings: sortRatings(r.ratings),
       }
     : {
@@ -86,5 +89,6 @@ export const toFilmSummary = (r: FilmColumns): z.infer<typeof FilmSummary> =>
         runtimeMinutes: r.listingRuntime,
         rating: r.listingRating,
         posterUrl: null,
+        genres: r.listingGenres,
         ratings: [],
       };

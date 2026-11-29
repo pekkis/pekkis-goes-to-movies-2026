@@ -86,6 +86,8 @@ export const FilmSummary = z
     runtimeMinutes: z.number().int().nullable(),
     rating: nullableString.openapi({ example: "K-12" }),
     posterUrl: nullableString,
+    /** TMDB's genres in Finnish for a film; the cinema's own for an unmatched listing. */
+    genres: z.array(z.string()),
     /** Rotten Tomatoes, Metacritic, IMDb, TMDB, in that order; only those that exist. */
     ratings: z.array(Rating),
   })
@@ -184,7 +186,14 @@ export const Series = z
   .openapi("Series");
 
 export const SearchHit = z
-  .object({ score: z.number().openapi({ example: 0.83 }), film: FilmSummary })
+  .object({
+    score: z.number().openapi({ example: 0.83 }),
+    film: FilmSummary,
+    /** Its first programme day from today on; null when nothing is coming. */
+    nextShowing: nullableString.openapi({ example: "2026-12-04" }),
+    /** Its latest programme day before today; null when it has not played (history: 2026-10-09 on). */
+    lastShowing: nullableString.openapi({ example: "2026-11-12" }),
+  })
   .openapi("SearchHit");
 
 export const Health = z.object({ ok: z.boolean(), db: z.boolean() }).openapi("Health");

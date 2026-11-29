@@ -3,9 +3,11 @@ import {
   applySelection,
   facetCounts,
   NOTHING_CHECKED,
+  selectionFromParams,
   setAll,
   timeSlot,
   toggle,
+  withSelection,
   type Selection,
 } from "../../src/lib/facets.ts";
 import { screening } from "../fixtures.ts";
@@ -24,12 +26,21 @@ describe("timeSlot", () => {
   });
 });
 
-const film = (id: string, title: string) => ({ ...screening().film, id, title });
+const film = (id: string, title: string, genres = ["Draama"]) => ({
+  ...screening().film,
+  id,
+  title,
+  genres,
+});
 const venue = (id: string, name: string) => ({ id, name, city: "Tampere", geo: null });
 
 // Plevna: Digger 18.00, Lapin sota 21.15; Atlas: Lapin sota 13.00.
 const SHOWS = [
-  screening({ id: "1", venue: venue("plevna", "Plevna"), film: film("digger", "Digger") }),
+  screening({
+    id: "1",
+    venue: venue("plevna", "Plevna"),
+    film: film("digger", "Digger", ["Kauhu", "Komedia"]),
+  }),
   screening({
     id: "2",
     startsAt: "2026-10-13T21:15:00+03:00",
@@ -49,6 +60,7 @@ const select = (over: Partial<Record<keyof Selection, string[]>>): Selection =>
     slots: new Set(over.slots ?? []),
     venues: new Set(over.venues ?? []),
     films: new Set(over.films ?? []),
+    genres: new Set(over.genres ?? []),
   }) as Selection;
 
 describe("applySelection", () => {
@@ -62,6 +74,9 @@ describe("applySelection", () => {
     expect(ids(select({ venues: ["plevna"], films: ["lapin"] }))).toEqual(["2"]);
     expect(ids(select({ slots: ["afternoon", "late"] }))).toEqual(["2", "3"]);
     expect(ids(select({ venues: ["atlas"], slots: ["evening"] }))).toEqual([]);
+    // A film of any checked genre (2026-11-29).
+    expect(ids(select({ genres: ["Kauhu"] }))).toEqual(["1"]);
+    expect(ids(select({ genres: ["Komedia", "Draama"] }))).toEqual(["1", "2", "3"]);
   });
 });
 
@@ -73,6 +88,8 @@ describe("facetCounts", () => {
     // Venues still count every venue, so another can be added.
     expect(Object.fromEntries(counts.venues)).toEqual({ plevna: 2, atlas: 1 });
     expect(Object.fromEntries(counts.slots)).toEqual({ evening: 1, late: 1 });
+    // A film counts under each of its genres.
+    expect(Object.fromEntries(counts.genres)).toEqual({ Kauhu: 1, Komedia: 1, Draama: 1 });
   });
 });
 
@@ -91,5 +108,31 @@ describe("setAll", () => {
     const chain = setAll(some, "venues", ["plevna", "atlas"], true);
     expect([...chain.venues].toSorted()).toEqual(["atlas", "niagara", "plevna"]);
     expect([...setAll(chain, "venues", ["plevna", "atlas"], false).venues]).toEqual(["niagara"]);
+  });
+});
+
+describe("the selection in the address (2026-11-29)", () => {
+  it("writes the facets in Finnish beside the form's own parameters, and reads them back", () => {
+    const selection = select({
+      slots: ["evening", "late"],
+      venues: ["finnkino:venue:1100"],
+      genres: ["Kauhu"],
+    });
+    const params = withSelection(
+      new URLSearchParams("kaupunki=tampere&paiva=2026-11-29"),
+      selection,
+    );
+    expect(params.toString()).toBe(
+      "kaupunki=tampere&paiva=2026-11-29&aika=ilta&aika=myohaan&teatteri=finnkino%3Avenue%3A1100&genre=Kauhu",
+    );
+    expect(selectionFromParams(params)).toEqual(selection);
+  });
+
+  it("drops what nothing is checked for, and ignores unknown time slots", () => {
+    const params = withSelection(new URLSearchParams("aika=ilta&genre=Kauhu"), NOTHING_CHECKED);
+    expect(params.toString()).toBe("");
+    expect(selectionFromParams(new URLSearchParams("aika=keskiyo&aika=aamu")).slots).toEqual(
+      new Set(["morning"]),
+    );
   });
 });

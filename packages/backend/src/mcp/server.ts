@@ -111,8 +111,9 @@ export const createMcpServer = (db: Kysely<DB>): McpServer => {
     {
       title: "Find a film",
       description:
-        "Fuzzy-search films showing in Finnish cinemas by any title (Finnish, Swedish, " +
-        "English, original); typos are fine. Returns film ids for whats_on.",
+        "Fuzzy-search films in Finnish cinemas by any title (Finnish, Swedish, English, " +
+        "original); typos are fine. Films with screenings coming first, each with its " +
+        "next_showing date; past films with their last_showing. Returns film ids for whats_on.",
       inputSchema: {
         query: z
           .string()
@@ -127,7 +128,7 @@ export const createMcpServer = (db: Kysely<DB>): McpServer => {
       const hits = await searchFilmSummaries(db, query, 8);
       const details = await Promise.all(hits.map(({ film }) => getFilm(db, film.id)));
       return json({
-        films: hits.map(({ film }, i) => ({
+        films: hits.map(({ film, nextShowing, lastShowing }, i) => ({
           id: film.id,
           title: film.title,
           ...(film.originalTitle && { original_title: film.originalTitle }),
@@ -138,6 +139,8 @@ export const createMcpServer = (db: Kysely<DB>): McpServer => {
           ...(film.runtimeMinutes && { runtime_minutes: film.runtimeMinutes }),
           ...(film.rating && { age_rating: film.rating }),
           ...(film.isEvent && { event: true }),
+          ...(nextShowing && { next_showing: nextShowing }),
+          ...(!nextShowing && lastShowing && { last_showing: lastShowing }),
           ...(include_ratings && {
             ratings: film.ratings.map((r) => `${r.source}: ${r.display}`),
           }),

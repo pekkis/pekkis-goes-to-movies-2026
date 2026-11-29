@@ -41,6 +41,7 @@ export const screening = (over: Partial<Screening> = {}): Screening => ({
     runtimeMinutes: 100,
     rating: "K-7",
     posterUrl: null,
+    genres: ["Animaatio", "Perhe"],
     ratings: [],
   },
   projection: "digital",

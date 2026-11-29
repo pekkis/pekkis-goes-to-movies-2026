@@ -15,8 +15,12 @@ const NON_ISO: Record<string, Lang> = {
   dk: "da",
   cz: "cs",
   gr: "el",
-  // Hebrew's withdrawn ISO code.
+  // Korea's code, though "kr" is also ISO 639-1 for Kanuri, which no cinema here shows:
+  // BioRex's "KR" for the Korean film Hope (2026-11-29).
+  kr: "ko",
+  // Withdrawn ISO codes: Hebrew's, and Indonesian's (Kino Aurora, 2026-11-29).
   iw: "he",
+  in: "id",
 };
 
 /** ICU's language names: a two-letter code without one is not a language. */
