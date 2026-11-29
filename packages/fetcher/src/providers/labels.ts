@@ -104,6 +104,8 @@ export const LABELS: Record<string, LabelRule> = {
   "Oopperat ja muut eventit": { tags: ["event-cinema"], event: true },
   // Extras, price
   Tekijävierailu: { tags: ["guest"] },
+  // "Kyllä isä osaa Espanjassa TEKIJÄVIERAILULLA" (Kino Lumo, Kino Piispanristi, 2026-11-29).
+  Tekijävierailulla: { tags: ["guest"] },
   // A daytime screening: the time says it already (Kino Juha, 2026-11-24).
   Päivänäytös: {},
   // English subtitles, which BioRex's own field states too (2026-11-24).

@@ -66,12 +66,23 @@
   "european-cinema-night": {
     "name": "European Cinema Night",
     "kind": "festival",
+    "aliases": ["European Cinema Night -erikoisnäytös"],
     "note": "Europa Cinemas' night of European films in member cinemas, early December (Cinema Niagara, 2026-11-24)."
   },
   "european-arthouse-cinema-day": {
     "name": "European Arthouse Cinema Day",
     "kind": "festival",
     "note": "CICAE's day of arthouse cinemas, in November (Cinema Niagara, 2026-11-19)."
+  },
+  "ekenas-filmfest": {
+    "name": "Ekenäs Filmfest",
+    "kind": "festival",
+    "note": "A film festival in Ekenäs (Raseborg) at Bio Forum (2026-11-29)."
+  },
+  "dokumentti-kino": {
+    "name": "Dokumentti Kino",
+    "kind": "strand",
+    "note": "Korjaamo Kino's documentary strand (2026-11-29)."
   },
   "neulekino": {
     "name": "Neulekino",

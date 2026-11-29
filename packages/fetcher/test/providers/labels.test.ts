@@ -96,6 +96,28 @@ describe("splitTitleLabels", () => {
 });
 
 describe("splitTitlePrefix", () => {
+  it.each([
+    [
+      "European Cinema Night: The Act of Killing",
+      "The Act of Killing",
+      { series: "European Cinema Night" },
+    ],
+    [
+      "European Cinema Night -erikoisnäytös: Flow",
+      "Flow",
+      { series: "European Cinema Night -erikoisnäytös" },
+    ],
+    ["Ekenäs Filmfest: Minotaur", "Minotaur", { series: "Ekenäs Filmfest" }],
+    ["Dokumentti Kino: COLOMBIA IN MY ARMS", "COLOMBIA IN MY ARMS", { series: "Dokumentti Kino" }],
+    [
+      "Kyllä isä osaa Espanjassa TEKIJÄVIERAILULLA",
+      "Kyllä isä osaa Espanjassa",
+      { tags: ["guest"] },
+    ],
+  ])("splits %s (2026-11-29)", (raw, title, rule) => {
+    expect(splitTitlePrefix(raw, COMMON_TITLE_PREFIXES)).toMatchObject({ title, rule });
+  });
+
   it("takes a whole title that is a label, but not a series name alone (2026-10-30)", () => {
     const rules = { "Knitting Cinema": { series: "Neulekino", event: true } };
     expect(splitTitlePrefix("Knitting Cinema!", rules)).toEqual({
