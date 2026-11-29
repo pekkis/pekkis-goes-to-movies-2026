@@ -67,6 +67,13 @@ describe("parseAlatalo: Movie Company Alatalo", () => {
     expect(titled(result).some((r) => r.at.startsWith("2026-10-24"))).toBe(false);
   });
 
+  it('reads a year after a space: "Lauantaina 2.1 2027" (2026-11-29)', () => {
+    const spaced = html.replace("Lauantaina 24.10", "Lauantaina 24.10 2026");
+    const result = parseAlatalo(snapshot(spaced), ALATALO);
+    expect(result.warnings).toEqual([]);
+    expect(titled(result)).toEqual(titled(batch));
+  });
+
   it("places nothing under a weekday that fits no date", () => {
     const wrong = html.replace("Lauantaina 24.10", "Perjantaina 24.10");
     const result = parseAlatalo(snapshot(wrong), ALATALO);

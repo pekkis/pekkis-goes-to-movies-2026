@@ -104,6 +104,23 @@ describe("parseHamina", () => {
     ).toMatchObject({ amountCents: 800 });
   });
 
+  it("reads a note after the time through the labels, and skips dated prose (2026-11-29)", () => {
+    const html = HTML.replace(
+      "Pe 16.10. Klo 19:15<br />",
+      "Pe 16.10. Klo 19:15 (Vapaa pääsy, Pelastakaa lapset ry)<br />" +
+        "Lauantaina 16.10.2026 kello 19.15 popcornit ja pillimehu.<br />",
+    ).replace("La 17.10. Klo 17:00<br />", "La 17.10. Klo 17:00 (Ennakkonäytös)<br />");
+    const result = parseHamina(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    expect(result.screenings).toHaveLength(batch.screenings.length);
+    const at = (startsAt: string) => result.screenings.find((s) => s.startsAt === startsAt)!;
+    const free = at("2026-10-16T19:15:00+03:00");
+    expect(free.tags).toContain("free");
+    expect(free.price).toBeUndefined();
+    expect(free.unmappedLabels).toEqual(["note:Pelastakaa lapset ry"]);
+    expect(at("2026-10-17T17:00:00+03:00").tags).toContain("preview");
+  });
+
   it("places nothing when the weekday does not fit the date", () => {
     const wrong = HTML.replace(/Ke\s+14\.10\.\s+Klo\s+17:00/, "Ti 14.10. Klo 17:00");
     const result = parseHamina(snapshot({ html: wrong }), SITE);

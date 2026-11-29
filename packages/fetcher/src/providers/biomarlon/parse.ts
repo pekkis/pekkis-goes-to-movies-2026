@@ -26,6 +26,8 @@ const ROW =
   /^(Ensi-ilta\s+)?(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.?\s+(\d{1,2})[.:](\d{2})$/i;
 /** A screening row without a time ("Ensi-ilta pe 23.10.", "Tulossa"): announced, not yet on. */
 const UNTIMED = /^(?:Ensi-ilta\s+)?(?:(?:ma|ti|ke|to|pe|la|su)\s+\d{1,2}\.\d{1,2}\.?|Tulossa)$/i;
+/** A heading that claims to be a showing: a weekday first, or a time. A prize draw is prose (2026-11-29). */
+const SHOWING = /^(?:Ensi-ilta\s+)?(?:ma|ti|ke|to|pe|la|su)\s+\d|\b\d{1,2}[.:]\d{2}\b/i;
 /** "(ke 21.10. 10:00 yksityisnäytös)": a private screening. */
 const PRIVATE = /yksityisnäytös/i;
 /** The facts: "-S- 1 t 25 min 14 €", "K-7/4 1 t 40 min 13 €", "-S- 1 t 13 €", "0 €". */
@@ -83,7 +85,7 @@ export const parseBioMarlon = (raw: BioMarlonRawSnapshot, site: BioMarlonSite): 
       .toArray()
       .flatMap((h) => eachStartTime(plainText($(h).text())));
     for (const line of lines) {
-      if (PRIVATE.test(line) || UNTIMED.test(line)) {
+      if (PRIVATE.test(line) || UNTIMED.test(line) || !SHOWING.test(line)) {
         continue;
       }
       const m = line.match(ROW);

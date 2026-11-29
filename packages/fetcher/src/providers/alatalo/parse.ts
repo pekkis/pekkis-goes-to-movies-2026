@@ -15,8 +15,8 @@ import type { AlataloSite } from "./sites.ts";
 
 /** Weekdays by their first two letters: the words are often misspelt past those. */
 const WEEKDAYS = ["ma", "ti", "ke", "to", "pe", "la", "su"];
-/** "Lauantaina 17.10", "Sunnuntaina 1.11", "Tiistaina 2.1.2024". */
-const DATE = /^([a-zäö]{5,}?)\s+(\d{1,2})\.(\d{1,2})\.?(?:(\d{4}))?\.?$/i;
+/** "Lauantaina 17.10", "Sunnuntaina 1.11", "Tiistaina 2.1.2024", "Lauantaina 2.1 2027" (2026-11-29). */
+const DATE = /^([a-zäö]{5,}?)\s+(\d{1,2})\.(\d{1,2})\.?(?:\s*(\d{4}))?\.?$/i;
 /** "Klo 14.00 Title", "Klo 13.00", "16.30 Title", "Kl 18.00 Title". */
 const ROW = /^(?:kl(?:o)?\.?\s*)?(\d{1,2})[.:](\d{2})!?(?:\s+(.*))?$/i;
 /** A rating marker closing a title: "-k16/13-", "k16/13", "-s-", "-k6/13". */

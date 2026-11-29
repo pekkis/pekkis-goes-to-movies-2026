@@ -9,7 +9,14 @@ import {
 import { dateWindow, helsinkiShowTime, nearestDate } from "@pgtm/model/time";
 import { load } from "cheerio";
 import { own } from "../../lib/records.ts";
-import { COMMON_TITLE_PREFIXES, ruleFor, splitTitlePrefix, splitVersion } from "../labels.ts";
+import {
+  COMMON_TITLE_PREFIXES,
+  findLabel,
+  LABELS,
+  ruleFor,
+  splitTitlePrefix,
+  splitVersion,
+} from "../labels.ts";
 import { byStartThenId, finnishRating, plainText, slugify, toCents } from "../parsing.ts";
 import { providerOf, toVenue } from "../sites.ts";
 import type { HaminaRawSnapshot } from "./fetch.ts";
@@ -21,6 +28,10 @@ const ROW =
   /^(Ma|Ti|Ke|To|Pe|La|Su)\s+(\d{1,2})\.(\d{1,2})\.{0,2}\s+Klo\s+(\d{1,2})[:.](\d{2})(?:\s*[|(]?\s*(?:Liput\s+)?(\d{1,3}(?:[.,]\d{1,2})?)\s*€\s*\)?)?$/i;
 /** A known label in place of the weekday: "Neulontanäytös 6.11. Klo 18:00" (2026-11-08). */
 const LABELLED = /^(.+?)\s+(\d{1,2})\.(\d{1,2})\.{0,2}\s+Klo\s+(\d{1,2})[:.](\d{2})$/i;
+/** A note after the time: "Ti 15.12. Klo 21:00 (Ennakkonäytös)", "(Vapaa pääsy, Pelastakaa lapset ry)" (2026-11-29). */
+const NOTE = /^(.+?\bKlo\s+\d{1,2}[:.]\d{2})\s*\(([^)€]+)\)$/i;
+/** A line that claims to be a showing: a weekday first, or a time. Prose with a date is not one. */
+const SHOWING = /^(?:Ma|Ti|Ke|To|Pe|La|Su)\s|\bKlo\s+\d/i;
 /** "1 h 57 min", "1 t 28 min" */
 const DURATION = /^(?:(\d+)\s*[ht])?\s*(\d+)\s*min$/i;
 /** One plain amount: "11€". A range or "alkaen" settles nothing. */
@@ -90,12 +101,16 @@ export const parseHamina = (raw: HaminaRawSnapshot, site: HaminaSite): ProviderB
     for (const p of paragraphs.slice(1)) {
       for (const row of lines($(p).html())) {
         // A line without a date is prose (a screening's description, 2026-11-08), not a row.
-        if (!row || !/\d{1,2}\.\d{1,2}\./.test(row)) {
+        if (!row || !/\d{1,2}\.\d{1,2}\./.test(row) || !SHOWING.test(row)) {
           continue;
         }
-        const labelled = row.match(LABELLED);
+        const noted = row.match(ROW) ? null : row.match(NOTE);
+        const noteParts = noted ? noted[2]!.split(/\s*,\s*/).filter(Boolean) : [];
+        const noteRules = noteParts.map((n) => findLabel(n, prefixRules, LABELS));
+        const line = noted ? noted[1]! : row;
+        const labelled = line.match(LABELLED);
         const rowRule = labelled ? ruleFor(prefixRules, labelled[1]!) : undefined;
-        const m = row.match(ROW) ?? (rowRule ? labelled : null);
+        const m = line.match(ROW) ?? (rowRule ? labelled : null);
         const date = m ? nearestDate(Number(m[2]), Number(m[3]), raw.from) : undefined;
         const weekday = date ? WEEKDAYS[Temporal.PlainDate.from(date).dayOfWeek - 1] : undefined;
         const start =
@@ -130,8 +145,15 @@ export const parseHamina = (raw: HaminaRawSnapshot, site: HaminaSite): ProviderB
             kind: rule?.event ? "event" : "film",
           });
         }
-        // A price on the row is that showing's ("(Liput 8€)"); otherwise the film's.
-        const price = !rowRule && m[6] ? toCents(m[6], { zeroIsFree: false }) : filmPrice;
+        const noteTags = noteRules.flatMap((r) => r?.tags ?? []);
+        const noteSeries = noteRules.flatMap((r) => (r?.series ? [r.series] : []));
+        // A price on the row is that showing's ("(Liput 8€)"); otherwise the film's. Free
+        // admission on the row overrides the film's price.
+        const price = noteTags.includes("free")
+          ? undefined
+          : !rowRule && m[6]
+            ? toCents(m[6], { zeroIsFree: false })
+            : filmPrice;
         const sourceId = `${filmKey}-${start.startsAt.slice(0, 16).replace(/[-T:]/g, "")}`;
         const id = makeId(P, "show", sourceId);
         screenings.set(id, {
@@ -150,18 +172,22 @@ export const parseHamina = (raw: HaminaRawSnapshot, site: HaminaSite): ProviderB
           audio: audio ? [audio] : [],
           ...(dubbed !== undefined && { dubbed }),
           subtitles,
-          tags: [...new Set([...(rule?.tags ?? []), ...(rowRule?.tags ?? [])])],
+          tags: [...new Set([...(rule?.tags ?? []), ...(rowRule?.tags ?? []), ...noteTags])],
           series: [
             ...new Set([
               ...(rule?.series ? [rule.series] : []),
               ...(rowRule?.series ? [rowRule.series] : []),
+              ...noteSeries,
             ]),
           ],
           availability: "unknown",
           ...(price !== undefined && { price: { amountCents: price, currency: "EUR" as const } }),
           // Tickets at the door: the cinema's page.
           ticketUrl: site.programme,
-          unmappedLabels: [...unmapped],
+          unmappedLabels: [
+            ...unmapped,
+            ...noteParts.filter((_, i) => !noteRules[i]).map((n) => `note:${n}`),
+          ],
           fetchedAt: raw.fetchedAt,
         });
       }

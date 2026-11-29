@@ -80,6 +80,9 @@ export const parseTervakoski = (
     if (isPrivateBooking(row[3]!)) {
       continue; // a private event: nothing to list, nothing missing
     }
+    if (/^tulossa!?$/i.test(row[3]!.trim())) {
+      continue; // "Klo 19.00 – TULOSSA!": the film is announced later (2026-11-29)
+    }
     const film = row[3]!.match(TITLE);
     const start =
       date &&
