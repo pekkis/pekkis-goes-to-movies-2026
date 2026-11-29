@@ -58,7 +58,8 @@ export const ticketUrl = (showtimeId: string): string =>
   `https://www.finnkino.fi/liput/valitse-paikat/?showtimeId=${encodeURIComponent(showtimeId)}`;
 
 /** Finnkino's own language codes where they are not ISO 639-1 (SE is handled by normalizeLang). */
-const FINNKINO_LANGS: Record<string, Lang> = { tu: "tr", ma: "ml", li: "lt" };
+// "GE": Georgian under the country's code ("georgia", 2026-11-24).
+const FINNKINO_LANGS: Record<string, Lang> = { tu: "tr", ma: "ml", li: "lt", ge: "ka" };
 
 const toLang = (code: string): Lang | undefined =>
   own(FINNKINO_LANGS, code.toLowerCase()) ?? normalizeLang(code);

@@ -33,6 +33,8 @@ export const KINOVISIO_SITES: KinoVisioSite[] = defineSites(KinoVisioSite, [
       "huom! ikäraja": {},
       "toiseksi viimeinen näytös": {},
       "toiseksi viimeinen esitys": {},
+      // The film club, as a note after the title as well as a prefix (2026-11-24).
+      leffaklubi: { series: "Leffaklubi" },
     },
     notes:
       "Run by Versova Puu ry. The Sotkamo cinema (Salmelantie) closed on 22.3.2026; the programme continues in Vuokatti, opened 18.11.2025. Address from the front page. Tickets in the lobby, reservations by phone.",

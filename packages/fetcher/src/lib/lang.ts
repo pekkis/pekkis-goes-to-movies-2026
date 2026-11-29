@@ -128,6 +128,9 @@ const OTHER_NAMES: Record<string, Lang> = {
   latvia: "lv",
   georgia: "ka",
   gruusia: "ka",
+  // Kino Konepaja (2026-11-24).
+  serbia: "sr",
+  albania: "sq",
   jiddiš: "yi",
   jiddish: "yi",
   paštu: "ps",

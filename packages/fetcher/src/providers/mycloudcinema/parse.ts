@@ -37,7 +37,8 @@ export const parseRating = (icon: string | null | undefined): FinnishRating | un
  * "SE", "-" and Cine Mäntsälä's "Suomeksi ja ruotsiksi", "Ruotsiksi", "Ei".
  */
 export const parseSubtitles = (raw: string | null | undefined): Subtitles => {
-  const value = raw?.trim();
+  // "EN tekstitys": English subtitles (Cine Mäntsälä, 2026-11-24).
+  const value = raw?.trim().replace(/\s+tekstitys$/i, "");
   if (!value) {
     return { kind: "unknown" };
   }
@@ -60,17 +61,26 @@ export const parseSubtitles = (raw: string | null | undefined): Subtitles => {
 /** Tokens of `title_extension` that only repeat what audio/dubbing fields already say. */
 const LANGUAGE_TOKENS = new Set(["FI", "SWE", "DUB", "ORIG"]);
 
-/** A whole `title_extension` that is a known label ("Ennakkonäytös!"): the site's, then shared. */
+/** "Leffa & Kaffe - näytös" and "Leffa & Kaffe-näytös" are one label (2026-11-24). */
+const phraseKey = (raw: string) =>
+  raw
+    .trim()
+    .replace(/!+$/, "")
+    .replace(/\s*-\s*/g, "-")
+    .toLowerCase();
+
+/** A `title_extension` phrase that is a known label ("Ennakkonäytös!"): the site's, then shared. */
 const labelRule = (raw: string, site: Record<string, LabelRule>) => {
-  const phrase = raw.trim().replace(/!+$/, "").toLowerCase();
+  const phrase = phraseKey(raw);
   return Object.entries({ ...COMMON_TITLE_PREFIXES, ...site }).find(
-    ([label]) => label.toLowerCase() === phrase,
+    ([label]) => phraseKey(label) === phrase,
   )?.[1];
 };
 
 /**
- * `title_extension`: a known label as a whole ("Ennakkonäytös!" at Cine Mäntsälä -> preview),
- * otherwise format words (BioRex's "FI ATMOS") and labels we do not understand.
+ * `title_extension`: the longest leading phrase that is a known label ("Ennakkonäytös!" at
+ * Cine Mäntsälä -> preview; "Cine Matinea - näytös 3D"), then format words (BioRex's
+ * "FI ATMOS") and labels we do not understand.
  */
 export const parseTitleExtension = (
   raw: string | null | undefined,
@@ -82,24 +92,22 @@ export const parseTitleExtension = (
   event: boolean;
   licensed?: boolean;
   ageLimit?: FinnishRating;
+  subtitles?: LabelRule["subtitles"];
   unmapped: string[];
 } => {
-  const rule = raw ? labelRule(raw, siteLabels) : undefined;
-  if (rule) {
-    return {
-      formats: [],
-      tags: [...(rule.tags ?? [])],
-      series: rule.series ? [rule.series] : [],
-      event: rule.event ?? false,
-      ...(rule.licensed && { licensed: true }),
-      ...(rule.ageLimit && { ageLimit: rule.ageLimit }),
-      unmapped: [],
-    };
+  const words = raw?.trim().split(/\s+/).filter(Boolean) ?? [];
+  let rule: LabelRule | undefined;
+  let rest = words;
+  for (let n = words.length; n > 0 && !rule; n--) {
+    rule = labelRule(words.slice(0, n).join(" "), siteLabels);
+    if (rule) {
+      rest = words.slice(n);
+    }
   }
   const formats: Feature[] = [];
-  const tags: ScreeningTag[] = [];
+  const tags: ScreeningTag[] = [...(rule?.tags ?? [])];
   const unmapped: string[] = [];
-  for (const token of raw?.trim().split(/\s+/).filter(Boolean) ?? []) {
+  for (const token of rest) {
     const upper = token.toUpperCase();
     // A one-word label among the format words: "RE-RELEASE" (2026-11-10).
     const tokenRule = labelRule(token, siteLabels);
@@ -113,7 +121,16 @@ export const parseTitleExtension = (
       unmapped.push(`title_extension:${token}`);
     }
   }
-  return { formats, tags, series: [], event: false, unmapped };
+  return {
+    formats,
+    tags,
+    series: rule?.series ? [rule.series] : [],
+    event: rule?.event ?? false,
+    ...(rule?.licensed && { licensed: true }),
+    ...(rule?.ageLimit && { ageLimit: rule.ageLimit }),
+    ...(rule?.subtitles && { subtitles: rule.subtitles }),
+    unmapped,
+  };
 };
 
 /** "6 REX (K-18)" -> features and the hall's own age limit. */
@@ -230,8 +247,15 @@ const parseScreening = (
     unmapped.push(`audio_lang:${s.audio_lang}`);
   }
 
-  const subtitles = parseSubtitles(s.subtitle_lang);
-  if (subtitles.kind === "unknown" && s.subtitle_lang) {
+  const stated = parseSubtitles(s.subtitle_lang);
+  // The field first; a label ("ENG SUB") only where the field says nothing.
+  const subtitles: Subtitles =
+    stated.kind === "unknown" && title.subtitles
+      ? title.subtitles === "none"
+        ? { kind: "none" }
+        : { kind: "languages", languages: [title.subtitles] }
+      : stated;
+  if (stated.kind === "unknown" && s.subtitle_lang) {
     unmapped.push(`subtitle_lang:${s.subtitle_lang}`);
   }
 

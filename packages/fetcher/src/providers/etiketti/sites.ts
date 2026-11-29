@@ -96,6 +96,8 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
     homepage: "https://www.savonkinot.fi",
     verifiedAt: V,
     notes: 'Place lines are "CITY | CINEMA | ROOM"; a room repeating the cinema means no room.',
+    // A youth night of films in Savonlinna, the cinema's own strand (2026-11-28).
+    tags: { "Savonlinnan nuorten leffayö": { series: "Savonlinnan nuorten leffayö" } },
     venues: [
       {
         slug: "tapio",
