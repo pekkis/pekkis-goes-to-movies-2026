@@ -111,3 +111,10 @@ export const openingNote = (o: FilmOpening): string =>
   o.finnishPremiere === o.opening
     ? fi.premiereOn(formatShortDay(o.opening))
     : fi.firstShowing(formatShortDay(o.opening));
+
+/** The query with another day: "?teatteri=x&date=2026-11-29" -> "teatteri=x&date=2026-11-30". */
+export const withDate = (search: string, date: string): string => {
+  const params = new URLSearchParams(search);
+  params.set("date", date);
+  return params.toString();
+};

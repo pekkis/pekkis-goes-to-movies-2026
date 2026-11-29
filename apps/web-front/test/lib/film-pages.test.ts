@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApi } from "../../src/lib/api.ts";
-import { loadFilmPage, loadFrontPage, openingNote } from "../../src/lib/film-pages.ts";
+import { loadFilmPage, loadFrontPage, openingNote, withDate } from "../../src/lib/film-pages.ts";
 import { fakeFetch, film, screening, venue } from "../fixtures.ts";
 
 const TODAY = "2026-10-13";
@@ -113,5 +113,14 @@ describe("openingNote", () => {
     expect(openingNote({ ...base, opening: "2026-10-20", finnishPremiere: null })).toBe(
       "1. näytös ti 20.10.",
     );
+  });
+});
+
+describe("withDate", () => {
+  it("changes the day and keeps the narrowing (2026-11-29)", () => {
+    expect(withDate("?teatteri=a&aika=ilta&date=2026-11-29", "2026-11-30")).toBe(
+      "teatteri=a&aika=ilta&date=2026-11-30",
+    );
+    expect(withDate("", "2026-11-30")).toBe("date=2026-11-30");
   });
 });

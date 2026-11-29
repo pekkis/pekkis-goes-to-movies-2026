@@ -59,9 +59,16 @@ describe("film page", () => {
     expect(html).toContain('href="https://www.youtube.com/watch?v=abc123"');
     expect(html).toMatch(/aria-current="date"[^>]*>ti 13\.10\. \(1\)/);
     expect(html).toContain('href="https://kino.example/liput/1"');
-    expect(html.match(/<astro-island/g)).toHaveLength(1);
+    // The day links and the screenings (2026-11-29: the day links keep the narrowing).
+    expect(html.match(/<astro-island/g)).toHaveLength(2);
     // Ratings are opt-in: none on the film page.
     expect(html).not.toContain("Rotten");
+  });
+
+  it("keeps the address's narrowing in the day links (2026-11-29)", async () => {
+    const res = await renderFilm("unohdettu-saari-1185806", "?date=2026-10-13&aika=ilta");
+    const html = await res.text();
+    expect(html).toContain('href="?date=2026-10-14&amp;aika=ilta"');
   });
 
   it("sends an old slug to the film's path, keeping the day", async () => {

@@ -58,4 +58,13 @@ describe("search page", () => {
     expect(html.match(/<astro-island/g)).toHaveLength(2);
     expect(html).toContain('<option value="jyvaskyla" selected="">Jyväskylä</option>');
   });
+
+  it("renders a shared address narrowed on the server: no time slot matches, so nothing (2026-11-29)", async () => {
+    // The fixture's show is at 18.00, in the evening; the address checks the morning only.
+    const { html } = await renderSearch("?kaupunki=jyvaskyla&aika=aamu");
+    expect(html).toContain("0 näytöstä");
+    expect(html).not.toContain('href="https://kino.example/liput/1"');
+    const evening = await renderSearch("?kaupunki=jyvaskyla&aika=ilta");
+    expect(evening.html).toContain('href="https://kino.example/liput/1"');
+  });
 });

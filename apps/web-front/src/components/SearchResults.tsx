@@ -1,14 +1,19 @@
-import { atom, useAtom } from "jotai";
-import { useMemo, useState } from "react";
+import { atom, useAtomValue, useSetAtom } from "jotai";
+import { useHydrateAtoms } from "jotai/utils";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Screening } from "../lib/api.ts";
 import {
   applySelection,
   facetCounts,
+  fromProps,
   NOTHING_CHECKED,
   setAll,
   TIME_SLOTS,
   toggle,
+  withSelection,
   type Facet,
+  type Selection,
+  type SelectionProps,
 } from "../lib/facets.ts";
 import { byTitle } from "../lib/films.ts";
 import type { Provider } from "../lib/search.ts";
@@ -22,6 +27,44 @@ import * as css from "./Search.css.ts";
 
 /** The checked facet values; nothing checked shows everything. One per island store. */
 const selectionAtom = atom(NOTHING_CHECKED);
+
+/**
+ * Changes the selection and puts it in the page's address, so the narrowed search can be
+ * shared or bookmarked. `replaceState`: narrowing is not a page of its own in the history.
+ */
+const selectAtom = atom(null, (get, set, update: (s: Selection) => Selection) => {
+  const next = update(get(selectionAtom));
+  set(selectionAtom, next);
+  if (typeof window !== "undefined") {
+    const url = new URL(window.location.href);
+    url.search = withSelection(url.searchParams, next).toString();
+    window.history.replaceState(window.history.state, "", url);
+  }
+});
+
+/**
+ * The address's selection, less values the results no longer have (a shared link's venue
+ * with no shows left): a filter nobody can see or uncheck would hide everything.
+ */
+const present = (selection: Selection, screenings: readonly Screening[]): Selection => {
+  const has = {
+    venues: new Set(screenings.map((s) => s.venue.id)),
+    films: new Set(screenings.map((s) => s.film.id)),
+    genres: new Set(screenings.flatMap((s) => s.film.genres)),
+  };
+  return {
+    slots: selection.slots,
+    venues: selection.venues.intersection(has.venues),
+    films: selection.films.intersection(has.films),
+    genres: selection.genres.intersection(has.genres),
+  };
+};
+
+/** Starts the island's store with the selection the address stated. */
+const Hydrate = ({ selection, children }: { selection: Selection; children: ReactNode }) => {
+  useHydrateAtoms([[selectionAtom, selection]]);
+  return children;
+};
 
 type Option = {
   id: string;
@@ -75,7 +118,8 @@ const FacetGroup = ({
   counts: Map<string, number>;
   filterable?: boolean;
 }) => {
-  const [selection, setSelection] = useAtom(selectionAtom);
+  const selection = useAtomValue(selectionAtom);
+  const setSelection = useSetAtom(selectAtom);
   const [filter, setFilter] = useState("");
   const checked = selection[facet] as ReadonlySet<string>;
   const needle = filter.trim().toLocaleLowerCase("fi");
@@ -179,7 +223,8 @@ const Results = ({
   distances: Record<string, number>;
   providers: Record<string, Provider>;
 }) => {
-  const [selection, setSelection] = useAtom(selectionAtom);
+  const selection = useAtomValue(selectionAtom);
+  const setSelection = useSetAtom(selectAtom);
   const counts = useMemo(() => facetCounts(screenings, selection), [screenings, selection]);
   const shown = useMemo(() => applySelection(screenings, selection), [screenings, selection]);
 
@@ -208,6 +253,13 @@ const Results = ({
       [...new Map(screenings.map((s) => [s.film.id, s.film])).values()]
         .toSorted(byTitle)
         .map((f): Option => ({ id: f.id, label: f.title })),
+    [screenings],
+  );
+  const genres = useMemo(
+    () =>
+      [...new Set(screenings.flatMap((s) => s.film.genres))]
+        .toSorted((a, b) => a.localeCompare(b, "fi"))
+        .map((g): Option => ({ id: g, label: g })),
     [screenings],
   );
   const anyChecked = Object.values(selection).some((set) => set.size > 0);
@@ -242,11 +294,19 @@ const Results = ({
               filterable={films.length > 8}
             />
           )}
+          {genres.length > 1 && (
+            <FacetGroup
+              facet="genres"
+              legend={fi.genresFacet}
+              options={genres}
+              counts={counts.genres}
+            />
+          )}
           {anyChecked && (
             <button
               type="button"
               className={button({ tone: "ghost", size: "sm" })}
-              onClick={() => setSelection(NOTHING_CHECKED)}
+              onClick={() => setSelection(() => NOTHING_CHECKED)}
             >
               {fi.clear}
             </button>
@@ -273,21 +333,27 @@ const Results = ({
 };
 
 /**
- * The search page's results as an island (`client:idle`): rendered on the server with
- * nothing checked, then the facets narrow the list in the browser without a reload.
+ * The search page's results as an island (`client:idle`): rendered on the server with the
+ * address's selection checked, then the facets narrow the list in the browser without a
+ * reload, and keep the address up to date.
  */
 export const SearchResults = ({
   screenings,
   distances,
   providers = {},
+  selection,
   now,
 }: {
   screenings: Screening[];
   distances: Record<string, number>;
   providers?: Record<string, Provider>;
+  /** What the address checked (`selectionFromParams`); nothing when not given. */
+  selection?: SelectionProps;
   now: string;
 }) => (
   <ClockIsland now={now}>
-    <Results screenings={screenings} distances={distances} providers={providers} />
+    <Hydrate selection={present(selection ? fromProps(selection) : NOTHING_CHECKED, screenings)}>
+      <Results screenings={screenings} distances={distances} providers={providers} />
+    </Hydrate>
   </ClockIsland>
 );

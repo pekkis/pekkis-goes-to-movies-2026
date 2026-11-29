@@ -259,6 +259,7 @@ describe("screenings", () => {
       runtimeMinutes: 190,
       rating: null,
       posterUrl: null,
+      genres: [],
       ratings: [],
     });
   });

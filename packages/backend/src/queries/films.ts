@@ -105,6 +105,7 @@ const summaryOf = (film: FilmOut): z.infer<typeof FilmSummary> => ({
   runtimeMinutes: film.runtimeMinutes,
   rating: film.rating,
   posterUrl: film.posterUrl,
+  genres: film.genres,
   ratings: film.ratings,
 });
 

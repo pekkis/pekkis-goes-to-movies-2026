@@ -49,6 +49,7 @@ describe("toFilmSummary", () => {
     listingYear: null,
     listingRuntime: null,
     listingRating: null,
+    listingGenres: ["Draama"],
     filmTitleFi: null,
     filmTitleEn: null,
     filmOriginalTitle: null,
@@ -56,7 +57,15 @@ describe("toFilmSummary", () => {
     filmRuntime: null,
     filmRating: null,
     filmPosterPath: null,
+    filmGenres: null,
   };
+
+  it("carries genres: TMDB's for a film, the cinema's for a listing (2026-11-29)", () => {
+    expect(toFilmSummary(unmatched).genres).toEqual(["Draama"]);
+    expect(
+      toFilmSummary({ ...unmatched, filmId: "tmdb:1", filmGenres: ["Kauhu", "Trilleri"] }).genres,
+    ).toEqual(["Kauhu", "Trilleri"]);
+  });
 
   it("titles a Swedish-only listing in Swedish, not by its id", () => {
     expect(toFilmSummary(unmatched).title).toBe("BORTGLÖMDA ÖN");

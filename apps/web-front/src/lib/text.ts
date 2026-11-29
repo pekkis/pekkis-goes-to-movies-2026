@@ -10,6 +10,9 @@ export const fi = {
   siteName: SITE_NAME,
   tagline: "Kaikkien Suomen elokuvateattereiden näytökset yhdessä paikassa.",
   cities: "Kaupungit",
+  citiesIntro: (n: number) =>
+    `Elokuvateatterit ${n} kaupungissa. Valitse kaupunki nähdäksesi sen päivän näytökset.`,
+  venueCount: (n: number) => (n === 1 ? "1 teatteri" : `${n} teatteria`),
   venues: "Elokuvateatterit",
   films: (n: number) => (n === 1 ? "1 elokuva" : `${n} elokuvaa`),
   venueNotFound: "Elokuvateatteria ei löytynyt.",
@@ -119,8 +122,12 @@ export const fi = {
   startHint: "Valitse paikka tai kirjoita elokuvan nimi, niin näet näytökset.",
   noFilmFound: (q: string) => `Elokuvaa ”${q}” ei löytynyt.`,
   filmsFound: "Haetut elokuvat",
+  /** Why a name search brought several films ("wild ho" -> also Sysimetsä, i.e. Wildwood). */
+  filmsFoundFuzzy:
+    "Haku sallii kirjoitusvirheet ja katsoo myös elokuvien alkuperäiset ja muunkieliset nimet, joten mukana voi olla muitakin kuin hakemasi elokuva. Rajaa elokuvat alta.",
   narrow: "Rajaa",
   filmsFacet: "Elokuvat",
+  genresFacet: "Lajityyppi",
   timeOfDay: "Kellonaika",
   timeSlots: {
     morning: "ennen klo 12",

@@ -165,3 +165,42 @@ describe("SearchResults: providers", () => {
     expect(chain.indeterminate).toBe(false);
   });
 });
+
+describe("SearchResults: the selection in the address (2026-11-29)", () => {
+  const NONE = { slots: [], venues: [], films: [], genres: [] };
+
+  it("starts from the address's selection, less a venue the results no longer have", () => {
+    render(
+      <SearchResults
+        screenings={SHOWS}
+        distances={{}}
+        selection={{ ...NONE, venues: ["plevna", "gone"] }}
+        now={NOON_INSTANT.toString()}
+      />,
+    );
+    expect(screen.getByText("2 näytöstä")).toBeTruthy();
+    expect((option("Elokuvateatterit", "Plevna") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("writes what is checked into the address, keeping the search's own parameters", () => {
+    window.history.replaceState(null, "", "/fi/haku?kaupunki=tampere&paiva=2026-10-13");
+    renderResults();
+    fireEvent.click(option("Elokuvateatterit", "Plevna"));
+    fireEvent.click(option("Kellonaika", "klo 21 jälkeen"));
+    expect(window.location.search).toBe(
+      "?kaupunki=tampere&paiva=2026-10-13&aika=myohaan&teatteri=plevna",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Tyhjennä" }));
+    expect(window.location.search).toBe("?kaupunki=tampere&paiva=2026-10-13");
+  });
+
+  it("narrows by genre, a film counting under each of its genres", () => {
+    const horror = { ...film("digger", "Digger"), genres: ["Kauhu", "Komedia"] };
+    const shows = [{ ...SHOWS[0]!, film: horror }, SHOWS[1]!, SHOWS[2]!];
+    render(<SearchResults screenings={shows} distances={{}} now={NOON_INSTANT.toString()} />);
+    expect(countOf("Lajityyppi", "Kauhu")).toBe("1");
+    expect(countOf("Lajityyppi", "Perhe")).toBe("2");
+    fireEvent.click(option("Lajityyppi", "Kauhu"));
+    expect(screen.getByText("1 näytös")).toBeTruthy();
+  });
+});

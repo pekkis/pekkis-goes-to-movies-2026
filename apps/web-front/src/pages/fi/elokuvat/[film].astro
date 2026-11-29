@@ -4,6 +4,7 @@ import { FilmDays } from "../../../components/FilmDays.tsx";
 import { FilmHead } from "../../../components/FilmHead.tsx";
 import { SearchResults } from "../../../components/SearchResults.tsx";
 import Base from "../../../layouts/Base.astro";
+import { selectionFromParams, toProps } from "../../../lib/facets.ts";
 import { loadFilmPage } from "../../../lib/film-pages.ts";
 import { fi } from "../../../lib/text.ts";
 import { formatDay } from "../../../lib/time.ts";
@@ -26,13 +27,14 @@ if (!page) {Astro.response.status = 404;}
     <Base title={`${page.film.title} – ${formatDay(page.date)}`} description={page.film.overview.fi ?? undefined}>
       <FilmHead film={page.film} />
       <h2 class={sprinkles({ marginBottom: "sm" })}>{fi.screeningsByDay}</h2>
-      <FilmDays days={page.days} date={page.date} />
+      <FilmDays client:idle days={page.days} date={page.date} search={Astro.url.search} />
       {page.screenings.length ? (
         <SearchResults
           client:idle
           screenings={page.screenings}
           distances={{}}
           providers={page.providers}
+          selection={toProps(selectionFromParams(Astro.url.searchParams))}
           now={Astro.locals.now.toString()}
         />
       ) : (

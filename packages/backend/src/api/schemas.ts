@@ -86,6 +86,8 @@ export const FilmSummary = z
     runtimeMinutes: z.number().int().nullable(),
     rating: nullableString.openapi({ example: "K-12" }),
     posterUrl: nullableString,
+    /** TMDB's genres in Finnish for a film; the cinema's own for an unmatched listing. */
+    genres: z.array(z.string()),
     /** Rotten Tomatoes, Metacritic, IMDb, TMDB, in that order; only those that exist. */
     ratings: z.array(Rating),
   })

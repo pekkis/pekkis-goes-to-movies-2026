@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createApi } from "../../src/lib/api.ts";
-import { loadSearchPage, parseSearchParams, searchPageTitle } from "../../src/lib/search.ts";
+import {
+  foundFilmLabel,
+  loadSearchPage,
+  parseSearchParams,
+  searchPageTitle,
+} from "../../src/lib/search.ts";
 import { fakeFetch, screening, venue } from "../fixtures.ts";
 
 const TODAY = "2026-10-13";
@@ -126,5 +131,17 @@ describe("loadSearchPage", () => {
     const search = fake.requests.find((u) => u.pathname === "/v1/films/search");
     expect(search?.searchParams.get("q")).toBe("lapin sota");
     expect(searchPageTitle(page)).toBe("Haku: Lapin sota · ti 13.10.");
+  });
+});
+
+describe("foundFilmLabel", () => {
+  it("adds the original title when it differs, so a fuzzy hit says why (2026-11-29)", () => {
+    expect(foundFilmLabel({ title: "Sysimetsä", originalTitle: "Wildwood" })).toBe(
+      "Sysimetsä (Wildwood)",
+    );
+    expect(foundFilmLabel({ title: "Wild Horse Nine", originalTitle: "Wild Horse Nine" })).toBe(
+      "Wild Horse Nine",
+    );
+    expect(foundFilmLabel({ title: "Lapin sota", originalTitle: null })).toBe("Lapin sota");
   });
 });
