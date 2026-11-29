@@ -33,5 +33,6 @@ describe("cities page (2026-11-29)", () => {
     expect(html).toContain('<a href="/fi/kaupungit/jyvaskyla">Jyväskylä</a> (2 teatteria)');
     expect(html).toContain('<a href="/fi/kaupungit/tampere">Tampere</a> (1 teatteri)');
     expect(html).toContain('<a href="/fi/kaupungit">Kaupungit</a>');
+    expect(html).toContain('<a href="/fi/">Etusivu</a>');
   });
 });

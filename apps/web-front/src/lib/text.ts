@@ -9,6 +9,7 @@ const SITE_NAME = "Pekkis goes to movies";
 export const fi = {
   siteName: SITE_NAME,
   tagline: "Kaikkien Suomen elokuvateattereiden näytökset yhdessä paikassa.",
+  frontPage: "Etusivu",
   cities: "Kaupungit",
   citiesIntro: (n: number) =>
     `Elokuvateatterit ${n} kaupungissa. Valitse kaupunki nähdäksesi sen päivän näytökset.`,
