@@ -93,6 +93,16 @@ export const fi = {
   rerunsIntro:
     "Vähintään viisi vuotta vanhat elokuvat ja teattereiden omat klassikkonäytökset seuraavan viikon aikana.",
   nextShowing: (day: string) => `seuraava näytös ${day}`,
+  // The film search (the front page's box and /fi/etsi).
+  lastShown: (day: string) => `viimeksi esitetty ${day}`,
+  noShowingsKnown: "ei näytöksiä tiedossa",
+  filmSearch: "Elokuvahaku",
+  filmSearchLabel: "Hae elokuvaa nimellä",
+  filmSearchPlaceholder: "Elokuvan nimi, esim. Lapin sota",
+  filmSearchFor: (q: string) => `Elokuvahaku: ${q}`,
+  filmSearchNone: (q: string) => `Haulla ”${q}” ei löytynyt elokuvia.`,
+  filmSearchTooShort: "Kirjoita vähintään kaksi merkkiä.",
+  filmSearchSuggestions: "Ehdotukset",
   noReruns: "Ei uusintaesityksiä tällä viikolla.",
   // The search page (/fi/haku).
   search: "Hae",

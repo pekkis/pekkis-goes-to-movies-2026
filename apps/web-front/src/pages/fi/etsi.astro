@@ -1,0 +1,34 @@
+---
+import { FilmSearchBox } from "../../components/FilmSearchBox.tsx";
+import Base from "../../layouts/Base.astro";
+import { hitDetail, hitPath, hitWhen, loadFilmSearchPage } from "../../lib/film-search.ts";
+import { fi } from "../../lib/text.ts";
+import { sprinkles } from "../../styles/sprinkles.css.ts";
+
+// The film search's results: what Enter in the front page's box leads to, and a plain
+// GET form without JavaScript. Films with screenings coming first, then the rest.
+const page = await loadFilmSearchPage(Astro.locals.api, Astro.url.searchParams);
+---
+
+<Base title={page.q ? fi.filmSearchFor(page.q) : fi.filmSearch}>
+  <h1 class={sprinkles({ marginBottom: "sm" })}>{fi.filmSearch}</h1>
+  <FilmSearchBox client:idle initial={page.raw} />
+  {
+    !page.q ? (
+      <p>{fi.filmSearchTooShort}</p>
+    ) : page.hits.length === 0 ? (
+      <p>{fi.filmSearchNone(page.q)}</p>
+    ) : (
+      <ul role="list" class={sprinkles({ display: "grid", gap: "sm" })}>
+        {page.hits.map((hit) => (
+          <li>
+            <a href={hitPath(hit)}>{hit.film.title}</a>
+            {hitDetail(hit) && <span> · {hitDetail(hit)}</span>}
+            <br />
+            <span>{hitWhen(hit)}</span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</Base>

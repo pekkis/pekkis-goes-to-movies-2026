@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseBbox } from "../../src/api/params.ts";
 import { toHelsinkiIso } from "@pgtm/model/time";
 import { toFilmSummary } from "../../src/queries/common.ts";
+import { upcomingFirst } from "../../src/queries/films.ts";
 import { decodeCursor, encodeCursor } from "../../src/queries/screenings.ts";
 
 describe("toHelsinkiIso", () => {
@@ -69,5 +70,22 @@ describe("toFilmSummary", () => {
 
   it("titles a Swedish-only listing in Swedish, not by its id", () => {
     expect(toFilmSummary(unmatched).title).toBe("BORTGLÖMDA ÖN");
+  });
+});
+
+describe("upcomingFirst", () => {
+  it("puts films with something coming first, each group in its own order (2026-11-29)", () => {
+    const hits = [
+      { id: "old namesake", nextShowing: null },
+      { id: "playing", nextShowing: "2026-12-04" },
+      { id: "older", nextShowing: null },
+      { id: "also playing", nextShowing: "2026-11-30" },
+    ];
+    expect(upcomingFirst(hits).map((h) => h.id)).toEqual([
+      "playing",
+      "also playing",
+      "old namesake",
+      "older",
+    ]);
   });
 });

@@ -108,5 +108,8 @@ describe("front page", () => {
     expect(html).toContain('href="/fi/elokuvat/ghost-251"');
     expect(html).toContain("seuraava näytös ke 14.10.");
     expect(html).toContain('href="/fi/kaupungit/jyvaskyla"');
+    // The film search box (2026-11-29): a GET form to /fi/etsi, an island for suggestions.
+    expect(html).toMatch(/<form [^>]*role="search"[^>]*action="\/fi\/etsi" method="get"/);
+    expect(html).toContain('role="combobox"');
   });
 });

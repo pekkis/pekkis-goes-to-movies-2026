@@ -2,7 +2,13 @@ import type { z } from "@hono/zod-openapi";
 import { sql, type Kysely } from "kysely";
 import type { Film, FilmOpening, FilmPlaying, FilmSummary, SearchHit } from "../api/schemas.ts";
 import type { DB } from "../db/types.ts";
-import { filmDetails, listingDetails, searchFilms } from "../search/showtimes.ts";
+import {
+  filmDetails,
+  helsinkiToday,
+  listingDetails,
+  searchFilms,
+  type Hit,
+} from "../search/showtimes.ts";
 import { backdropUrl, posterUrl, yearOf } from "./common.ts";
 import { likeText } from "./series.ts";
 
@@ -109,18 +115,74 @@ const summaryOf = (film: FilmOut): z.infer<typeof FilmSummary> => ({
   ratings: film.ratings,
 });
 
-/** Fuzzy title search (any language, typos allowed), best first. */
+type Showings = { nextShowing: string | null; lastShowing: string | null };
+
+/**
+ * Each hit's next programme day from `today` on and its latest one before: a TMDB film's
+ * over every listing linked to it, an unmatched listing's its own.
+ */
+const showingsOf = async (
+  db: Kysely<DB>,
+  hits: readonly Hit[],
+  today: string,
+): Promise<Map<string, Showings>> => {
+  const films = hits.filter((h) => h.kind === "film").map((h) => h.id);
+  const listings = hits.filter((h) => h.kind === "listing").map((h) => h.id);
+  if (hits.length === 0) {
+    return new Map();
+  }
+  const { rows } = await sql<{ key: string; next: string | null; last: string | null }>`
+    select coalesce(s.film_id, s.listing_id) as key,
+      (min(s.business_date) filter (where s.business_date >= ${today}::date))::text as next,
+      (max(s.business_date) filter (where s.business_date < ${today}::date))::text as last
+    from screenings s
+    where s.removed_at is null
+      and (s.film_id = any(${films}::text[])
+        or (s.film_id is null and s.listing_id = any(${listings}::text[])))
+    group by 1
+  `.execute(db);
+  return new Map(rows.map((r) => [r.key, { nextShowing: r.next, lastShowing: r.last }]));
+};
+
+/**
+ * Films with something coming first, the rest after, each group in the search's own order
+ * (best match first): a film still playing beats an old namesake, and past films stay
+ * findable (2026-11-29).
+ */
+export const upcomingFirst = <T extends { nextShowing: string | null }>(
+  hits: readonly T[],
+): T[] => [
+  ...hits.filter((h) => h.nextShowing !== null),
+  ...hits.filter((h) => h.nextShowing === null),
+];
+
+/** Fuzzy title search (any language, typos allowed): what is coming first, then best first. */
 export const searchFilmSummaries = async (
   db: Kysely<DB>,
   term: string,
   limit: number,
+  today?: string,
 ): Promise<z.infer<typeof SearchHit>[]> => {
-  const hits = await searchFilms(db, term, { limit });
-  const films = await Promise.all(hits.map((h) => getFilm(db, h.id)));
-  return hits.flatMap((hit, i) => {
+  // More than asked for: a playing film may rank below old namesakes by score alone.
+  const hits = await searchFilms(db, term, { limit: Math.min(limit * 3, 50) });
+  const [films, showings] = await Promise.all([
+    Promise.all(hits.map((h) => getFilm(db, h.id))),
+    showingsOf(db, hits, today ?? (await helsinkiToday(db))),
+  ]);
+  const found = hits.flatMap((hit, i) => {
     const film = films[i];
-    return film ? [{ score: Number(hit.score.toFixed(3)), film: summaryOf(film) }] : [];
+    return film
+      ? [
+          {
+            score: Number(hit.score.toFixed(3)),
+            film: summaryOf(film),
+            nextShowing: showings.get(hit.id)?.nextShowing ?? null,
+            lastShowing: showings.get(hit.id)?.lastShowing ?? null,
+          },
+        ]
+      : [];
   });
+  return upcomingFirst(found).slice(0, limit);
 };
 
 /**

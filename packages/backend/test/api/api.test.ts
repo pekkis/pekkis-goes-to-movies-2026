@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../src/api/app.ts";
 import { createDb } from "../../src/db/database.ts";
 import { ingestBatch, ingestFilms, ingestPullStatus } from "../../src/ingest/ingest.ts";
+import { searchFilmSummaries } from "../../src/queries/films.ts";
 import { helsinkiToday } from "../../src/search/showtimes.ts";
 import { batch, catalog, film, screening } from "../factory.ts";
 
@@ -405,6 +406,20 @@ describe("films", () => {
     expect(body[0].film).toMatchObject({ id: "tmdb:100", kind: "film" });
     expect(body[0].score).toBeGreaterThan(0.5);
     expect((await get("/v1/films/search?q=x")).status).toBe(400);
+    // The fixture's screenings (10–11 October 2026) are behind today's clock.
+    expect(body[0]).toMatchObject({ nextShowing: null, lastShowing: "2026-10-11" });
+  });
+
+  it("gives each hit its next and last programme day around today (2026-11-29)", async () => {
+    const on = (today: string) => searchFilmSummaries(db, "testielokva", 10, today);
+    expect((await on("2026-10-10"))[0]).toMatchObject({
+      nextShowing: "2026-10-10",
+      lastShowing: null,
+    });
+    expect((await on("2026-10-11"))[0]).toMatchObject({
+      nextShowing: "2026-10-11",
+      lastShowing: "2026-10-10",
+    });
   });
 
   it("returns a TMDB film with all titles and trailers", async () => {

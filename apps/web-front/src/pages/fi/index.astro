@@ -1,6 +1,7 @@
 ---
 import { programmeToday } from "@pgtm/model/time";
 import { FilmGrid } from "../../components/FilmGrid.tsx";
+import { FilmSearchBox } from "../../components/FilmSearchBox.tsx";
 import Base from "../../layouts/Base.astro";
 import { listVenues } from "../../lib/api.ts";
 import { citiesOf } from "../../lib/cities.ts";
@@ -18,6 +19,7 @@ const cities = citiesOf(venues);
 
 <Base title={fi.siteName}>
   <p class={sprinkles({ marginBottom: "md" })}>{fi.tagline}</p>
+  <FilmSearchBox client:idle />
   <p class={sprinkles({ marginBottom: "lg" })}><a href="/fi/haku">{fi.searchTitle} →</a></p>
 
   <h1 class={sprinkles({ marginBottom: "sm" })}>{fi.newFilms}</h1>
