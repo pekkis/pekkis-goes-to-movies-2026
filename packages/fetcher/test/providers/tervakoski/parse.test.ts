@@ -63,6 +63,17 @@ describe("parseTervakoski", () => {
     expect(result.listings.find((l) => l.title.fi === "Kerro kaikille")?.runtimeMinutes).toBe(112);
   });
 
+  it('skips a slot whose film is announced later: "Klo 19.00 – TULOSSA!" (2026-11-29)', () => {
+    const html = HTML.replace(
+      '<p class="wp-block-paragraph"><strong>Keskiviikko 14.10.</strong></p>',
+      '<p class="wp-block-paragraph"><strong>Keskiviikko 14.10.</strong></p><p>Klo 21.00 &#8211; TULOSSA!</p>',
+    );
+    expect(html).not.toBe(HTML);
+    const result = parseTervakoski(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    expect(result.screenings).toHaveLength(parseTervakoski(snapshot(), SITE).screenings.length);
+  });
+
   it("reads a row whose age limit is not set yet, leaving the rating unknown (2026-10-31)", () => {
     const html = HTML.replace(
       /Klo 19\.00 &#8211;\s*<a href="#h-kerro-kaikille"[^>]*\s*>Kerro kaikille \(K12\),<\/a\s*>/,

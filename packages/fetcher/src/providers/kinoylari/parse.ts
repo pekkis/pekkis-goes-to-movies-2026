@@ -14,9 +14,17 @@ import type { KinoYlariRawSnapshot } from "./fetch.ts";
 import type { KinoYlariSite } from "./sites.ts";
 
 const WEEKDAYS = ["ma", "ti", "ke", "to", "pe", "la", "su"];
-/** "to 15.10. klo 15.00 Kätyrit & Monsterit K7", later "pe 13.11. 19.00 …" (2026-11-13): the title is the bold part. */
+/**
+ * "to 15.10. klo 15.00 Kätyrit & Monsterit K7", later "pe 13.11. 19.00 …" (2026-11-13) and
+ * "la 5.12. klo 15 …", the hour alone (2026-11-29): the title is the bold part.
+ */
 const ROW =
-  /^(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.?\s+(?:klo\s+)?(\d{1,2})[.:](\d{2})\s+(.+)$/i;
+  /^(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.?\s+(?:(?:klo\s+)?(\d{1,2})[.:](\d{2})|klo\s+(\d{1,2}))\s+(.+)$/i;
+/** A bold part that is only the row's date or time ("su 29.11.", "15.00"), never its title. */
+const DATE_OR_TIME =
+  /^(?:(?:ma|ti|ke|to|pe|la|su)\s+\d{1,2}\.\d{1,2}\.?|(?:klo\s+)?\d{1,2}(?:[.:]\d{2})?)$/i;
+/** The rating bold together with the title: "Lapin sota K16" (2026-11-29). */
+const TITLE_AGE = /^(.+?)\s+(S|K\d{1,2}|K\?)$/i;
 /** A line that starts like a row: one ROW does not read is a warning, not a spacer. */
 const DATED = /^(ma|ti|ke|to|pe|la|su)\s+\d{1,2}\.\d{1,2}\./i;
 /** "pe 27.11. Ei elokuvaa. Jouluyö!": a day without a film. */
@@ -54,19 +62,22 @@ export const parseKinoYlari = (raw: KinoYlariRawSnapshot, site: KinoYlariSite): 
       }
       continue; // spacers, links, notes
     }
-    // An empty <strong> may sit in the spacing before the title (2026-11-13).
-    const bold =
-      $(el)
-        .find("strong")
-        .toArray()
-        .map((b) => plainText($(b).text()))
-        .find(Boolean) ?? "";
+    // An empty <strong> may sit in the spacing before the title (2026-11-13), and the date
+    // and time may be bold too (2026-11-29).
+    const bolds = $(el)
+      .find("strong")
+      .toArray()
+      .map((b) => plainText($(b).text()))
+      .filter(Boolean);
     // A bold line that is itself a showtime announces the row below it.
-    if (!bold || ROW.test(bold)) {
+    const boldTitle = bolds.find((b) => !DATE_OR_TIME.test(b)) ?? "";
+    if (!boldTitle || bolds.some((b) => ROW.test(b))) {
       continue;
     }
-    const after = plainText(line.slice(line.indexOf(bold) + bold.length));
-    const age = after.match(AGE)?.[1]?.toUpperCase();
+    const titleAge = boldTitle.match(TITLE_AGE);
+    const bold = titleAge ? titleAge[1]! : boldTitle;
+    const after = plainText(line.slice(line.indexOf(boldTitle) + boldTitle.length));
+    const age = (titleAge?.[2] ?? after.match(AGE)?.[1])?.toUpperCase();
     const rating = age && age !== "K?" ? finnishRating(age) : undefined;
     const unmapped = age && age !== "K?" && !rating ? [`rating:${age}`] : [];
     const date = nearestDate(Number(m[2]), Number(m[3]), raw.from);
@@ -79,8 +90,8 @@ export const parseKinoYlari = (raw: KinoYlariRawSnapshot, site: KinoYlariSite): 
         year: Number(date.slice(0, 4)),
         month: Number(m[3]),
         day: Number(m[2]),
-        hour: Number(m[4]),
-        minute: Number(m[5]),
+        hour: Number(m[4] ?? m[6]),
+        minute: Number(m[5] ?? 0),
       });
     if (!start) {
       unreadable += 1;

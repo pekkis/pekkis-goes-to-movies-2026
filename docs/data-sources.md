@@ -626,6 +626,8 @@ Probed 2026-10-15, one GET. Adapter: `packages/fetcher/src/providers/hamina/`, s
 
 ---
 
+- **Notes after the time** (2026-11-29) **[V]**: "Ti 15.12. Klo 21:00 (Ennakkonäytös)", "La 5.12. Klo 14:00 (Vapaa pääsy, Pelastakaa lapset ry)". Each comma-separated part goes through the label table (preview; free, which drops the film's price); an organiser's name stays an unmapped `note:`. A line counts as a failed row only if it starts with a weekday or names a time ("Klo 14:00"); a sentence with a date ("Lauantaina 5.12.2026 kello 14.00") is prose. The page's own typo "Ke 2.11." for Wednesday 2 December stays a warning: the weekday is the only check on the date.
+
 ## Elävienkuvien teatteri (Forssa)
 
 Probed 2026-10-15: the listing and the film pages. Adapter: `packages/fetcher/src/providers/elavienkuvien/`, site in `sites.ts`. Origin: Leffavuoro's `scripts/providers/elavienkuvien.py`, re-verified.
@@ -813,6 +815,8 @@ Probed 2026-10-15. Adapter: `packages/fetcher/src/providers/alatalo/`, sites in 
 
 ---
 
+- **A year after a space** (2026-11-29) **[V]**: "Lauantaina 2.1 2027" is read like "2.1.2027"; the rows under it had been left without a date.
+
 ## Kino Regina (KAVI, Oodi): the first POST source
 
 Probed 2026-10-15. Adapter: `packages/fetcher/src/providers/regina/`. Origin: Leffavuoro's `scripts/providers/regina.py`, re-verified.
@@ -868,6 +872,7 @@ Probed 2026-10-15. Adapter: `packages/fetcher/src/providers/regina/`. Origin: Le
 - **Row variants** [V]: "Ensi-ilta pe 16.10. 15:30" is a premiere (`premiere` tag); a row without a time ("Ensi-ilta pe 23.10.", "Tulossa") is announced, not on; "(ke 21.10. 10:00 yksityisnäytös)" is private and skipped. "Suomea puhutaan!" below the facts marks a Finnish-dubbed print. Two times on one day, "pe 23.10. 16:00 ja 19:15" (2026-10-22 [V]), are two screenings (`eachStartTime`).
 - **Tickets** at the door: booking `door`, links to the front page. The programme is published on Mondays, 1.5 weeks ahead.
 - **First run:** 17 screenings of 5 films, no warnings; a local documentary (not on TMDB) stays unmatched.
+- **Prose headings** (2026-11-29) **[V]**: an `h4` that neither starts with a weekday nor names a time ("Katsojien kesken arvotaan 2 kpl … juhlakirjaa!") is not a row and no warning.
 
 ## Kino-Kuva (Teuva)
 
@@ -892,6 +897,7 @@ Probed 2026-10-15. Adapter: `packages/fetcher/src/providers/regina/`. Origin: Le
 - **The programme page** [V] (`/kino/ohjelmisto-2-2-2/`, the municipality's WordPress path, which may change): day headings in bold ("Keskiviikko 14.10.", no year; the weekday must fit the nearest date), then one paragraph per screening ("Klo 17.00 – Pirjo i Sverige (S), kotimainen, komedia, kesto 1 t 28 min, lippu 10,00 €"). The title closes with its rating in parentheses; "SUOMEKSI PUHUTTU" marks a Finnish-dubbed print. "Klo 17.00 – Yksityistilaisuus" is a private booking, skipped without a warning (`isPrivateBooking`), and "kesto, 1t 57 min" (a stray comma) still gives the runtime (2026-10-17 [V]). The list ends at the first separator (`hr`) after the first day; posters and synopses follow it.
 - **Tickets** at the door: booking `door`, links to the programme page.
 - **First run:** 4 screenings of 4 films (the page lists the current week), all matched.
+- **A slot announced later** (2026-11-29) **[V]**: "Klo 19.00 – TULOSSA!" has no film yet; it is skipped without a warning, like a private event.
 
 ## Virtain Pirtti (Virrat)
 
@@ -966,6 +972,7 @@ The directory's entries also name data endpoints. Some are partner feeds built f
 - **A title with a date and no time** ("Lapin sota", "24.10.") is not on yet.
 - **Tickets** at the door: booking `door`, links to the front page.
 - **First run:** 12 screenings of 8 films, no warnings, all matched.
+- **The page's own errors stay warnings** (2026-11-29) **[V]**: "lör 4.12." where 4 December 2026 is a Friday.
 
 ## Kino Yläri (Kittilä)
 
@@ -973,6 +980,7 @@ The directory's entries also name data endpoints. Some are partner feeds built f
 - **The municipality's page** [V]: below the "Ohjelmisto" heading each screening is one block, "to 15.10. klo 15.00 **Title** K7" (no year; the weekday must fit). The title is the bold part, the rating follows it ("K?" is not rated yet). A bold line that is itself a showtime ("pe 23.10. klo 19.00 Lapin sota K16 Ensi-ilta!") announces the row below it and is skipped; the teaser above the heading is not read.
 - **No runtimes**, so some titles need aliases (Ryhmä Hau). **Tickets** at the door (advance tickets at the municipal office): booking `door`.
 - **First run:** 6 screenings this week, 18 within a month.
+- **Bold dates and titles with their rating** (2026-11-29) **[V]**: a row may be bold throughout ("**su 29.11.** **15.00** **Don Giovanni -ooppera K12**"): the title is the first bold part that is not a date or a time, and a rating at its end ("Lapin sota K16") is the rating. "klo 15", the hour alone, is 15.00.
 
 ## Elokuvateatteri Kaarre (Ivalo, Inari)
 

@@ -74,6 +74,15 @@ describe("parseBioMarlon", () => {
     expect(on15th).toEqual(expect.arrayContaining(["17:00", "20:30"]));
   });
 
+  it("does not count a prose heading as a row: a prize draw (2026-11-29)", () => {
+    const html = HTML.replace(
+      "<h4><span>to 15.10. 17:00</span></h4>",
+      "<h4><span>to 15.10. 17:00</span></h4><h4>Katsojien kesken arvotaan 2 kpl juhlakirjaa! (arvo 30 €)</h4>",
+    );
+    expect(html).not.toBe(HTML);
+    expect(parseBioMarlon(snapshot({ html }), SITE).warnings).toEqual([]);
+  });
+
   it("warns about a row whose weekday fits no date", () => {
     const broken = HTML.replace("to 15.10. 17:00", "ke 15.10. 17:00");
     const result = parseBioMarlon(snapshot({ html: broken }), SITE);
