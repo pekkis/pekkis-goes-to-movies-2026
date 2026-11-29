@@ -58,6 +58,14 @@ const rankHits = (
 /** Normalized title without qualifiers: listings sharing it may be the same film. */
 const siblingKey = titleKey;
 
+/** Cinemas that must link a title to one film before a listing without a runtime may follow. */
+const MIN_TITLE_ANCHORS = 3;
+/**
+ * Minutes apart that make an unlinked same-titled listing a possibly different film. Wider
+ * than a sibling's 3: small cinemas round (Bio Marlon's 100 for 106, 2026-11-29).
+ */
+const DIFFERENT_RUNTIME = 10;
+
 export const matchListings = async (
   listings: FilmListing[],
   tmdb: TmdbClient,
@@ -146,6 +154,37 @@ export const matchListings = async (
   // nearly the same runtime, is the same film. Catches what one provider's data cannot
   // prove on its own (e.g. Finnkino publishes no production countries) and reuses aliases.
   const linked = listings.filter((l) => links.has(l.id));
+  /**
+   * A listing with no runtime (small cinemas print none) is the film at least three other
+   * cinemas link under the very same title, by search, alias, IMDb id or as runtime siblings,
+   * when no listing of that title points elsewhere: no other linked film, and no unlinked one
+   * with a clearly different runtime (2026-11-29).
+   */
+  const byTitleAlone = (listing: FilmListing, key: string | undefined): string | undefined => {
+    if (key === undefined || listing.runtimeMinutes !== undefined) {
+      return undefined;
+    }
+    const sameTitle = listings.filter((o) => o.id !== listing.id && siblingKey(o) === key);
+    const anchors = sameTitle.filter(
+      (o) =>
+        o.provider !== listing.provider &&
+        ["auto", "alias", "imdb", "sibling"].includes(links.get(o.id)?.method ?? ""),
+    );
+    const filmIds = new Set(sameTitle.flatMap((o) => links.get(o.id)?.filmId ?? []));
+    const runtimes = anchors.flatMap((a) => a.runtimeMinutes ?? []);
+    const differs = sameTitle.some(
+      (o) =>
+        !links.has(o.id) &&
+        o.runtimeMinutes !== undefined &&
+        runtimes.length > 0 &&
+        runtimes.every((r) => Math.abs(r - o.runtimeMinutes!) > DIFFERENT_RUNTIME),
+    );
+    return filmIds.size === 1 &&
+      new Set(anchors.map((a) => a.provider)).size >= MIN_TITLE_ANCHORS &&
+      !differs
+      ? [...filmIds][0]
+      : undefined;
+  };
   const stillUnmatched: Unmatched[] = [];
   for (const entry of unmatched) {
     const listing = listings.find((l) => l.id === entry.listingId)!;
@@ -162,8 +201,11 @@ export const matchListings = async (
     // Last, a link this very listing had on an earlier run, if its title and runtime still
     // agree: the sibling it leaned on may have left the programme.
     const remembered = recall(memory, listing);
+    const titleOnly = filmIds.size === 0 ? byTitleAlone(listing, key) : undefined;
     if (filmIds.size === 1) {
       links.set(listing.id, { filmId: [...filmIds][0]!, method: "sibling" });
+    } else if (titleOnly) {
+      links.set(listing.id, { filmId: titleOnly, method: "sibling" });
     } else if (filmIds.size === 0 && remembered) {
       const tmdbId = Number(remembered.slice("tmdb:".length));
       links.set(listing.id, { filmId: keep(await tmdb.movie(tmdbId)), method: "remembered" });

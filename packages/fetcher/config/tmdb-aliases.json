@@ -1063,5 +1063,105 @@
     "tmdb": 102534,
     "title": "Hyvä Poika",
     "note": "Hyvä poika (2011, Zaida Bergroth), shown with Bergroth's Tove; 88 min both, K-12."
+  },
+  "finnkino:film:HO00000597": {
+    "tmdb": 792,
+    "title": "Platoon",
+    "note": "Re-release of Platoon (1986); 120 vs 120 min."
+  },
+  "finnkino:film:HO00000599": {
+    "tmdb": 103,
+    "title": "Taxi Driver",
+    "note": "Re-release of Taxi Driver (1976); 114 vs 113 min."
+  },
+  "finnkino:film:HO00000598": {
+    "tmdb": 4995,
+    "title": "Boogie Nights",
+    "note": "Re-release of Boogie Nights (1997); 155 vs 156 min."
+  },
+  "finnkino:film:HO00000591": {
+    "tmdb": 36557,
+    "title": "Casino Royale",
+    "note": "Re-release of Casino Royale (2006); 144 vs 144 min."
+  },
+  "cinemaniagara:film:99": {
+    "tmdb": 927,
+    "title": "Gremlins - Riiviöt",
+    "note": "Gremlins (1984), Finnish title Riiviöt; 106 vs 107 min."
+  },
+  "cinemaniagara:film:190": {
+    "tmdb": 481432,
+    "title": "Happy as Lazzaro",
+    "note": "Lazzaro felice (2018), Alice Rohrwacher; 128 vs 128 min."
+  },
+  "savonkinot:film:127": {
+    "tmdb": 48693,
+    "title": "Äiti ja huora",
+    "note": "La Maman et la Putain (1973), Jean Eustache; 215 vs 219 min."
+  },
+  "korjaamo:film:5213": {
+    "tmdb": 5915,
+    "title": "Into the Wild",
+    "note": "Into the Wild (2007), Sean Penn; 148 vs 148 min. The search preferred a 2026 namesake."
+  },
+  "kinometso:film:1073": {
+    "tmdb": 194,
+    "title": "Amélie",
+    "note": "Le Fabuleux Destin d'Amélie Poulain (2001); 121 vs 123 min."
+  },
+  "biorex:film:1620": {
+    "tmdb": 1084728,
+    "title": "Asterix: Nubian valtakunta",
+    "note": "Astérix - Le Royaume de Nubie (2026), FR; 87 vs 86 min. No Finnish title in TMDB."
+  },
+  "savonkinot:film:231": {
+    "tmdb": 1787721,
+    "title": "Metsäsota ja rauha",
+    "note": "Jari Kokko's documentary; 87 vs 87 min. TMDB has no release date, so the year cannot agree."
+  },
+  "kuvakukko:film:metsasota-ja-rauha": {
+    "tmdb": 1787721,
+    "title": "Metsäsota ja rauha",
+    "note": "As savonkinot:film:231; 87 min."
+  },
+  "lieksankino:film:metsasota-ja-rauha": {
+    "tmdb": 1787721,
+    "title": "METSÄSOTA JA RAUHA",
+    "note": "As savonkinot:film:231; 87 min."
+  },
+  "oulunelokuvakeskus:film:metsasota-ja-rauha": {
+    "tmdb": 1787721,
+    "title": "METSÄSOTA JA RAUHA",
+    "note": "As savonkinot:film:231; 88 min."
+  },
+  "biojukola:film:1161": {
+    "tmdb": 1538497,
+    "title": "Billie maailmojen välissä",
+    "note": "Hexed (2026), Disney; Nexxo states 93 min against TMDB's 103 at every Nexxo site, other cinemas link the same title."
+  },
+  "biosalo:film:1161": {
+    "tmdb": 1538497,
+    "title": "Billie maailmojen välissä",
+    "note": "As biojukola:film:1161."
+  },
+  "biostara:film:1161": {
+    "tmdb": 1538497,
+    "title": "Billie maailmojen välissä",
+    "note": "As biojukola:film:1161."
+  },
+  "kinovaakuna:film:uusi-painajainen-perheessa": {
+    "tmdb": 1400336,
+    "title": "Uusi Painajainen Perheessä",
+    "note": "Focker In-Law (2026), \"Uusin painajainen perheessä\" with a typo; 106 vs 105 min, linked at about 40 other cinemas."
+  },
+  "biomarlon:film:uusin-painajainen-perheessa": {
+    "tmdb": 1400336,
+    "title": "UUSIN PAINAJAINEN PERHEESSÄ",
+    "note": "Focker In-Law (2026); Bio Marlon rounds to 100 min, other cinemas state 105-106."
+  },
+  "elokuvateatterikaarre:film:joulupukin-salainen-paja": {
+    "tmdb": 1578318,
+    "title": "JOULUPUKIN SALAINEN PAJA",
+    "note": "Julenissens verksted (2026), NO; Kaarre states 82 min against 72-75 elsewhere, linked at about 30 other cinemas."
   }
 }
