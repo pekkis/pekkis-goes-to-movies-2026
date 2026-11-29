@@ -88,7 +88,7 @@ It is part of the user-centered design course at JAMK. License: **AGPL-3.0-or-la
 
 **Data correctness**
 
-- **Certain or nothing:** a film is linked to TMDB only when the match is certain; otherwise it stays unmatched and gets an alias (verified on TMDB, reasoning in its `note`). Never loosen matching without a regression test in `test/matching/score.test.ts`.
+- **Certain or nothing:** a film is linked to TMDB only when the match is certain; otherwise it stays unmatched and gets an alias (verified on TMDB, reasoning in its `note`). Never loosen matching without a regression test in `test/matching/` (`score.test.ts`; `match.test.ts` for the sibling pass).
 - **Unknown stays unknown:** an absent field (NULL in the database), never a guess. Labels the parser does not understand go to `unmappedLabels`, **never into `series`**; rows the config does not explain become **warnings**, which are to-dos for `sites.ts`.
 - **One label table:** a label phrase gets its meaning in `LABELS` (`providers/labels.ts`), the same on every platform; sites add only their own phrases. Every label a source prints is kept verbatim in `labels`. Series come from the registry (`config/series.json`) or are a source's own strands (`{provider}/{slug}`). See [docs/classification.md](docs/classification.md).
 - Venue slugs are part of ids (`{provider}:venue:{slug}`): never rename one, or its history is orphaned.

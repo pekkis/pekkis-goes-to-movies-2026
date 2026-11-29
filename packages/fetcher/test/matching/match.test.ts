@@ -244,6 +244,82 @@ describe("matchListings", () => {
     expect(result.unmatched.map((u) => u.listingId)).toEqual(["finnkino:film:HO1"]);
   });
 
+  describe("a listing without a runtime (2026-11-29)", () => {
+    const at = (provider: string, title: string, runtimeMinutes?: number): FilmListing => {
+      const { runtimeMinutes: _, ...rest } = listing(provider, title);
+      return {
+        ...rest,
+        id: `${provider}:film:1`,
+        provider,
+        ...(runtimeMinutes !== undefined && { runtimeMinutes }),
+      };
+    };
+    const anchors = ["biorex", "finnkino", "kinola"].map((p) =>
+      at(p, "Uusin painajainen perheessä", 106),
+    );
+    const aliases = Object.fromEntries(
+      anchors.map((a) => [a.id, { tmdb: 20, title: "Uusin painajainen perheessä" }]),
+    );
+    const small = at("kinoelo", "UUSIN PAINAJAINEN PERHEESSÄ");
+
+    it("takes the film three other cinemas link under the same title", async () => {
+      const { client } = fakeTmdb([details({ id: 20, title: "Focker In-Law", runtime: 105 })], {});
+      const result = await matchListings([...anchors, small], client, aliases, NOW);
+      expect(result.links.get(small.id)).toEqual({ filmId: "tmdb:20", method: "sibling" });
+    });
+
+    it("does not with only two", async () => {
+      const { client } = fakeTmdb([details({ id: 20, title: "Focker In-Law", runtime: 105 })], {});
+      const two = anchors.slice(0, 2);
+      const result = await matchListings(
+        [...two, small],
+        client,
+        Object.fromEntries(two.map((a) => [a.id, aliases[a.id]!])),
+        NOW,
+      );
+      expect(result.links.has(small.id)).toBe(false);
+    });
+
+    it("does not while an unlinked listing of that title runs much longer", async () => {
+      const { client } = fakeTmdb([details({ id: 20, title: "Focker In-Law", runtime: 105 })], {});
+      const other = at("johku", "Uusin painajainen perheessä", 150);
+      const result = await matchListings([...anchors, other, small], client, aliases, NOW);
+      expect(result.links.has(small.id)).toBe(false);
+    });
+
+    it("counts cinemas linked as runtime siblings, and is not put off by a rounded runtime", async () => {
+      const { client } = fakeTmdb([details({ id: 20, title: "Focker In-Law", runtime: 105 })], {});
+      // One alias; the other two follow it by runtime. Bio Marlon rounds to 100.
+      const rounded = at("biomarlon", "Uusin painajainen perheessä", 100);
+      const result = await matchListings(
+        [...anchors, rounded, small],
+        client,
+        { [anchors[0]!.id]: aliases[anchors[0]!.id]! },
+        NOW,
+      );
+      expect(result.links.get(small.id)).toEqual({ filmId: "tmdb:20", method: "sibling" });
+      expect(result.links.has(rounded.id)).toBe(false);
+    });
+
+    it("does not when the title is linked to two films", async () => {
+      const { client } = fakeTmdb(
+        [
+          details({ id: 20, title: "A", runtime: 105 }),
+          details({ id: 30, title: "B", runtime: 106 }),
+        ],
+        {},
+      );
+      const fourth = at("nexxo", "Uusin painajainen perheessä", 106);
+      const result = await matchListings(
+        [...anchors, fourth, small],
+        client,
+        { ...aliases, [fourth.id]: { tmdb: 30, title: "x" } },
+        NOW,
+      );
+      expect(result.links.has(small.id)).toBe(false);
+    });
+  });
+
   it("keeps a sibling's link when the anchor has left the programme (2026-10-18)", async () => {
     const { client } = fakeTmdb(
       [details({ id: 20, title: "Practical Magic 2", runtime: 130 })],
