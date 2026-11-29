@@ -37,7 +37,7 @@ import time
 from zoneinfo import ZoneInfo
 
 import synmerge
-from common import capped, fetch, get_text
+from common import NoScreenings, capped, fetch, get_text
 from etiketti import lang_codes
 
 BASE = "https://www.kinotapiola.fi"
@@ -68,10 +68,10 @@ CATEGORIES = {"seniorikino": "Seniorikino"}
 # Film page: the age limit is a class, the rest are labelled text boxes.
 AGE_RE = re.compile(r'info-icon age-limit-(K-\d+|S)\b', re.I)
 ICON_RE = re.compile(r'<div class="info-icon ([a-z-]+)">\s*(?:<a[^>]*>\s*)?<div class="info-icon-inner">'
-                     r'.*?<div class="text">(.*?)</div>', re.S | re.I)
+                     r'(?:(?!<div class="text">).)*<div class="text">(.*?)</div>', re.S | re.I)
 DESC_RE = re.compile(r'<div class="description">(.*?)</div>\s*<div class="info-icons">', re.S | re.I)
 PARA_RE = re.compile(r'<p\b[^>]*>(.*?)</p>', re.S | re.I)
-KESTO_RE = re.compile(r'(?:(\d+)\s*h)?\s*(\d+)\s*min', re.I)
+KESTO_RE = re.compile(r'(?:(?<!\d)(\d+)\s*h)?\s*(?<!\d)(\d+)\s*min', re.I)
 # A paragraph naming the cinema, or speaking of its bar, hall or screenings in the first
 # person, is the venue's notice and not the film's synopsis. Every opera and ballet page
 # opens with two: "Kino Tapiolassa ooppera- ja baletti-iltoihin kuuluu ..." and
@@ -151,7 +151,7 @@ def parse(page):
             "venue": VENUE["id"],
         })
     if not shows:
-        raise RuntimeError(f"no screening read from the programme list "
+        raise (RuntimeError if ROW_RE.search(page) else NoScreenings)(f"no screening read from the programme list "
                            f"({len(ROW_RE.findall(page))} row(s) matched): a changed template "
                            f"or an empty programme, and no empty state of this site is known")
     shows.sort(key=lambda s: s["start"])

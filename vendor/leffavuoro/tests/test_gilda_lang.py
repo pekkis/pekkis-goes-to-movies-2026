@@ -34,6 +34,12 @@ class CountryCodeTest(unittest.TestCase):
         self.assertEqual(lang("jp", "suomi, ruotsi", ""), "JA-A, FI-S, SV-S")
         self.assertEqual(lang("JP", "-", ""), "JA-A")
 
+    def test_koreas_and_denmarks_country_codes_are_their_languages(self):
+        """`kr` (Hope) and `dk` (No Rest for the Wicked) published KR-A and DK-A by
+        2026-11-28."""
+        self.assertEqual(lang("kr", "suomi, ruotsi", ""), "KO-A, FI-S, SV-S")
+        self.assertEqual(lang("DK", "-", ""), "DA-A")
+
 
 if __name__ == "__main__":
     unittest.main()

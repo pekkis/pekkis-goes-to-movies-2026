@@ -113,7 +113,7 @@ class UpdateCheck(unittest.TestCase):
         # second, controlled, puts the 24-hour-old copy in Cache Storage. The banner is
         # then true on both sides: the server has nothing newer yet.
         self.page.goto(self.origin + URL)
-        self.page.wait_for_function("navigator.serviceWorker.controller !== null")
+        _harness.wait_for(self.page, "navigator.serviceWorker.controller !== null")
         self.page.reload()
         expect(self.stale).to_contain_text("\u26a0")
         expect(self.credit).to_contain_text(stamp(self.srv.cfg["generated"]))
@@ -142,7 +142,7 @@ class UpdateCheck(unittest.TestCase):
 
     def warned_at(self, timeout=10_000):
         """ms since navigation when the sampler first saw the warning."""
-        self.page.wait_for_function("() => window.__seen && window.__seen.warn", timeout=timeout)
+        _harness.wait_for(self.page, "() => window.__seen && window.__seen.warn", timeout=timeout)
         return self.seen()["warnAt"]
 
     def pick(self, query):
@@ -168,6 +168,23 @@ class UpdateCheck(unittest.TestCase):
                 for (const r of await c.keys()) if (r.url.includes(f)) await c.delete(r);
             }
         }""", fragment)
+
+    def test_a_navigation_is_stored_once_whatever_its_query(self):
+        """Review L6, 2026-11-22: each ?area= navigation kept its own copy of index.html."""
+        for q in ("?area=or-helsinki", "?area=city:Helsinki&lang=en"):
+            self.page.goto(self.origin + "/index.html" + q)
+            expect(self.credit).to_be_visible()
+        stored = """async () => {
+            const out = [];
+            for (const k of await caches.keys()) {
+                const c = await caches.open(k);
+                for (const r of await c.keys())
+                    if (new URL(r.url).pathname === '/index.html') out.push(r.url);
+            }
+            return out;
+        }"""
+        _harness.wait_for(self.page, f"({stored})().then(u => u.includes(location.origin + '/index.html'))")
+        self.assertEqual(self.page.evaluate(stored), [self.origin + "/index.html"])
 
     def tearDown(self):
         res = getattr(self._outcome, "result", None)

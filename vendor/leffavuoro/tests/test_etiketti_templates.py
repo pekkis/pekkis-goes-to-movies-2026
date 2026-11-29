@@ -175,6 +175,34 @@ BUUMI_FILM = dated_film(
     dated_item("mikkeli", "22.10.2026", "18.00", "MIKKELI | KINO RITZ | RITZ 1", "13,00", "0/80", 57260))
 
 
+def show_row(town, date, clock, city, screen, price, seats, sid):
+    """Leffabuumi's screening row, read live on 2026-11-15."""
+    return (f'<div class="item show-row" id="naytos-{sid}"\n'
+            f'      data-locations="[&quot;{town}&quot;]"\n'
+            f'      data-dates="[&quot;{date}&quot;]"\n      >\n'
+            f'      <span class="show-time">{clock}</span>\n'
+            f'      <span class="show-place"><span class="show-hall">\n'
+            f'        <span class="show-city">{city}</span>\n'
+            f'        <span class="show-screen">{screen}</span></span></span>\n'
+            f'      <span class="show-meta"><span class="show-seats">\n'
+            f'        <span class="seat-dot seats-high" aria-hidden="true"></span>\n'
+            f'        <span class="show-seats-label">Vapaana&nbsp;</span>{seats}  </span>\n'
+            f'        <span class="show-price">{price}&euro;</span></span>\n'
+            f'      <span class="show-action"><a class="button-screening" '
+            f'href="/salikartta?id={sid}">Osta lippu</a></span>\n    </div>\n')
+
+
+SHOW_ROW_FILM = dated_film(
+    '<div class="show-date-header show-day"><span class="show-day-label">Maanantai 16.11.'
+    '</span></div>\n',
+    show_row("mikkeli", "16.11.2026", "19.30", "Mikkeli", "Kinolinna | VIP", "18,50", "23/31",
+             57536),
+    show_row("mikkeli", "17.11.2026", "19.00", "Mikkeli", "Kinolinna | Sali 1", "14,50",
+             "156/163", 57503),
+    show_row("mikkeli", "18.11.2026", "18.00", "Mikkeli", "Kino Ritz | Ritz 1", "13,00", "0/80",
+             57600))
+
+
 class DataDatesTest(Stubbed):
     def test_each_item_is_a_screening_with_its_date_place_price_and_link(self):
         e = load()
@@ -190,8 +218,40 @@ class DataDatesTest(Stubbed):
                        "/elokuvat/3287/digger": BUUMI_FILM})
         out = e.fetch_site(site("leffabuumi"), sleep=0)
         self.assertEqual({k: len(v) for k, v in out.items()}, {"lb-kinolinna": 2, "lb-ritz": 1})
-        self.assertEqual(out["lb-kinolinna"][0]["url"], "https://leffabuumi.fi/salikartta?id=57163")
+        self.assertEqual(out["lb-kinolinna"][0]["url"], "https://www.leffabuumi.fi/salikartta?id=57163")
         self.assertTrue(out["lb-ritz"][0]["soldOut"])
+
+    def test_the_show_row_template_reads_time_room_price_and_seats(self):
+        e = load()
+        rows, meta = e.parse_movie(SHOW_ROW_FILM, site("leffabuumi"), "/elokuvat/3340/x")
+        self.assertEqual(meta["skipped"], 0)
+        self.assertEqual([(r["start"][:16], r["theatre_raw"], r["aud"], r["price"], r["free"])
+                          for r in rows],
+                         [("2026-11-16T19:30", "Mikkeli", "Kinolinna | VIP", "18.5€", 23),
+                          ("2026-11-17T19:00", "Mikkeli", "Kinolinna | Sali 1", "14.5€", 156),
+                          ("2026-11-18T18:00", "Mikkeli", "Kino Ritz | Ritz 1", "13€", 0)])
+
+    def test_the_show_row_template_places_each_venue(self):
+        e = self.stub({"/elokuvat/ohjelmistossa": listing("/elokuvat/3340/x"),
+                       "/elokuvat/3340/x": SHOW_ROW_FILM})
+        out = e.fetch_site(site("leffabuumi"), sleep=0)
+        self.assertEqual({k: len(v) for k, v in out.items()}, {"lb-kinolinna": 2, "lb-ritz": 1})
+        self.assertTrue(out["lb-ritz"][0]["soldOut"])
+        self.assertFalse(out["lb-kinolinna"][0]["soldOut"])
+
+    def test_blocks_with_no_readable_time_on_every_page_fail_the_site(self):
+        moved = SHOW_ROW_FILM.replace('class="show-time"', 'class="slot-time"')
+        e = self.stub({"/elokuvat/ohjelmistossa": listing("/elokuvat/3340/x", "/elokuvat/3341/y"),
+                       "/elokuvat/3340/x": moved, "/elokuvat/3341/y": moved})
+        with self.assertRaisesRegex(RuntimeError, "template moved"):
+            e.fetch_site(site("leffabuumi"), sleep=0)
+
+    def test_one_unreadable_page_beside_a_read_one_still_publishes(self):
+        moved = SHOW_ROW_FILM.replace('class="show-time"', 'class="slot-time"')
+        e = self.stub({"/elokuvat/ohjelmistossa": listing("/elokuvat/3340/x", "/elokuvat/3341/y"),
+                       "/elokuvat/3340/x": SHOW_ROW_FILM, "/elokuvat/3341/y": moved})
+        out = e.fetch_site(site("leffabuumi"), sleep=0)
+        self.assertEqual({k: len(v) for k, v in out.items()}, {"lb-kinolinna": 2, "lb-ritz": 1})
 
     def test_savon_kinots_town_first_place_line_keeps_its_room(self):
         page = dated_film(
@@ -527,6 +587,22 @@ class KotkaTemplateTest(Stubbed):
         self.assertFalse(show["soldOut"])
         self.assertTrue(out["kl-kinopalatsi"][0]["soldOut"])
 
+    def test_an_amount_inside_a_tag_stays_in_the_price(self):
+        # Kino Juha's tag "Päivänäytös 12€", read in the committed data on 2026-11-04.
+        tagged = ('<div class="item kotka date-5.9.2026"> <div> <p> <strong><span>LA 5.9. klo '
+                  '13.00</span></strong> <div class="movie-specs"> <span class="tag">Viimeinen '
+                  'näytös</span> <span class="tag">Päivänäytös 12&euro;</span> </div> </p> <p> '
+                  'TRIO 123 | SALI 2<br /> Lippu 12,00&euro;<br /> Vapaat paikat 30/35 </p> '
+                  '</div> <div> <a class="button-screening" href="/salikartta?id=56108"> Osta '
+                  'tai varaa </a> </div> </div>\n')
+        page = KOTKA_FILM.replace('<div class="item kotka date-4.9.2026">',
+                                  tagged + '<div class="item kotka date-4.9.2026">')
+        e = self.stub({"/elokuvat/ohjelmistossa": listing("/elokuvat/3268/insidious"),
+                       "/elokuvat/3268/insidious": page})
+        day = e.fetch_site(site("kotkanleffat"), sleep=0)["kl-trio123"][1]
+        self.assertEqual((day["method"], day["price"]),
+                         ("Viimeinen näytös \u00b7 Päivänäytös", "12€"))
+
 
 # --- template 2 ---------------------------------------------------------------------------
 
@@ -564,6 +640,50 @@ class HaapamakiTest(Stubbed):
                          ("2026-10-02T19:00:00+03:00", "11€", "EN-A, FI-S, SV-S", "101", "K-12"))
         self.assertEqual(row["url"], "https://haapamaenelokuvat.fi/salikartta?id=53382")
         self.assertEqual(row["aud"], "")
+
+
+# Kino Kaustinen's film page, read 2026-10-21: Kotka's template, the place line alone.
+KAUSTINEN_FILM = """<main>
+<h1>Lapin sota</h1>
+<div class="movie-icons"> <img src="https://cdn.example/kinokaustinen/img/ikarajat/fi-16.svg"
+alt="Sallittu yli 16-vuotiaille" title="Sallittu yli 16-vuotiaille" /></div>
+<img class="poster-img" src="https://cdn.example/kinokaustinen/poster/lapin-sota.webp?w=200" alt="">
+<span class="label">Ensi-ilta:</span> 23.10.2026<br /> <span class="label">Kesto:</span> 2 h 38 min<br />
+<div class="screenings">
+<div class="item kaustinen date-24.10.2026"> <div> <p> <strong><span>LA 24.10. klo 18.30</span></strong>
+</p> <p> KINO KAUSTINEN<br /> Lippu 13,00&euro;<br /> Vapaat paikat 85/117 </p> </div>
+<div> <a class="button-screening" href="/salikartta?id=53530"> Osta liput </a> </div> </div>
+<div class="item kaustinen date-25.10.2026"> <div> <p> <strong><span>SU 25.10. klo 18.30</span></strong>
+</p> <p> KINO KAUSTINEN<br /> Lippu 13,00&euro;<br /> Vapaat paikat 101/117 </p> </div>
+<div> <a class="button-screening" href="/salikartta?id=53531"> Osta liput </a> </div> </div>
+</div></main>"""
+
+
+class KaustinenTest(Stubbed):
+    """Kino Kaustinen from 2026-10-21 (issue #17). Its own poster is not published: a
+    poster comes only from a trusted TMDB match, on the maintainer's word."""
+
+    def fetch(self, **over):
+        e = self.stub({"/elokuvat/ohjelmistossa": listing("/elokuvat/3174/lapin-sota"),
+                       "/elokuvat/3174/lapin-sota": KAUSTINEN_FILM})
+        with contextlib.redirect_stdout(io.StringIO()):
+            return e.fetch_site({**site("kinokaustinen"), **over}, sleep=0)
+
+    def test_both_screenings_read_with_price_rating_and_ticket_link(self):
+        out = self.fetch()
+        self.assertEqual(list(out), ["ka-kaustinen"])
+        self.assertEqual([(r["start"], r["price"], r["rating"], r["len"], r["url"])
+                          for r in out["ka-kaustinen"]],
+                         [("2026-10-24T18:30:00+03:00", "13€", "K-16", "158",
+                           "https://kinokaustinen.fi/salikartta?id=53530"),
+                          # Summer time ends in Finland on 25.10.
+                          ("2026-10-25T18:30:00+02:00", "13€", "K-16", "158",
+                           "https://kinokaustinen.fi/salikartta?id=53531")])
+
+    def test_the_sites_own_poster_is_not_published(self):
+        self.assertEqual({r["img"] for r in self.fetch()["ka-kaustinen"]}, {""})
+        self.assertEqual({r["img"] for r in self.fetch(posters=True)["ka-kaustinen"]},
+                         {"https://cdn.example/kinokaustinen/poster/lapin-sota.webp"})
 
 
 class NiagaraTemplateTest(Stubbed):
@@ -679,10 +799,169 @@ class NiagaraTemplateTest(Stubbed):
         self.assertFalse(show["soldOut"])
         self.assertEqual(show["img"], "")
 
+    def test_the_platform_placeholder_is_no_poster(self):
+        page = niagara_page(niagara_item("6.9.2026", "10.00", 7), twice=False).replace(
+            "https://cdn.example/niagara/poster/the-invite_1.webp?w=250",
+            "/images/poster_placeholder.webp")
+        self.assertEqual(self.rows(page)[1]["img"], "")
+        self.assertEqual(self.fetch(page)["cn-tampere"][0]["img"], "")
+
     def test_an_item_without_a_time_is_skipped_not_invented(self):
         item = niagara_item("6.9.2026", "10.00", 7).replace("<span>10.00</span>", "")
         rows, _ = self.rows(niagara_page(item, twice=False))
         self.assertEqual(rows, [])
+
+
+def located_item(date, hhmm, sid, locations="[&quot;tampere&quot;]", **kw):
+    """Niagara's item as read live on 2026-10-21: a bare `item` class, the place in
+    `data-locations`, the date in `data-dates`, the closing `>` on a line of its own."""
+    opener = (f'<div class="item"\n    data-locations="{locations}"\n'
+              f'    data-dates="[&quot;{date}&quot;]"\n>')
+    return niagara_item(date, hhmm, sid, opener=opener, **kw)
+
+
+LOCATED_ITEMS = (
+    '<div class="show-date-header">Perjantai 23.10.</div>'
+    + located_item("23.10.2026", "10.00", 54387, price="11,00", seats="124/127")
+    + '<div class="show-date-header">Maanantai 26.10.</div>'
+    + located_item("26.10.2026", "14.15", 54382, price="11,00", seats="127/127",
+                   tags=("Seniorikino",)))
+LOCATED_FILM = niagara_page(LOCATED_ITEMS, twice=False)
+
+
+class NiagaraLocationsTest(Stubbed):
+    """On 2026-10-21 Niagara's items lost the place class and carry `data-locations`. The
+    15:26 UTC cloud run left all 48 of its rows unclaimed and kept cn-tampere's last file."""
+
+    def fetch(self, film):
+        e = self.stub({"/elokuvat/ohjelmistossa": listing("/elokuvat/105/matka-piemonteen"),
+                       "/elokuvat/105/matka-piemonteen": film})
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            out = e.fetch_site(site("niagara"), sleep=0)
+        return out, log.getvalue()
+
+    def test_the_place_is_read_from_data_locations(self):
+        rows, meta = load().parse_movie(LOCATED_FILM, site("niagara"),
+                                        "/elokuvat/105/matka-piemonteen")
+        self.assertEqual(meta["skipped"], 0)
+        self.assertEqual([(r["theatre_raw"], r["aud"], r["start"], r["sid"]) for r in rows],
+                         [("tampere", "", "2026-10-23T10:00:00+03:00", "/salikartta?id=54387"),
+                          ("tampere", "", "2026-10-26T14:15:00+02:00", "/salikartta?id=54382")])
+
+    def test_cinema_niagara_claims_every_row(self):
+        out, log = self.fetch(LOCATED_FILM)
+        self.assertEqual(list(out), ["cn-tampere"])
+        self.assertEqual([(s["start"][:16], s["price"], s["method"], s["url"])
+                          for s in out["cn-tampere"]],
+                         [("2026-10-23T10:00", "11€", "", "https://cinemaniagara.fi/salikartta?id=54387"),
+                          ("2026-10-26T14:15", "11€", "Seniorikino",
+                           "https://cinemaniagara.fi/salikartta?id=54382")])
+        self.assertNotIn("no registered venue claims", log)
+
+    def test_a_place_line_still_wins_over_data_locations(self):
+        """Leffabuumi's items carry the town in `data-locations` and print a place line."""
+        rows, _ = load().parse_movie(BUUMI_FILM, site("leffabuumi"), "/elokuvat/3287/digger")
+        self.assertEqual([r["theatre_raw"] for r in rows], ["MIKKELI"] * 3)
+
+    def test_a_list_naming_two_places_or_none_places_no_row(self):
+        for locations in ("[&quot;tampere&quot;,&quot;nokia&quot;]", "[]", "tampere"):
+            with self.subTest(locations=locations):
+                film = niagara_page(located_item("23.10.2026", "10.00", 1, locations=locations)
+                                    + located_item("26.10.2026", "14.15", 2, locations=locations),
+                                    twice=False)
+                out, log = self.fetch(film)
+                self.assertEqual(out, {})
+                declared = locations.replace("&quot;", '"')
+                self.assertIn(f"no registered venue claims 'data-locations {declared}' "
+                              f"(2 row(s): The Invite)", log)
+
+    def test_an_unknown_place_places_no_row(self):
+        unknown = "[&quot;nokia&quot;]"
+        film = niagara_page(located_item("23.10.2026", "10.00", 1, locations=unknown)
+                            + located_item("26.10.2026", "14.15", 2, locations=unknown),
+                            twice=False)
+        out, log = self.fetch(film)
+        self.assertEqual(out, {})
+        self.assertIn("no registered venue claims 'nokia' (2 row(s): The Invite)", log)
+
+    def test_an_unread_block_beside_a_read_one_is_named(self):
+        film = niagara_page(located_item("23.10.2026", "10.00", 1)
+                            + located_item("26.10.2026", "14.15", 2).replace("<span>14.15</span>", ""),
+                            twice=False)
+        out, log = self.fetch(film)
+        self.assertEqual(len(out["cn-tampere"]), 1)
+        self.assertIn("movie 105 (The Invite): 1 screening block(s) with no single date or no "
+                      "readable time, not published", log)
+
+    def unread(self, film):
+        """fetch_site inside the site's unread scope. -> (result, {(kind, item): count})."""
+        with common.unread_scope("niagara") as box, \
+                contextlib.redirect_stdout(io.StringIO()):
+            out, _ = self.fetch(film)
+        common.take_unread("niagara")
+        return out, box
+
+    def test_an_item_with_two_dates_is_named_with_its_film_and_dates(self):
+        e = load()
+        two = dated_item("mikkeli", "14.10.2026", "19.15", "MIKKELI | KINOLINNA | SALI 2",
+                         "14,50", "52/52", 1).replace(
+            "[&quot;14.10.2026&quot;]", "[&quot;14.10.2026&quot;,&quot;15.10.2026&quot;]")
+        _, meta = e.parse_movie(dated_film(two), site("leffabuumi"), "/elokuvat/1/x")
+        self.assertEqual(meta["unread"], [
+            ("date", 'Insidious: Out of the Further: data-dates ["14.10.2026","15.10.2026"]')])
+
+    def test_a_block_with_no_time_is_named_with_its_film_date_and_text(self):
+        film = niagara_page(located_item("23.10.2026", "10.00", 1)
+                            + located_item("26.10.2026", "14.15", 2).replace("<span>14.15</span>", ""),
+                            twice=False)
+        out, box = self.unread(film)
+        self.assertEqual(len(out["cn-tampere"]), 1)
+        self.assertEqual(box, {("row", "The Invite 26.10.2026: 13,00€ Osta liput Paikkoja "
+                                       "vapaana: 126/127"): 1})
+
+    def test_a_place_no_venue_claims_is_named_with_the_film(self):
+        for locations, item in (("[&quot;nokia&quot;]", "nokia"),
+                                ("[&quot;tampere&quot;,&quot;nokia&quot;]",
+                                 'data-locations ["tampere","nokia"]')):
+            with self.subTest(locations=locations):
+                film = niagara_page(located_item("23.10.2026", "10.00", 1, locations=locations)
+                                    + located_item("26.10.2026", "14.15", 2, locations=locations),
+                                    twice=False)
+                out, box = self.unread(film)
+                self.assertEqual(out, {}, "still no venue for an unclaimed place")
+                self.assertEqual(box, {("place", f"{item}: The Invite"): 2})
+
+    def test_rows_on_a_film_page_with_no_title_are_named_with_the_page(self):
+        out, box = self.unread(LOCATED_FILM.replace("<h1>The Invite</h1>", "<h1></h1>"))
+        self.assertEqual(out, {})
+        self.assertEqual(box, {("row", "movie 105 /elokuvat/105/matka-piemonteen: 2 row(s) "
+                                       "and no title"): 1})
+
+    def test_a_clean_read_names_nothing(self):
+        _, box = self.unread(niagara_page(LOCATED_ITEMS, twice=True))
+        self.assertEqual(box, {})
+
+    def test_the_mobile_copy_of_a_located_item_is_the_same_show(self):
+        out, _ = self.fetch(niagara_page(LOCATED_ITEMS, twice=True))
+        self.assertEqual([s["url"] for s in out["cn-tampere"]],
+                         ["https://cinemaniagara.fi/salikartta?id=54387",
+                          "https://cinemaniagara.fi/salikartta?id=54382"])
+
+
+class AllAgesIconTest(unittest.TestCase):
+    """Every host read 2026-10-22 prints the all-ages icon as `fi-sallittu.svg`, which the
+    adapter did not read, so those films published no rating."""
+
+    def test_both_icon_names_read_as_s_on_both_templates(self):
+        e = load()
+        for pid, page, icon in (("kotkanleffat", KOTKA_FILM, "fi-16.svg"),
+                                ("niagara", NIAGARA_FILM, "fi-12.svg")):
+            for name in ("fi-sallittu.svg", "fi-s.svg"):
+                with self.subTest(site=pid, icon=name):
+                    rows, meta = e.parse_movie(page.replace(icon, name), site(pid), "/elokuvat/1/x")
+                    self.assertEqual(meta["rating"], "S")
+                    self.assertTrue(rows)
 
 
 class NoScreeningIdFallbackTest(Stubbed):
@@ -771,40 +1050,26 @@ class LanguageNamesTest(unittest.TestCase):
 
 class ZeroShowsTest(Stubbed):
 
-    def test_a_listing_with_films_whose_pages_render_no_items_yields_nothing(self):
-        """The failure case: fetch_site returns no venue at all, and run.py fails a site
-        with no shows. It must not look like an empty programme."""
+    def test_a_listing_with_films_whose_pages_render_no_items_fails(self):
+        """Listed films that read as nothing are unread listed films, which fail the site
+        under the 2026-11-02 correction (review 2026-11-22, M2). It must not look like an
+        empty programme, and since this read it does not pass as no screenings either."""
         e = self.stub({"/elokuvat/ohjelmistossa": LISTING,
                        "/elokuvat/70/the-invite": FOREIGN_FILM,
                        "/elokuvat/63/the-dog-stars": FOREIGN_FILM})
-        self.assertEqual(e.fetch_site(site("niagara"), sleep=0), {})
+        with self.assertRaisesRegex(RuntimeError, "carry no screening block") as cm, \
+                contextlib.redirect_stdout(io.StringIO()):
+            e.fetch_site(site("niagara"), sleep=0)
+        self.assertNotIsInstance(cm.exception, (common.NoScreenings, common.EmptyProgramme))
 
-    def test_that_failure_fails_the_run_and_keeps_the_previous_data(self):
-        import run
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        saved = run.OUT
-        run.OUT = pathlib.Path(tmp.name)
-        self.addCleanup(lambda: setattr(run, "OUT", saved))
-        # A day ahead of the real clock: a kept file whose every day has passed is
-        # published empty, and this is about one still worth keeping.
-        ahead = (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
-        prev = {"generated": "2026-08-01T00:00:00+00:00", "dates": [ahead],
-                "horizon": ahead,
-                "shows": [{"title": "Dyyni", "start": f"{ahead}T18:00:00+03:00"}]}
-        (run.OUT / "area-cn-tampere.json").write_text(json.dumps(prev), encoding="utf-8")
+    def test_one_itemless_film_beside_a_read_one_still_publishes(self):
         e = self.stub({"/elokuvat/ohjelmistossa": LISTING,
                        "/elokuvat/70/the-invite": FOREIGN_FILM,
-                       "/elokuvat/63/the-dog-stars": FOREIGN_FILM})
-        no_sleep.patch(self, e)                 # run.main paces the film pages at 1.2 s
-        realimp = importlib.import_module
-        mod = type("M", (), {"__name__": "fakemod", "SITES": [site("niagara")],
-                             "fetch_site": staticmethod(e.fetch_site)})
-        importlib.import_module = lambda n: mod if n == "fakemod" else realimp(n)
-        self.addCleanup(lambda: setattr(importlib, "import_module", realimp))
-        self.assertEqual(run.main(["fakemod", "--half", "all"]), 1)
-        after = json.loads((run.OUT / "area-cn-tampere.json").read_text(encoding="utf-8"))
-        self.assertEqual(after, prev)
+                       "/elokuvat/63/the-dog-stars": niagara_page(LOCATED_ITEMS, twice=False)})
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            out = e.fetch_site(site("niagara"), sleep=0)
+        self.assertTrue(out["cn-tampere"])
+        self.assertIn("movie 70: no screening row (0 block(s)", log.getvalue())
 
     def test_a_genuinely_empty_programme_is_the_platforms_empty_state(self):
         e = self.stub({"/elokuvat/ohjelmistossa": GENUINELY_EMPTY})

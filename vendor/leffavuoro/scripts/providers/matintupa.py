@@ -54,7 +54,8 @@ import re
 import sys
 from zoneinfo import ZoneInfo
 
-from common import check_shows, get_text, resolve_year, weekday_index
+from common import (NoScreenings, bot_check, check_shows, get_text, resolve_year, served,
+                    unread_marks, weekday_index)
 
 FI = ZoneInfo("Europe/Helsinki")
 
@@ -84,8 +85,8 @@ FIELD_RE = re.compile(r'<b>\s*(Liput|Kesto|Genre):\s*</b>(.*?)(?:<b>|<p|<br|$)',
 PRICE_RE = re.compile(r'^(?:€\s*)?(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:€|eur)?$', re.I)
 LEN_RE = re.compile(r'(?:(\d{1,2})\s*(?:t|h)\s*)?(\d{1,3})\s*min', re.I)
 # Toolset's resizer writes the served dimensions into the filename.
-POSTER_RE = re.compile(r'<img[^>]+src="([^"]+?-wpcf_(\d{2,4})x(\d{2,4})\.(?:jpe?g|png|webp))"'
-                       r'[^>]*class="[^"]*\balignleft\b', re.S | re.I)
+POSTER_RE = re.compile(r'<img[^<>]+src="([^"]+?-wpcf_(\d{2,4})x(\d{2,4})\.(?:jpe?g|png|webp))"'
+                       r'[^<>]*class="[^"]*\balignleft\b', re.S | re.I)
 RATING_RE = re.compile(r'ikaraja_(\d{1,2}|s)\b', re.I)
 TAGS_RE = re.compile(r"<[^>]+>")
 
@@ -145,7 +146,7 @@ def rows(site, page, today=None):
     today = today or datetime.datetime.now(FI).date()
     venue = site["venues"][0]
     base = site["base"]
-    out, report = [], {"blocks": 0, "untitled": 0, "undated": 0, "no_price": 0}
+    out, report = [], {"blocks": 0, "untitled": 0, "undated": 0, "no_price": 0, "unread": 0}
     for block in BLOCK_RE.findall(page):
         t = TITLE_RE.search(block)
         if not t:
@@ -165,7 +166,10 @@ def rows(site, page, today=None):
         length, genres = minutes_of(f.get("kesto", "")), f.get("genre", "")
         img, rating = poster_of(block, base), rating_of(block)
         window = TIMES_RE.search(block)
-        for m in SHOW_RE.finditer(text(window.group(1)) if window else ""):
+        times = text(window.group(1)) if window else ""
+        found = list(SHOW_RE.finditer(times))
+        report["unread"] += unread_marks(times, len(found))
+        for m in found:
             day, month = int(m.group(2)), int(m.group(3))
             year = resolve_year(day, month, today, weekday_index(m.group(1)), WINDOW)
             if year is None:
@@ -201,12 +205,17 @@ def fetch_site(site, today=None):
     pid = site["provider"]
     venue = site["venues"][0]
     url = site["base"].rstrip("/") + site["listing"]
-    shows, report = rows(site, get_text(url), today)
+    page = get_text(url)
+    shows, report = rows(site, page, today)
+    if not shows and report["unread"]:
+        raise RuntimeError(f"{url}: {report['unread']} screening line(s) and none in a shape "
+                           f"this parser reads, so the line markup moved")
     if not shows:
-        raise RuntimeError(
-            f"{url}: no film block with a screening line. This site publishes no sentence "
-            f"saying there are none, so there is no evidence of an empty programme to read "
-            f"this as and the previous files stand")
+        bot_check(page, url)
+        raise NoScreenings(
+            f"{url}: no film block with a screening line ({served(page)}). This site "
+            f"publishes no sentence saying there are none, so there is no evidence of an "
+            f"empty programme to read this as and the previous files stand")
     per_venue = {venue["id"]: shows}
     check_shows(per_venue, pid, {venue["id"]})
     days = sorted({s["start"][:10] for s in shows})
@@ -220,6 +229,9 @@ def fetch_site(site, today=None):
               f"holds inside the window, left out")
     if report["untitled"]:
         print(f"[{pid}] {report['untitled']} film block(s) with no title, left out")
+    if report["unread"]:
+        print(f"[{pid}] {report['unread']} screening line(s) in a shape this parser does not "
+              f"read, left out")
     return per_venue
 
 

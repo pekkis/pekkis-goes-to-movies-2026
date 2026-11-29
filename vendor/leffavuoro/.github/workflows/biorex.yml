@@ -32,9 +32,14 @@ jobs:
       # base that has since moved, which caused the rebase conflicts this job used to
       # die on.
       #
-      # persist-credentials: false keeps the write token out of .git/config, where every
-      # later step could read it, including the ones that parse third-party pages. Only
-      # "Commit data and logs" needs it, and passes it to its own git commands (audit G10).
+      # persist-credentials: false keeps the write token out of .git/config, so it is not
+      # on disk while the steps that parse third-party pages run. Only "Commit data and
+      # logs" needs it, and passes it to its own git commands (audit G10). That does not
+      # isolate the earlier steps. A .git/hooks script they planted no longer runs, because
+      # the commit step sets core.hooksPath to /dev/null for every git it starts. Repo config
+      # such as core.fsmonitor can still name a command, and a hosted runner gives
+      # passwordless sudo. What protects the token is that no step executes provider
+      # content (review I2, 2026-11-22).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: main
@@ -48,6 +53,18 @@ jobs:
           path: .http-cache
           key: http-cache-${{ github.run_id }}
           restore-keys: http-cache-
+      # A restored entry is a tarball written by an earlier job in main's cache scope, and
+      # it lands in the workspace before any script runs (review L3, 2026-11-22). Anything
+      # it put outside .http-cache stops the job here.
+      - name: Check the cache restored nothing else
+        run: |
+          stray=$(git status --porcelain --ignored --untracked-files=all \
+                  | grep -vE '^(\?\?|!!) \.http-cache/' || true)
+          if [ -n "$stray" ]; then
+            echo "::error::the cache restore changed files outside .http-cache"
+            echo "$stray"
+            exit 1
+          fi
       - name: Build providers.json and regions.json
         run: |
           python3 scripts/build_providers.py
@@ -101,19 +118,18 @@ jobs:
           set +e
           # Pinned exactly and by hash: the runner installs this fresh every run, in a job
           # that commits to this repo (audit G10). The hashes are PyPI's for the CPython
-          # x86_64 manylinux wheels of 12.3.0, 3.10 to 3.15 and the free-threaded builds,
+          # x86_64 manylinux wheels of 13.0.0, 3.11 to 3.15 and the free-threaded builds,
           # so a runner Python upgrade still matches; --only-binary refuses the sdist. A
           # bump re-reads them from https://pypi.org/pypi/pillow/<version>/json.
           cat > "$RUNNER_TEMP/pillow.txt" <<'REQ'
-          pillow==12.3.0 \
-              --hash=sha256:f0606c8bf2cdefea14a43530f7657cbbb7ecf1c4222512492ef4a4434a9501ec \
-              --hash=sha256:23d27a3e0307ec2244cc51e7287b919aa68d097504ebe19df4e76a98a3eea5bd \
-              --hash=sha256:78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91 \
-              --hash=sha256:0847a763afefb695bc912d7c131e7e0632d4edc1d8698f58ddabec8e46b8b6d3 \
-              --hash=sha256:251bf95b67017e27b13d82f5b326234ca62d70f9cf4c2b9032de2358a3b12c7b \
-              --hash=sha256:bf16ba1b4d0b6b7c8e534936632270cf70eb00dbe09005bc345b2677b726855c \
-              --hash=sha256:6b02afb9b97f65fbca5f31db6a2a3ba21aa93030225f150fa3f249717e938fb4 \
-              --hash=sha256:cf1845d02ad822a369a49f2bb9345b1614744267682e7a03527dc3bf6eea1777
+          pillow==13.0.0 \
+              --hash=sha256:a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c \
+              --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca \
+              --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582 \
+              --hash=sha256:e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d \
+              --hash=sha256:6bce6a29c3898191f4c9998e4d4e8f69790caeabde46e54da4bc235ce5bde683 \
+              --hash=sha256:8f36aa77f74b14a2103622b196402c71330e4e7cf4122ee45c854e9a01e0eecf \
+              --hash=sha256:ffea6b2986a797c84b6d1d27d4f43e0b83c73fc16281a930891cd237cf0d08fe
           REQ
           python3 -m pip install --quiet --disable-pip-version-check --require-hashes \
             --only-binary :all: -r "$RUNNER_TEMP/pillow.txt"
@@ -138,6 +154,11 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           PUSH_TOKEN: ${{ github.token }}
+          # Hooks off for every git in this step, rebase's own children included: an
+          # earlier step parsed provider content and could have planted one.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.hooksPath
+          GIT_CONFIG_VALUE_0: /dev/null
         run: |
           git config user.name kino-bot && git config user.email a@b.c
           # The header actions/checkout would have stored, set on these commands only. The

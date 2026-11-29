@@ -16,6 +16,7 @@ What they exist to prove:
 - **The rating is only ever the KAVI icon's filename.** The page prints no rating text.
 """
 import contextlib
+import datetime
 import io
 import json
 import pathlib
@@ -94,6 +95,13 @@ class BlockTest(unittest.TestCase):
             block(times=("la 19.9. klo 17.15", "ti 1.6. klo 18.00")))
         self.assertEqual(len(shows), 1)
         self.assertEqual(report["undated"], 1)
+
+    def test_a_line_in_another_shape_is_counted(self):
+        """Dropped with every counter at zero until the review of 2026-11-22 (M3)."""
+        shows, report = self.rows(block(times=("la 19.9. klo 17.15", "su 20.9. klo 15",
+                                               "ma 21.9. 18.00")))
+        self.assertEqual([s["start"][:16] for s in shows], ["2026-09-19T17:15"])
+        self.assertEqual(report["unread"], 2)
 
     def test_a_weekday_no_candidate_year_holds_is_left_out(self):
         shows, report = self.rows(block(times=("ma 19.9. klo 17.15",)))
@@ -198,11 +206,18 @@ class RunnerTest(unittest.TestCase):
             code = run.main(["matintupa", "--half", "all"])
         return code, out.getvalue() + err.getvalue()
 
+    def line(self, days, clock):
+        """A screening line `days` from today. run.main reads the real clock, and the
+        fixed September dates fell out of the 30-day window on 2026-10-21."""
+        d = datetime.datetime.now(M.FI).date() + datetime.timedelta(days=days)
+        wd = ("ma", "ti", "ke", "to", "pe", "la", "su")[d.weekday()]
+        return f"{wd} {d.day}.{d.month}. klo {clock}"
+
     def test_the_site_publishes_from_one_request(self):
         self.serve({LISTING: page(
-            block(),
+            block(times=(self.line(1, "17.15"), self.line(2, "13.00"))),
             block(slug="myrskyn-ikkuna", title="Myrskyn ikkuna", liput="13 €",
-                  times=("su 20.9. klo 18.15", "ma 21.9. klo 19.00")))})
+                  times=(self.line(2, "18.15"), self.line(3, "19.00"))))})
         code, log = self.main()
         self.assertEqual(code, 0, log)
         self.assertEqual(self.calls, [LISTING])
@@ -211,7 +226,7 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(sorted({s["title"] for s in shows}),
                          ["Myrskyn ikkuna", "Presidentin kyyditys"])
 
-    def test_a_page_with_no_film_block_fails_and_keeps_the_previous_file(self):
+    def test_a_page_with_no_film_block_keeps_the_previous_file_without_failing(self):
         """No sentence on this site says the programme is empty, so a zero-block parse is
         a broken read rather than evidence of one."""
         kept = {"generated": "2026-09-19T00:00:00+00:00", "dates": ["2026-09-19"],
@@ -220,10 +235,17 @@ class RunnerTest(unittest.TestCase):
         (run.OUT / f"area-{VENUE}.json").write_text(json.dumps(kept), encoding="utf-8")
         self.serve({LISTING: "<html><body><div id='content'></div></body></html>"})
         code, log = self.main()
-        self.assertNotEqual(code, 0)
+        self.assertEqual(code, 0, log)
+        self.assertIn("no screenings:", log)
         self.assertIn("no film block", log)
         after = json.loads((run.OUT / f"area-{VENUE}.json").read_text(encoding="utf-8"))
         self.assertEqual(after["shows"][0]["title"], "Yesterday")
+
+    def test_screening_lines_and_none_read_fail_the_site(self):
+        self.serve({LISTING: page(block(times=(self.line(1, "17"), self.line(2, "18"))))})
+        code, log = self.main()
+        self.assertEqual(code, 1, log)
+        self.assertIn("line markup moved", log)
 
     def test_a_refused_request_keeps_the_previous_file(self):
         kept = {"generated": "2026-09-19T00:00:00+00:00", "dates": [], "horizon": "",

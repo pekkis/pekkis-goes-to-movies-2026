@@ -147,6 +147,9 @@ written instruction that names `DESIGN.md`, in one commit with the dated IDEAS e
 - `python3 scripts/check_inline_js.py` before pushing. It extracts the inline
   script block, `node --check`s it and `sw.js`, and parses any JSON-LD. The
   Checks workflow runs the same command, so a local pass is the same pass.
+- Every served page carries a meta Content-Security-Policy that names its inline scripts by
+  hash, and CI's `scripts/check_csp.py` fails on any page where they disagree. After adding
+  or editing an inline script in a hand-written page, run `python3 scripts/check_csp.py --sync`.
 - A hard refresh verifies. No workflow dispatch is involved.
 - Anything the language toggle can reach must be redrawn by `applyLang()`.
 - Escape provider text at every `innerHTML` interpolation (`esc()`), and run every
@@ -187,12 +190,23 @@ written instruction that names `DESIGN.md`, in one commit with the dated IDEAS e
   only the verdict; the schedule, the file location and the recipient live in the
   out-of-repo wrapper. Its threshold is `STALE_H` from `index.html`, and a test fails if
   the two drift apart.
-- A provider that parses zero showtimes fails the run, which catches an empty parse that
-  would otherwise leave old data ageing with no signal. The one exception is an adapter
-  raising `common.EmptyProgramme`, allowed **only** after fetching and parsing a listing
-  that contained no films at all. A listing that lists films while the parse yields
-  nothing is the broken case and must keep failing. Never add a per-site "allow empty"
-  flag: it would switch the check off permanently for the site most likely to need it.
+- **A provider that parses zero showtimes does not fail the run.** The maintainer decided
+  on 2026-11-02 that a failed run raises an alert, and tracking belongs elsewhere. Such a
+  site keeps its previous files, its health line ages on them, the run log names it under
+  `no screenings`, and `scripts/check_runs.py` lists it as new or carried without failing.
+  An adapter raises `common.NoScreenings` only for a valid read that carries no screening.
+  Zero output never overrides an error the adapter detects on its own: a fetch error, a
+  bot check, an unrelated page or changed markup, listed films or rows it cannot read, and
+  screenings that exist but cannot be published all still fail the site.
+  `common.EmptyProgramme` stays for positive evidence of an empty listing, and only that
+  publishes the venues empty. Never add a per-site "allow empty" flag.
+- **A picture the pipeline did not draw is decoded only by `mirror_posters.open_image` and
+  written only by `mirror_posters.reencode`.** The helper limits Pillow to JPEG, PNG, WebP
+  and GIF, and `tests/test_image_route.py` fails on an `Image.open` anywhere else under
+  `scripts/`.
+- **An address is published only when `common.web_url` accepts it as an absolute http(s)
+  URL with a host.** `check_shows` and every page site in `build_pages.py` call it, and
+  `tests/test_web_url.py` fails on a new `startswith("http")` test there.
 
 ## Adding a provider
 
@@ -206,8 +220,9 @@ provider missing from it loses its venues, not just its label.
 - `scripts/providers/registry.py` is the single source of truth. `data/providers.json`
   is generated from it, and the client derives every label, host, accent and footer verb.
 - An adapter exposes `SITES` and `fetch_site(site) -> {venue_id: [shows]}`.
-- **A cleartext `base` only where the host serves no TLS.** Bio Savoy and Alatalo are read
-  over `http://` because both refuse TCP/443 and answer 200 on port 80, probed 2026-09-22.
+- **A cleartext `base` only where the host serves no TLS.** Alatalo is read over `http://`
+  because it refuses TCP/443 and answers 200 on port 80, probed 2026-09-22 and 2026-10-29.
+  Bio Savoy was the other until its new site went live on https on 2026-10-28.
   That is the whole of the exception: an `http://` base needs the probe written up in
   `docs/research/adapter-http.md` with its date, and it comes out the day the host serves
   HTTPS. Never downgrade a host that has TLS, and never follow a `https:` -> `http:`
@@ -234,6 +249,22 @@ provider missing from it loses its venues, not just its label.
   within `KINO_HOST_CLAIM_WAIT` **fails before sending anything** rather than reading a
   host another site is still reading. A `refused to ...` line in a log is a `reads` entry
   waiting to be written: it says a request was withheld, never that two went out.
+- **Every request goes through `common.fetch` or an opener from `common.make_opener`.** They
+  follow a redirect only within http(s) and never off https, and they carry no FTP, file or
+  data handler. `tests/test_network_route.py` fails on a direct `urlopen`, `build_opener` or
+  connection anywhere under `scripts/`, and a file that needs one is named with its reason
+  in that test's `ALLOWED`.
+- **A published link's host is declared.** A ticket or trailer link must point to the
+  registry `host`, a host the site entry names in `base`, `site` or `reads`, or one listed
+  in the registry's `links`. `run.py` blanks any other and logs it as `undeclared link
+  host`, and `tests/test_link_hosts.py` fails on committed data that carries one.
+- **An adapter counts the screening lines it does not read.** A line or block that names a
+  date or a clock and yields no row is counted with `common.unread_marks(text, read, by)`,
+  and the count is printed in the run log. When such lines exist and no row reads, the
+  site fails.
+- **A pattern must not backtrack worse than quadratically.** `tests/test_regex_safety.py`
+  times every pattern under `scripts/providers` and `scripts/fetch_data.py` on hostile
+  input and fails on one that grows faster. Fix the pattern rather than listing it.
 - **Check for an existing platform first.** A cinema running Vista, MyCloudCinema, Nexxo,
   eTiketti or Johku is a `SITES` entry against an existing adapter. Write a parser only if
   it runs on none of them.
@@ -260,8 +291,8 @@ provider missing from it loses its venues, not just its label.
   Grani and BioRex are 48.3 apart to a deuteranope and 32.0 to everyone else. Clear 14.4
   in every view a new shade enters, and never lower an existing regional minimum without
   recording why in `IDEAS.md`. Every shade reaches 3:1 contrast against the surfaces its
-  marker touches, `#FFFFFF` and `#F6F7F9` in the light theme and `#1C1F28`, `#16181F` and
-  `#0D0E12` in the dark one, and a new or moved shade sits inside `accent_check.WINDOW`.
+  marker touches, `#FFFFFF` and `#F6F7F9` in the light theme and `#1C1F28`, `#171A20` and
+  `#111318` in the dark one, and a new or moved shade sits inside `accent_check.WINDOW`.
   Colour stays supplementary: both views also print venue names and a chain legend.
 - **The one exception is the maintainer's, and scoped.** On 2026-10-13 the maintainer let
   pairs with Kino Konepaja, Kino Kulttuurimylly or Kannusali fall below 14.4 on a
@@ -356,7 +387,9 @@ requests it either, not in a run and not once in a browser to check it. One narr
 exception, decided by the maintainer on 2026-10-09: Riviera and Bio-Kaari make cached,
 paced, read-only GETs of each screening's public detail page on their MyCloudCinema ticket
 host (`websales/show/{id}`), through `prices.py`, for the price and the language it states.
-Nothing past that page is requested: checkout, seat reservation, payment and administrative
+Since 2026-11-22 Korjaamo's `websales/show/{id}` page and Kino Regina's `kauppa.kavi.fi`
+`event_buybox/show/{id}` page are read the same way, for the price.
+Nothing past those pages is requested: checkout, seat reservation, payment and administrative
 actions stay off limits for every provider. A link that could only be obtained by calling
 such an endpoint, or with a credential a visitor is not issued, is not published.
 If a cinema would rather not be included, removing it is one registry entry.

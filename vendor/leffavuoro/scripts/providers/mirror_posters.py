@@ -12,24 +12,35 @@ a tile about 130 px wide. Pillow is installed in the workflow for this only.
 
 A poster that fails to download is logged and left hot-linked, never fatal: kinoakseli.fi
 challenges datacenter IPs and fails every run by design, and a third party's uptime must
-not fail the build. `tries=2` keeps that cheap. Not being able to run at all is a
-different state and exits CANNOT_RUN; see the exit codes below.
+not fail the build. `tries=2` keeps that cheap. A picture past the body cap is logged and
+its references are dropped, because the host gives the same answer on every run. A film
+row is then given its film's TMDB poster when a trusted match has one mirrored here. Not
+being able to run at all is a different state and exits CANNOT_RUN; see the exit codes
+below.
 
 Filenames are sha1(url)[:16].jpg. The sources share no id namespace, so the URL is the
 only identifier common to every host.
+
+A mirrored poster that no data file and no generated page names any more is deleted once it
+has stayed unnamed for GRACE_DAYS (`prune`). The day each was first seen unnamed is kept in
+data/posters-unreferenced.json, because the cloud checkout is one commit deep and holds no
+history to date a file by. The house title cards (`card-*`) are never deleted.
 """
 
+import datetime
 import glob
 import hashlib
 import io
 import json
 import pathlib
+import re
 import sys
 import time
 from urllib.parse import quote, urlsplit, urlunsplit
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import common  # noqa: E402
+import synmerge  # noqa: E402
 
 # Exit codes. A missing Pillow reported as OK once left every reference remote and every
 # tile a placeholder while the step reported success. 3 because 1 already means a crash
@@ -51,6 +62,14 @@ JPEG_Q = 82
 MIN_BYTES = 500         # anything smaller is an error page, not an image
 PAUSE = 0.3             # these are other people's CDNs
 HEADERS = {"user-agent": common.UA, "accept": "image/*,*/*"}
+# The only decoders a poster reaches. Every poster URL the adapters publish is JPEG, PNG or WebP.
+FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
+# Pruning: where a poster can be named, how long one may stay unnamed, and the dates.
+REF_FILES = ("data/*.json",)
+REF_TREES = ("teatteri", "kaupunki", "en", "sv")
+REF_RE = re.compile(r"data/posters/([^\"'\s)<>?#\\]+)")
+GRACE_DAYS = 30
+UNREFERENCED = pathlib.Path("data/posters-unreferenced.json")
 
 
 def key_for(url: str) -> str:
@@ -92,12 +111,19 @@ def area_docs():
         yield p, doc
 
 
-def download(url: str, dest: pathlib.Path, width: int = POSTER_W) -> bool:
+def open_image(src):
+    """The one place the pipeline decodes a picture it did not draw, limited to FORMATS.
+    `src` is a body as bytes or a path. -> a PIL image, still lazy."""
     from PIL import Image
-    raw = common.fetch(request_url(url), headers=HEADERS, tries=2, backoff=3, timeout=20)
-    if len(raw) < MIN_BYTES:
-        raise RuntimeError(f"{len(raw)} bytes")
-    im = Image.open(io.BytesIO(raw))
+    return Image.open(io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else src,
+                      formats=FORMATS)
+
+
+def reencode(raw: bytes, dest: pathlib.Path, width: int = POSTER_W) -> None:
+    """Decode `raw`, downscale it to `width` if wider, and write a fresh JPEG to `dest`
+    through a temp file. No byte or metadata of the source reaches the file."""
+    from PIL import Image
+    im = open_image(raw)
     im.load()
     if im.mode not in ("RGB", "L"):
         im = im.convert("RGB")
@@ -107,21 +133,42 @@ def download(url: str, dest: pathlib.Path, width: int = POSTER_W) -> bool:
     tmp = dest.with_name(dest.name + ".tmp")
     im.save(tmp, "JPEG", quality=JPEG_Q, optimize=True)
     tmp.replace(dest)
+
+
+def download(url: str, dest: pathlib.Path, width: int = POSTER_W) -> bool:
+    raw = common.fetch(request_url(url), headers=HEADERS, tries=2, backoff=3, timeout=20)
+    if len(raw) < MIN_BYTES:
+        raise RuntimeError(f"{len(raw)} bytes")
+    reencode(raw, dest, width)
     return True
 
 
 def measure(show) -> bool:
     """Put a mirrored picture's size on its row, so the page reserves its shape. -> changed."""
-    from PIL import Image
     path = pathlib.Path(show["img"])
     if not path.exists():
         return False
-    with Image.open(path) as im:
+    with open_image(path) as im:
         size = {"imgW": im.width, "imgH": im.height}
     if all(show.get(k) == v for k, v in size.items()):
         return False
     show.update(size)
     return True
+
+
+def tmdb_fallback(show, films, mapping) -> str:
+    """A refused film row's poster from its trusted TMDB match, if mirrored. -> path or "".
+
+    `tmdbId` on a show and `id` in a films-extra entry are written only for a trusted match,
+    and the two must name the same film. Nothing is downloaded here."""
+    if show.get("nonFilm") or not show.get("tmdbId"):
+        return ""
+    e = films.get(synmerge.norm(show.get("title")))
+    if not isinstance(e, dict) or e.get("id") != show["tmdbId"]:
+        return ""
+    img = (e.get("img") or "").strip()
+    img = mapping.get(img, img)
+    return img if img.startswith("data/posters/") and pathlib.Path(img).is_file() else ""
 
 
 def pillow_problem() -> str:
@@ -152,6 +199,45 @@ def pillow_problem() -> str:
     return ""
 
 
+def referenced(root=pathlib.Path(".")):
+    """Every poster file name a data file or a generated page names. -> set of str."""
+    paths = [p for pattern in REF_FILES for p in root.glob(pattern)]
+    paths += [p for tree in REF_TREES for p in (root / tree).rglob("*") if p.is_file()]
+    names = set()
+    for p in paths:
+        names.update(REF_RE.findall(p.read_text(encoding="utf-8", errors="replace")))
+    return names
+
+
+def prune(poster_dir, names, state_path, today, grace_days=GRACE_DAYS):
+    """Delete the posters unnamed for `grace_days` or more. -> (deleted, bytes, pending).
+
+    `names` is `referenced()`. A poster named again leaves the state; one newly unnamed
+    enters it with `today`. Only `*.jpg` is considered, and never a `card-*` file.
+    """
+    try:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state = state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        state = {}
+    unnamed = {p.name: p for p in poster_dir.glob("*.jpg")
+               if not p.name.startswith("card-") and p.name not in names}
+    kept = {n: d for n, d in state.items() if n in unnamed and isinstance(d, str)}
+    for n in unnamed:
+        kept.setdefault(n, today.isoformat())
+    cutoff = (today - datetime.timedelta(days=grace_days)).isoformat()
+    deleted = freed = 0
+    for n, since in sorted(kept.items()):
+        if since <= cutoff:
+            freed += unnamed[n].stat().st_size
+            unnamed[n].unlink()
+            deleted += 1
+            del kept[n]
+    if kept != state:
+        common.write_json(state_path, dict(sorted(kept.items())), indent=1)
+    return deleted, freed, len(kept)
+
+
 def main() -> int:
     # Checked once, up front, by using Pillow rather than importing it. Without this a
     # machine that cannot downscale reports every poster as a download failure. The exit
@@ -173,6 +259,7 @@ def main() -> int:
     extra = None
     if extra_path.exists():
         extra = json.loads(extra_path.read_text(encoding="utf-8"))
+    films = (extra.get("films") or {}) if extra else {}
 
     urls = collect((p, doc.get("shows") or []) for p, doc in docs)
     if extra:
@@ -188,6 +275,8 @@ def main() -> int:
     mapping = {}       # url -> repo-relative path
     had = fetched = 0
     failed = {}        # host -> [reason, ...]
+    too_large = {}     # host -> [reason, ...]
+    refused = set()    # urls past the body cap
     bytes_added = 0
 
     for url in sorted(urls):
@@ -200,6 +289,10 @@ def main() -> int:
         host = url.split("/")[2] if "//" in url else url
         try:
             download(url, dest, EVENT_W if url in wide else POSTER_W)
+        except common.BodyTooLarge as e:
+            refused.add(url)
+            too_large.setdefault(host, []).append(str(e))
+            continue
         except Exception as e:
             failed.setdefault(host, []).append(f"{type(e).__name__}: {e}")
             continue
@@ -213,7 +306,8 @@ def main() -> int:
     # page (the data/posters/ check in build_pages) renders a remote poster, so those
     # films show a placeholder tile until a later run mirrors them. Only JSON-LD keeps
     # the remote URL, since a crawler is not a visitor's browser.
-    rewritten = files = 0
+    # A refused picture's references are replaced by tmdb_fallback() or removed.
+    rewritten = replaced = dropped = files = 0
     for p, doc in docs:
         changed = False
         for s in doc.get("shows") or []:
@@ -222,6 +316,14 @@ def main() -> int:
                 s["img"] = mapping[u]
                 changed = True
                 rewritten += 1
+            elif u in refused:
+                s["img"] = tmdb_fallback(s, films, mapping)
+                if s["img"]:
+                    s["isrc"] = "tmdb"
+                    replaced += 1
+                else:
+                    dropped += 1
+                changed = True
             if s.get("nonFilm") and s.get("img", "").startswith("data/posters/"):
                 changed |= measure(s)
         if changed:
@@ -237,17 +339,32 @@ def main() -> int:
                     f["img"] = mapping[u]
                     changed = True
                     rewritten += 1
+                elif u in refused:
+                    del f["img"]
+                    changed = True
+                    dropped += 1
         if changed:
             common.write_films_extra(extra_path, extra)
             files += 1
 
+    if not docs:
+        print("[mirror] prune skipped: no data/area-*.json was read, so what is named is unknown")
+    else:
+        deleted, freed, pending = prune(POSTER_DIR, referenced(), UNREFERENCED,
+                                        datetime.datetime.now(datetime.timezone.utc).date())
+        print(f"[mirror] pruned {deleted} poster(s) unnamed for {GRACE_DAYS} days, "
+              f"{freed // 1024} kB freed; {pending} unnamed and waiting")
+
     total = sum(p.stat().st_size for p in POSTER_DIR.glob("*.jpg"))
     print(f"[mirror] {len(urls)} remote poster urls: {had} already mirrored, "
           f"{fetched} downloaded (+{bytes_added // 1024} kB), "
-          f"{sum(len(v) for v in failed.values())} failed")
+          f"{sum(len(v) for v in failed.values())} failed, {len(refused)} too large")
     for host, errs in sorted(failed.items()):
         print(f"[mirror] failed {host} ({len(errs)}): {errs[0]}")
-    print(f"[mirror] {rewritten} references rewritten in {files} files; "
+    for host, errs in sorted(too_large.items()):
+        print(f"[mirror] too large {host} ({len(errs)}): {errs[0]}")
+    print(f"[mirror] {rewritten} references rewritten, {replaced} replaced by a TMDB poster "
+          f"and {dropped} dropped in {files} files; "
           f"data/posters now {len(list(POSTER_DIR.glob('*')))} files, "
           f"{total // 1024} kB")
     return OK

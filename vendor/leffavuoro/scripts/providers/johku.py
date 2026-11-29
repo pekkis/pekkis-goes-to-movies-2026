@@ -1,7 +1,9 @@
-"""Seven cinemas whose whole site is a Johku storefront. Stdlib only.
+"""Thirteen cinemas whose whole site is a Johku storefront. Stdlib only.
 
 Bio Marilyn (Lapua), Vihdin Kino (Vihti), Bio Forum (Tammisaari), Kinokulma (Oulainen),
-Kino Hannikainen (Nurmes), Kino Virta (Kalajoki) and Kino Kulttuurimylly (Helsinki).
+Kino Hannikainen (Nurmes), Kino Virta (Kalajoki) and Kino Kulttuurimylly (Helsinki), one
+storefront each. Elokuviin.info's four (Sun Kino, Kino Kyntäjä, Y-Kino, Alareksi) and
+Kuva-Tähti's two (Kuvala, Kauttuan Kuva) share a storefront per chain.
 
 **Not Kino Engel or Kino Tapiola.** Those are the cinema's own site with a Johku widget
 embedded in it, and the widget's show list needs its API key, which is the line "Access and
@@ -23,7 +25,8 @@ programme block, the markup draws that many `js-shows` blocks, and each block's
 error recorded for it. Anything less is read again, up to `LISTING_TRIES` times, and then
 the site fails with its previous files standing. Every block answering with an empty list
 is the platform's own statement that nothing is scheduled, which is
-`common.EmptyProgramme`.
+`common.EmptyProgramme`. A shared storefront's venue pools answering empty are not: a
+renumbered pool answers the same, so those sites raise `common.NoScreenings`.
 
 A site whose storefront also sells theatre lists its film blocks in `categories`.
 
@@ -62,9 +65,11 @@ What shapes the parser:
   read by its names. Where the product's own description states one price per person
   ("Liput 12,50€ / hlö"), it settles a scheme whose paid tickets all cost that amount and
   none is named for a group of people. A sentence about the tickets that names a group,
-  students or members for instance ("Liput opiskelijoille 8,00€ / hlö"), states no price,
-  and a price the ticket names establish stands beside it (maintainer's instruction,
-  2026-10-16). Nothing is chosen by price or by position. `multipleprices` is not read,
+  students or members for instance ("Liput opiskelijoille 8,00€ / hlö"), states no price.
+  A price the ticket names establish stands beside a separate concession, and a drawn amount
+  the description gives a group stays unpriced unless the statement for everyone gives it
+  too (maintainer's instructions, 2026-10-16 and 2026-10-17). Nothing is chosen by price or
+  by position. `multipleprices` is not read,
   because Kino Virta's "Elokuva 11.50" says 0 and also sells an Elämyspassi ticket
   (2026-10-16). Anything else, and a read that fails, leaves `price` empty (maintainer's
   policy, 2026-10-16).
@@ -88,6 +93,20 @@ and a local association's evening as products with canonical paths, so the hall-
 cannot see them, and they drew as screenings with initials tiles. Only the exact paths a
 site lists are left out, before any page is read, and they are counted in the log.
 
+**A shared storefront is read per venue.** Elokuviin.info and Kuva-Tähti draw no schedule
+on the front page. Each venue page sends the platform's `showschedule.json` itself, from
+the visitor's browser, anonymously, with no `X-ApiKey` and no widget session, and filters
+it with the venue's `resourcepool`. Read 2026-10-31 for issue #20, and the maintainer
+lifted the access block on 2026-11-01. The site entry names its `shop` and each venue its
+`pool`, and one request per venue is sent as the pages send it. The answer has to be an
+object holding a `data` list, or the site fails. A venue with several halls maps each
+`resource_name` to its hall in `locs`.
+
+**A private screening is left out.** An entry whose title begins `YKSITYISNÄYTÖS!` after
+case and whitespace folding is a booked private show, 13 of Elokuviin.info's 57 entries on
+2026-10-31. The venue page draws it, and it is left out and counted all the same, on the
+maintainer's decision of 2026-11-01. No other title word is read.
+
 **Thin metadata never withholds a screening.** A film page that answers nothing, or
 carries no director and no genre, costs the row its synopsis and its genres and nothing
 else. The maintainer's instruction of 2026-09-18: a small film that publishes little about
@@ -109,7 +128,7 @@ from decimal import Decimal
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from common import EmptyProgramme, capped, check_shows, fetch, make_opener, syn_language
+from common import NoScreenings, EmptyProgramme, capped, check_shows, fetch, make_opener, syn_language
 from etiketti import lang_codes, strict_codes
 
 FI = ZoneInfo("Europe/Helsinki")
@@ -163,6 +182,30 @@ SITES = [
      "venues": [{"id": "kulttuurimylly-helsinki", "name": "Kino Kulttuurimylly",
                  "short": "Kino Kulttuurimylly", "city": "Helsinki",
                  "loc": "Feeniks-sali (Kino Kulttuurimylly)"}]},
+    # Added 2026-11-01. Pools and hall names as the six venue pages requested and drew them
+    # on 2026-10-31.
+    {"provider": "elokuviin", "label": "Elokuviin.info",
+     "base": "https://elokuviin.info", "shop": "elokuviin",
+     "venues": [{"id": "elokuviin-ahtari", "name": "Sun Kino", "short": "Sun Kino",
+                 "city": "Ähtäri", "pool": "2", "loc": "Sun Kino (ÄHTÄRI)"},
+                {"id": "elokuviin-alavus", "name": "Kino Kyntäjä", "short": "Kino Kyntäjä",
+                 "city": "Alavus", "pool": "3",
+                 "locs": {"Kino Kyntäjä, sali 1 (ALAVUS)": "Sali 1",
+                          "Kino Kyntäjä, sali 2 (ALAVUS)": "Sali 2"}},
+                {"id": "elokuviin-kauhava", "name": "Y-Kino", "short": "Y-Kino",
+                 "city": "Kauhava", "pool": "4", "loc": "Y-Kino (KAUHAVA)"},
+                {"id": "elokuviin-alajarvi", "name": "Alareksi", "short": "Alareksi",
+                 "city": "Alajärvi", "pool": "5", "loc": "Alareksi (ALAJÄRVI)"}]},
+    {"provider": "kuvatahti", "label": "Kuva-Tähti",
+     "base": "https://www.kuvatahti.fi", "shop": "kuvatahti",
+     # The schedule's film links, and so the film pages read, are on the platform's host.
+     "reads": ("kuvatahti.johku.com",),
+     "venues": [{"id": "kuvatahti-uusikaupunki", "name": "Kuvala", "short": "Kuvala",
+                 "city": "Uusikaupunki", "pool": "2", "loc": "Kuvala (UUSIKAUPUNKI)"},
+                {"id": "kuvatahti-eura", "name": "Kauttuan Kuva", "short": "Kauttuan Kuva",
+                 "city": "Eura", "pool": "3",
+                 "locs": {"Kauttuan Kuva sali 1 (EURA)": "Sali 1",
+                          "Kauttuan Kuva sali 2 (EURA)": "Sali 2"}}]},
 ]
 
 LOCALE = "fi_FI"
@@ -196,6 +239,10 @@ PRODUCT_PATH = "/fi_FI/products/"
 # The film page's own request for a product's screenings and their ticket rows, read in
 # the storefront on 2026-10-16. Without the two flags the rows are not in the answer.
 SHOWS_PATH = "/api/{shop}/" + LOCALE + "/products/{product}/shows.json?details=true&storefront=true"
+# The venue page's own request, category 2 being the storefronts' shared "Ohjelmisto".
+POOL_PATH = ("/api/{shop}/" + LOCALE + "/showschedule.json?details=true&storefront=true"
+             "&version=" + LOCALE + "&from={day}&category=2&resourcepool={pool}")
+PRIVATE_RE = re.compile(r"yksityisn\u00e4yt\u00f6s!")
 SHOP_RE = re.compile(r"[a-z0-9_-]{1,40}")
 AMOUNT_RE = re.compile(r"\d{1,3}(?:\.\d{1,2})?")
 
@@ -239,6 +286,12 @@ ELIGIBILITY_RE = re.compile(
     r"henkil\u00f6st\u00f6|ty\u00f6ntekij|staff|employee|kutsuvier|inbjud|invit|vammai|"
     r"invalid|handikapp|funktionsneds|disab|saattaj|avustaj|ledsag|companion|\bcarer",
     re.I)
+
+# The parts of a ticket sentence between commas (a comma between digits splits nothing), and
+# the words for a free entry, which is a price of its own ("alle 7-vuotiaat ilmaiseksi").
+SEGMENT_RE = re.compile(r"(?:[^,;]|(?<=\d),(?=\d))+")
+FREE_RE = re.compile(r"\bilmai(?:nen|set|seksi)\b|\bmaksut(?:ta|on)\b|\bvapaa\s+p\w\wsy\b|"
+                     r"\bgratis\b|\bfritt\b|\bfree\b", re.I)
 
 # A paragraph shorter than this is a release note ("Elokuvateattereissa 4.9.") rather than
 # a synopsis. The same length kinola.py uses, for the same reason.
@@ -465,6 +518,28 @@ def read_listing(url, categories=None):
         f"previous files stand")
 
 
+def read_pools(site, day, sleep):
+    """-> [[entry]], one list per venue, from the venue pages' own schedule requests."""
+    blocks = []
+    for n, v in enumerate(site["venues"]):
+        if n:
+            time.sleep(sleep)
+        url = site["base"].rstrip("/") + POOL_PATH.format(shop=site["shop"], day=day,
+                                                          pool=v["pool"])
+        answer = json.loads(get(url))
+        if not isinstance(answer, dict) or not isinstance(answer.get("data"), list):
+            raise RuntimeError(f"{url}: the schedule answer holds no `data` list, so the "
+                               f"previous files stand")
+        blocks.append(answer["data"])
+    return blocks
+
+
+def _halls(site):
+    """{resource_name: (venue, aud)} over every venue's `loc` or `locs`."""
+    return {name: (v, aud) for v in site["venues"]
+            for name, aud in (v.get("locs") or {v["loc"]: ""}).items()}
+
+
 def _clean(text):
     if not isinstance(text, str):
         return ""
@@ -516,9 +591,9 @@ def rows(site, blocks, now):
     the counts `past` and `unlisted` of entries the page does not draw, and `repeated` of
     screenings it draws in a second block.
     """
-    venues = {v["loc"]: v for v in site["venues"]}
+    venues = _halls(site)
     out, seen = [], set()
-    report = {"skipped": [], "past": 0, "unlisted": 0, "repeated": 0}
+    report = {"skipped": [], "past": 0, "unlisted": 0, "repeated": 0, "private": 0}
     n = 0
     for block in blocks:
         for entry in block:
@@ -550,6 +625,9 @@ def rows(site, blocks, now):
                 report["repeated"] += 1
                 continue
             seen.add(key)
+            if PRIVATE_RE.match(re.sub(r"\s+", "", title).casefold()):
+                report["private"] += 1
+                continue
             loc = _clean(entry.get("resource_name"))
             if loc not in venues:
                 raise ListingRowError(
@@ -561,7 +639,8 @@ def rows(site, blocks, now):
             out.append({
                 "product": str(product["id"]),
                 "title": title,
-                "venue": venues[loc]["id"],
+                "venue": venues[loc][0]["id"],
+                "aud": venues[loc][1],
                 "start": start.isoformat(),
                 "url": _film_url(site, n, title, entry.get("storefronturl")),
                 "rating": RATINGS.get(entry.get("agelimit"), "")
@@ -570,7 +649,9 @@ def rows(site, blocks, now):
                 "scheme": str(entry.get("pricing_id") or ""),
                 "amount": str(entry.get("price") or ""),
                 "shop": str(entry.get("shopId") or ""),
+                "described": bool(_clean(product.get("description"))),
                 "stated": stated_admission(product.get("description")),
+                "groups": group_prices(product.get("description")),
             })
     return out, report
 
@@ -597,6 +678,28 @@ def stated_admission(description):
             return ""
         stated.add(Decimal(amounts[0].replace(",", ".")))
     return f"{stated.pop().normalize():f}" if len(stated) == 1 else ""
+
+
+def group_prices(description):
+    """The prices a product's own description gives a group of people -> {Decimal}.
+
+    "Jäsenille liput 9,00€ / hlö" gives members 9 €. "Liput 13,00€ / hlö, opiskelijat ja
+    eläkeläiset 10,00€" gives them 10 € and leaves 13 € to everyone. A part naming a group
+    beside two amounts, a free entry counted as 0, gives none (maintainer, 2026-10-17).
+    """
+    found = set()
+    for sentence in SENTENCE_RE.findall(_txt(description)):
+        if not TICKET_CLAUSE_RE.search(sentence):
+            continue
+        for part in SEGMENT_RE.findall(sentence):
+            if not ELIGIBILITY_RE.search(part):
+                continue
+            amounts = {Decimal(x.replace(",", ".")) for x in CLAUSE_AMOUNT_RE.findall(part)}
+            if FREE_RE.search(part):
+                amounts.add(Decimal(0))
+            if len(amounts) == 1:
+                found |= amounts
+    return found
 
 
 def scheme_tickets(shows, scheme):
@@ -661,24 +764,28 @@ def _stated_price(a, tickets):
     return _euro(a) if paid == {Decimal(a)} else ""
 
 
-def ordinary_price(amount, tickets, stated=""):
+def ordinary_price(amount, tickets, stated="", groups=()):
     """A screening's ordinary admission -> "13.5\u20ac", or "" where the source does not
     establish one.
 
     `amount` is what the film page draws for the screening, `tickets` the scheme's
-    (name, price, default) rows and `stated` what `stated_admission` reads in the product's
-    own description. Tickets ORDINARY_NAME_RE names, with any amount in the name
-    equal to the price, must agree on the drawn amount, with concessions, passes, gift cards
-    and free tickets set aside. A ticket of no known kind at another price settles nothing,
-    and so does a ticket flagged as the default that is not an ordinary one. A scheme that
-    flags no default is read by its names alone. Where the names settle nothing, a stated
-    price settles a scheme whose paid tickets all cost it. A stated price that is not the
-    drawn amount settles nothing either way. No row is picked by its price or its place.
+    (name, price, default) rows, and `stated` and `groups` what `stated_admission` and
+    `group_prices` read in the product's own description. Tickets ORDINARY_NAME_RE names,
+    with any amount in the name equal to the price, must agree on the drawn amount, with
+    concessions, passes, gift cards and free tickets set aside. A ticket of no known kind at
+    another price settles nothing, and so does a ticket flagged as the default that is not an
+    ordinary one. A scheme that flags no default is read by its names alone. Where the names
+    settle nothing, a stated price settles a scheme whose paid tickets all cost it. A stated
+    price that is not the drawn amount settles nothing either way. A drawn amount the
+    description gives a group of people settles nothing on any ticket, unless the statement
+    for everyone gives the same amount. No row is picked by its price or its place.
     """
     a = str(amount or "").strip()
     if not tickets or not AMOUNT_RE.fullmatch(a) or Decimal(a) <= 0:
         return ""
     if stated and Decimal(stated) != Decimal(a):
+        return ""
+    if Decimal(a) in groups and not stated:
         return ""
     return _named_price(a, tickets) or (_stated_price(a, tickets) if stated else "")
 
@@ -812,6 +919,14 @@ def parse(site, blocks, pages, now, tickets=None):
         f = facts.get(r["product"]) or {"len": "", "genres": "", "original": "", "syn": "",
                                         "lang": ""}
         venue = next(v for v in site["venues"] if v["id"] == r["venue"])
+        stated, groups = r["stated"], r["groups"]
+        unread = site.get("shop") and not r["described"]
+        if unread:
+            # A venue's schedule carries no description, so the film page's is read for the
+            # price statements, and an unread page leaves the price unsettled.
+            body = DESC_RE.search(pages.get(r["product"], ""))
+            stated = stated_admission(body.group(1)) if body else ""
+            groups = group_prices(body.group(1)) if body else ()
         show = {
             "eventId": r["product"],
             "title": r["title"],
@@ -821,13 +936,14 @@ def parse(site, blocks, pages, now, tickets=None):
             "genres": f["genres"],
             "method": "",
             "theatre": venue["name"],
-            "aud": "",
+            "aud": r["aud"],
             "start": r["start"],
             "url": r["url"],
             "img": "",
             "lang": f["lang"],
             "soldOut": False,
-            "price": ordinary_price(r["amount"], (tickets or {}).get(r["scheme"]), r["stated"]),
+            "price": ordinary_price(r["amount"], (tickets or {}).get(r["scheme"]), stated, groups)
+            if not unread or r["product"] in pages else "",
             "provider": site["provider"],
             "venue": r["venue"],
         }
@@ -856,13 +972,24 @@ def now():
 
 
 def fetch_site(site, sleep=1.2):
-    """Runner contract: the front page, then one film page per distinct product."""
+    """Runner contract: the front page, or each venue's schedule on a shared storefront,
+    then one film page per distinct product."""
     pid = site["provider"]
-    listing_url = site["base"].rstrip("/") + site["listing"]
-    blocks, reads = read_listing(listing_url, site.get("categories"))
-    if reads > 1:
-        print(f"[{pid}] the schedule was complete on read {reads} of {LISTING_TRIES}")
+    if site.get("shop"):
+        listing_url = site["base"]
+        blocks = read_pools(site, now().date().isoformat(), sleep)
+    else:
+        listing_url = site["base"].rstrip("/") + site["listing"]
+        blocks, reads = read_listing(listing_url, site.get("categories"))
+        if reads > 1:
+            print(f"[{pid}] the schedule was complete on read {reads} of {LISTING_TRIES}")
     entries = sum(len(b) for b in blocks)
+    if not entries and site.get("shop"):
+        # A pool answering `{"data": []}` is also what a renumbered `resourcepool` or a moved
+        # category reads as, so it is no evidence of an empty programme (review M5).
+        raise NoScreenings(
+            f"{listing_url}: every venue's schedule answered with no entry. A shared "
+            f"storefront's empty pool proves nothing on its own, so the previous files stand")
     if not entries:
         raise EmptyProgramme(
             f"{listing_url}: the storefront's schedule answered with no entry for any of "
@@ -870,7 +997,7 @@ def fetch_site(site, sleep=1.2):
     when = now()
     listed, _ = rows(site, blocks, when)
     if not listed:
-        raise RuntimeError(
+        raise NoScreenings(
             f"{listing_url}: {entries} schedule entries and none a timed screening still to "
             f"come. A schedule with entries is not an empty programme, so the previous "
             f"files stand")
@@ -895,13 +1022,15 @@ def fetch_site(site, sleep=1.2):
           f"{len(pages)} film page(s) read")
     published = [s for shows in per_venue.values() for s in shows]
     settled = {r["scheme"] for r in listed
-               if ordinary_price(r["amount"], tickets.get(r["scheme"]), r["stated"])}
+               if ordinary_price(r["amount"], tickets.get(r["scheme"]), r["stated"], r["groups"])}
     print(f"[{pid}] prices for {sum(1 for s in published if s['price'])} of "
           f"{len(published)} screening(s); {len(settled)} of {len(tickets)} price scheme(s) "
           f"read establish an ordinary ticket, from {reads} shows.json read(s)")
     if report["skipped"]:
         print(f"[{pid}] {len(report['skipped'])} coming-soon entry/entries with no time, "
               f"left out: {', '.join(sorted(set(report['skipped']))[:8])}")
+    if report["private"]:
+        print(f"[{pid}] {report['private']} private screening(s) (YKSITYISNÄYTÖS!) left out")
     if report["repeated"]:
         print(f"[{pid}] {report['repeated']} screening(s) listed in a second block, "
               f"published once")

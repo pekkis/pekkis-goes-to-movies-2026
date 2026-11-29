@@ -3722,7 +3722,7 @@ Since 2026-10-01 the Johku front page arrives whole, short or as a loading skele
 Kinokulma and Kino Hannikainen came back loading on all 17 reads each, and Bio Marilyn
 whole on 1 of 19; their previous files stand. Their programmes load only through
 the `X-ApiKey` flow, declined as for Kuva-Tähti above. Evidence:
-[docs/research/ticketing-platforms.md](docs/research/ticketing-platforms.md).
+[docs/research/ticketing-platforms.md](../research/ticketing-platforms.md).
 Maintainer, 2026-10-03: both stay listed and red, last good data under the stale notice;
 removal only if a cinema confirms it publishes no screenings. **Next action:** none.
 
@@ -4130,3 +4130,539 @@ establish, and "Liput 13,00€ / hlö, opiskelijat ja eläkeläiset 10,00€" be
 13 €" and a 10 € student ticket went unpriced. A ticket sentence that names a group now
 states no price and blocks nothing. A statement to students or members beside tickets of no
 ordinary name still leaves the screening unpriced. Fourteen mutations red.
+
+### Johku: a group's own price stays blank beside a full-ticket name (2026-10-17)
+The maintainer kept the 13 € that "Elokuvalippu 13 €" establishes beside a separate 10 €
+concession, and ruled that "Jäsenille liput 9€" beside only "Elokuvalippu 9 €" stays blank
+unless independent source evidence opens the admission. A comma part of a ticket sentence
+that names a group beside one amount now gives that group its own price, a free entry counted
+as 0, and a drawn amount given to a group settles nothing unless the description's statement
+for everyone gives the same amount. No live description names a group. Eleven mutations red.
+
+### Kinotour: Kurkisali under the label "Kyrö/Pöytyä" (2026-10-18)
+The website audit of 2026-10-18 found that Kurkisali was published with no screenings while
+the listing held 11 of them. Kinotour now files them under "Kyrö/Pöytyä", and the adapter
+counted them as screenings in an undeclared town. The Kurkisali venue now matches that exact
+label as well as "Kyrö", and the adapter still counts a card under "Pöytyä" alone as
+undeclared. Parsing the live page that day gave Kyrö 11, Naantali 9 and Lieto 5, with
+nothing undeclared. Two mutations went red. The finding is in
+[docs/research/ticketing-platforms.md](../research/ticketing-platforms.md).
+
+### Kinola: six withheld films included on their pages' evidence (2026-10-18)
+The website audit of 2026-10-18 found films that the classifier leaves unresolved because
+their pages have no labelled director or genre. Each page was read that day, and six include
+entries were added to `kinola-overrides.json` with their evidence. They cover Naza, Two
+Seasons, Two Strangers, Pikku Kummitus Lapanen keppostelee and Minä ja Riikka Purra at Kino
+Laika, RetkiKino 2026 at Kino Kilta and Musta pori näkku at Kino Myyri. RetkiKino is an
+evening of two to four hiking films, and a "-" alias keeps the TMDB pass from searching its
+title. The six billed live acts on Laika's listing have no entry, and the adapter still
+withholds them. When the live listings were replayed through the adapter, it published 31 of
+Laika's 37 rows, all 58 of Kilta's and all 21 of Myyri's. Four mutations went red.
+
+### Kinotour: the parser takes the rating tail off the card title again (2026-10-18)
+The website audit of 2026-10-18 found that the app showed all 14 Kinotour rows as initials
+tiles. Kinotour now prints the rating after the title on its cards, "Kerro kaikille, K12",
+and the card parser of 2026-09-29 had dropped the table parser's rule that takes a
+rating-shaped tail off. The parser takes the tail off again. It still reads the rating from
+the card's rating line and uses the tail's rating only when that line has none. Other
+cinemas publish the bare titles, and the TMDB pass had already matched them. The cards also
+show the operator's own poster images. The adapter does not read them, because mirroring
+them is a licensing question for the maintainer. Four mutations went red.
+
+### Alatalo: "tekiöiltä" in the Unohdettu saari title (2026-10-18)
+The website audit of 2026-10-18 found that Kiurusali's screening on 18.10. was shown with no
+poster under the title "Saapasjalkakissa tekiöiltä Unohdettu saari", and Haapajärvi's on
+17.10. under a second spelling. The aliases of 2026-09-19 cover both spellings without
+"tekiöiltä". Two new aliases point both spellings with it at 1465063, which TMDB gave that
+day as Unohdettu saari, 109 minutes. Both screenings had already passed, and the aliases
+apply to the operator's next listing with this wording. No runtime is published, because
+Alatalo states none.
+
+### Bio Pallas: the private event "Yksityistilaisuus" is left out (2026-10-19)
+Bio Pallas lists "Yksityistilaisuus", a private event, on Sunday 25.10 at 13.00, laid out
+like a screening with a price block holding only the euro sign. The adapter published it as
+a film from the cloud commit `e6d0fb74b` of 2026-10-18. Its picture is 22,014,245 bytes,
+past the poster step's 20 MB cap, and `test_build_counts` failed on main's data because the
+row kept its remote reference. `NOT_FILMS` now leaves out the exact title, the rule
+Iso-Hannu has carried since the maintainer's decision of 2026-10-13, and the committed row
+was removed. Six mutations went red.
+
+### Navettakino: a date before the title on each line (2026-10-20)
+The cloud run of 2026-10-19 at 23:15 UTC failed on Navettakino. The page listed its weekend
+as "pe 23.10 klo 18:30 Lapin sota" and "la 24.10 klo 15:00 Lapin sota", the date before the
+title on each line, and the parser read the first line as a title. A paragraph whose every
+line has that shape is now read as one screening per line, and any other line in such a
+paragraph still fails the site. The live page parsed to its two screenings of Lapin sota,
+with the block's poster and synopsis. Four mutations went red.
+
+### Navettakino reads the poster's caption for its metadata line (2026-10-20)
+The cloud run of 2026-10-20 at 05:21 UTC published both Lapin sota screenings with no
+rating, runtime or price. The page states them in the poster's caption, "K16, kesto 2 h 38
+min, liput 11 €", above a credit line, and the parser read only the paragraphs after the
+figure. The caption is now read for the metadata line before the prose. Parsing the live
+page that day gave K-16, 158 minutes and 11 € on both rows. Three mutations went red.
+
+### Kino K13 reads a Kinokka evening's start time from the organiser page (2026-10-20)
+The cloud run of 2026-10-20 at 07:48 UTC failed on Kino K13, because the page now lists
+three Kinokka evenings and the Serbian film days and no line with a clock. The organiser
+page each evening links states `Esitykset alkavat 16:00.` and lists the same dates and
+titles. The adapter now reads that page from its declared host and publishes an evening at
+that clock only when the page lists its date, names no other film for it and states one
+start time. Lines are read per paragraph, which keeps a title set in `<i>` on its date's
+line. The director line's year is published as `year`, because without it the TMDB search
+picks short films of the same names for Joyland and Kotiinpaluu. A dry run against the live
+pages that day gave Joyland on 25.10., Kotiinpaluu on 22.11. and Vasenkätinen tyttö on
+13.12., each at 16:00 and K-12. Twenty-three mutations went red. The pages as read are in
+[docs/research/ticketing-platforms.md](../research/ticketing-platforms.md).
+
+The 2026-09-21 record found no clock on the organiser page by searching it for `klo`, which
+misses the current statement. Whether the statement was there in September has not been
+established. The maintainer kept the Kinokka price empty on 2026-10-20, because the
+organiser's 8 € ticket also needs a membership card. The first cloud run after the
+release, committed as 513a1fc05 at 10:15 UTC, ended exit=0 for K13 and published the three
+rows with TMDB ids 962571, 952701 through its alias, and 999075. The live app showed each
+one at 16:00 with its poster in Chromium and WebKit.
+
+### Bio-Salo and Bio Stara on biosalo.fi (2026-10-21)
+Issue #19 found that Bio-Salo's Nexxo tenant answers only when `movieid` is sent. Re-read
+here the same day, `movieid=0` gave 49 shows for Bio-Salo (locationid 1) and 22 for Bio
+Stara in Paimio (locationid 2), whose own site renders location 2 from biosalo.fi's API.
+The maintainer scoped the parameter to this tenant, so `api_url` adds it only for a site
+that names `movieid`, and a test holds every other Nexxo request to its old bytes. Both
+are separate providers on one `base`, the Bio Säde shape. `banners` False publishes no
+banner image, so posters come from trusted TMDB matches, on the maintainer's word. Two
+titles needed aliases, Cars as 920 and LaatuSarja's The Testament of Ann Lee as 1401281.
+The same day `rating()` learned "7/4" as K-7. Accents: Bio-Salo #1F6FB2 / #4A93D3 clears
+Kino Lumo in Salo at 25.1 light and 16.8 dark on the weakest model, and Bio Stara
+#B4462B / #D96A4E is alone in Paimio and in no region. The snapshot matched both
+cinemas' own pages on films and on the first day's times. Neither town joins a travel
+area: Paimio against Turun seutu is the maintainer's decision under the REGIONS rule.
+
+### Kino Helios reads the City of Helsinki's Linked Events (2026-10-21)
+From 15:26 UTC on 2026-10-21 every cloud run failed on Kino Helios: `www.malmitalo.fi`
+redirected to the city's outage copy and the `GetEvents` POST answered 404. The city's open
+Linked Events API answered the same programme by GET, so the adapter now reads it by place,
+paged by `meta.next` and failing past five pages. A row is this cinema when it is at the
+place, carries the film keyword `kulke:29` and has a Finnish name ending `– Kino Helios`,
+which leaves out HopeaCine, Yleisön suosikit and Joululomaleffa. The language comes from
+the description's `Kieli` and `Tekstitys` lines, so the per-screening record requests and
+`film-lang-helios.json` are gone. Price, runtime and pictures stay unpublished as before.
+Against the 12 rows the old service gave the 11:15 UTC run, the new reader matched start,
+title, rating, ticket link and language on all 12; the hall name is no longer stated.
+Twenty-six mutations went red. The data is CC BY 4.0, credited on /status/. Findings in
+[docs/research/ticketing-platforms.md](../research/ticketing-platforms.md).
+
+### eTiketti reads Cinema Niagara's place from `data-locations` (2026-10-21)
+Between the 11:15 and 15:26 UTC cloud runs Niagara moved to the `data-dates` item, and its
+place left the class (`item tampere ...`) for `data-locations="[&quot;tampere&quot;]"`. All
+48 rows reached no venue and cn-tampere kept its previous file. A row with no place line now
+takes the one place that attribute lists, then the class. Read live 2026-10-21 16:46 UTC: 47
+of 47 ticket ids on its front page and special screenings, dates and times equal. Four
+mutations red.
+
+### Kino Kaustinen has no screening to verify against
+
+A real eTiketti tenant publishing none, so no ticket destination can be checked, which is
+the rule six dead Nexxo links bought. Re-read 2026-09-20: "Ei ohjelmistoa saatavilla."
+Blocked on the cinema's own programme, not on work here; it is one `SITES` entry the day
+it lists a film. Evidence:
+[docs/research/ticketing-platforms.md](../research/ticketing-platforms.md).
+**Next action:** re-read on a later Monday.
+
+Closed 2026-10-21. Issue #17 reported films on 2026-10-15, and the site listed three that
+day with five screenings, each with a price and a `/salikartta` link. It is an
+`etiketti.py` `SITES` entry with the place line "KINO KAUSTINEN", read on the cloud half,
+with `posters` False so a poster comes only from a trusted TMDB match, on the
+maintainer's word. The snapshot matched the cinema's front page on all five times.
+Accent #A0522D / #CD7F50, alone in Kaustinen and in no region.
+
+### Kurikan Kino, Kurikka, from its front page (2026-10-21)
+Issue #8. One server-rendered page with a card per film: the title and its `ikaraja-{n|s}`
+badge, the runtime, one price beside the times, and each time printed twice, the second
+copy in a mobile block. Every time carries `esitysaika`, a Unix stamp of the local clock
+written as UTC, so 1791644400 is printed "la 10.10. 15:00". The stamp gives the year the
+print lacks, and a row stands only where the stamp's day, weekday and clock agree with the
+print. Coming-soon cards and the gift card tile carry no time and are not films. The site
+sells no tickets, so `book` is door and a showtime links to the film page. No poster of the
+site's own is published, on the maintainer's word; every snapshot card matched TMDB. The
+shade #73115F / #EB81DD is the one farthest from every existing accent. Six mutations red.
+
+### Pajakkakino, Kuhmo, from its WordPress posts (2026-10-21)
+Issue #10. The front page is an Instagram feed and the programme is the posts, one per film,
+read in one request from `/wp-json/wp/v2/posts`. A film post has a facts line ("Draama,
+sota, kotimainen I 2h 35min I 23.10.2026 I AUDIO suomi") and an `ESITYKSET:` list; a post
+with neither is not read, which on the first read was an event post whose prose put a
+15:30 burger slot beside an 18:00 documentary. Rows take every shape seen: no second dot,
+clocks on the next line, two clocks on one line. A row with a note other than the film
+starting is left out, so "16:30 alkaen lukupiiri" is not a screening and "18:00 elokuva
+alkaa" is; struck-through, untimed and out-of-window rows are left out and counted. Its
+"RÖMPPÄVIIKOT:" event weeks are aliased title by title, the Vilimit-festivaali call. No
+poster of the site's own is published. Teal #145E66 / #66CCC9. Six mutations red.
+
+### KisaKino, Saarijärvi, from its film pages (2026-10-21)
+Issue #9. The front page shows each film's next three screenings and links the film page,
+whose sidebar lists all of them with the year: "<strong>La</strong> 24.10.2026 16:00".
+`/wp-json/` exposes no film type, so the front page is read for the film links and each
+film page once, paced. A line whose weekday is not its date's is left out and counted, a
+film page that cannot be read fails the site, and "Lipun hinta" is each screening's price
+as the film's one amount. No poster of the site's own is published. Ochre #664A0A /
+#E0A416. Six mutations red.
+
+### Bio Marlon, Kauhajoki, from its front page (2026-10-21)
+Issue #11. One Elementor page with a text-editor widget per film: one `h1` title and its
+`h4` rows, each a weekday, a date and one or more clocks ("la 24.10. 14:00 ja 18:30"). The
+`h1` links to nytleffaan.fi, so showtimes link to the cinema's own front page. "Ensi-ilta"
+before a row goes in `method`; a bracketed private screening and an untimed premiere are
+left out; "0 €" publishes as free. Widgets holding several `h1`s are the coming films under
+"Tulossa" or the address, never screenings. The Kauhajoki archive film has no TMDB record
+and is aliased as such. No poster of the site's own is published. #663B29 / #F28D61 clears
+Kurikan Kino's shade by 28.1 and 36.3 should the two towns ever share an area. Seven
+mutations red.
+
+### Kino-Kuva, Teuva, from its front page (2026-10-21)
+Issue #12. One page served as ISO-8859-1, read as bytes: strict UTF-8 first and ISO-8859-1
+when that fails, since `get_text`'s replacement turned "TÄHTIPEURA" into a replacement
+character. Only `table.naytokset` is read, one nested table per film: the `h1` title and
+"Kesto: 1 h 34 min -K16-", then a `<pre>` whose lines are the screenings, a dashed rule and
+"Liput 14,-". Each "KLO" clock on a row is a screening. "ENSI-ILTA" before a row, a heading
+ending in a colon and "ENNAKKONÄYTÖKSET!" go in `method`; a premiere announced with no clock
+is left out. "Puhumme suomea!" marks a Finnish dub. First snapshot: nine screenings of four
+films, each matching the page, all four on TMDB with mirrored posters. No poster of the
+site's own is published. Seven mutations red.
+
+### eTiketti reads the all-ages icon `fi-sallittu.svg` (2026-10-22)
+The adapter read the all-ages icon only as `fi-s.svg`. Read 2026-10-22, 20 of the 22 hosts
+print `fi-sallittu.svg` and none prints `fi-s.svg`. Bio Rex Kokkola's listing shows no icon
+and K-Kino had no all-ages film. Those films published no rating unless enrichment filled
+one from another chain, and at c745c37d3 117 of 1,239 eTiketti rows had none. Minä ja Riikka
+Purra at Niagara and Pirjo i Sverige at Kotka now parse as S. `fi-s.svg` still reads. Three
+mutations red.
+
+### Kuvakukko's 404 was Kuopio's city web outage (2026-10-21)
+From the cloud run committed at 15:31 UTC, Kuvakukko failed on a 404 from its listing. At
+13:52 UTC the City of Kuopio had put a temporary site on kuvakukko.fi and kuopio.fi, with
+no programme on it and a notice giving the outage until the next morning. The path had not
+moved. The adapter was left unchanged and both cinemas kept their 11:15 UTC files until the
+run committed at 23:21 UTC read the listing again. Findings in
+[docs/research/kuvakukko.md](../research/kuvakukko.md).
+
+### Seven eTiketti hosts move to the local half (2026-10-24)
+Kotkan Leffat, Leffabuumi, Studio 123 Järvenpää and Kouvola, Kino 123, Ihme Kompleksi and
+Bio Grand, ten venues. From the cloud run committed at 2026-10-22 23:20 UTC, Cloudflare
+answered the runner 403 on all seven hosts in six runs in a row, while an ordinary
+connection got 200 and the adapter read all ten venues from it. The venues' data aged past
+`STALE_H`. Unlike the intermittent challenges recorded in `runner-challenges.md`, no later
+run recovered, so the maintainer moved exactly these seven local. The cause is
+cloud-request blocking; the exact rule is unconfirmed. Only `where` changed: the adapter,
+its request headers and the venue ids are untouched, and the wrapper's existing
+`etiketti --half local` block fetches them with no new job. Findings in
+[docs/research/runner-challenges.md](../research/runner-challenges.md).
+
+### Kino Tervakoski, Janakkala, from its programme page (2026-10-24)
+Issue #14. The municipality's cinema in Tervakosken Seuratalo publishes one WordPress page,
+read through its REST twin in one request. A bold paragraph is a day, "Keskiviikko 21.10.",
+and a slot is a paragraph opening with "Klo" or "klo", the title and rating in a link to
+the film's section, then genres, runtime and that slot's price. Only the paragraphs above
+the first film section are read, and a slot is a film only when it links to a section: of
+18 slots, the private event linked none and is left out. Tickets are sold at the door. No
+poster of the site's own is published; the short Late Lammas title is aliased to the record
+its long title already has. #543147 / #FFA9F4 clears BioRex, the one chain in Hämeenlinna
+and Riihimäki, by 30.9 and 34.7 should Janakkala join Hämeenlinnan seutu. Seven mutations
+red.
+
+### Cinema Levi Summit, Kittilä, from its cinema page (2026-10-24)
+Issue #13. The Levi Summit event centre's cinema, run by Kassiopeia, publishes its calendar
+and its film cards on one page; levisummit.fi/cinema/ redirects there. A day is an `h3`
+with its year and a screening carries the film's link, its title and "To klo 14:00"; a
+weekday that is not the date's leaves the row out. One calendar link went to the English
+path, so screenings join their card on the film's slug and link its Finnish page. The
+ordinary ticket, "15 €" in `movie-tickets`, is the price; the under-12 concession in
+`movie-tickets__children` is not published. The card gives runtime, the rating from the age
+image's alt text and the "Kieli" and "Tekstitys" flags; TMDB lists Rakkautta ja
+virtahepoja as Finnish-language, which matches "Kieli: Finnish". Tickets are sold at the
+café, so `book` is door. #70173F / #F7688B sits 7.4 from every existing accent in Kittilä,
+which holds no other chain and no region. Seven mutations red.
+
+### Virtain Pirtti, Virrat, from its programme page (2026-10-24)
+Issue #15. Virtain Urheilijat ry's cinema publishes one Weebly page, a paragraph per film:
+the title and rating ("K-16", "-S-", "K-7 dub." for a Finnish-dubbed print), one line per
+screening with no year, and the runtime. "Ensi-ilta" above the rows marks the first as the
+premiere. A footnote applies only to the dates it names, as the maintainer set: "*28.10. on
+9€ päivänäytös ja tekstitys suomeksi" gives that screening 9 € and Finnish subtitles and
+"(27.10. on 9 € päivänäytös)" the 27.10. one 9 €, while "9 € päivänäytös" under Unohdettu
+saari names no date and sets nothing. The page states no ordinary price, so every other
+screening publishes none. Tickets are sold at the café, so `book` is door. The host
+answers through Cloudflare; the first cloud run settles the half. #004612 / #8DBF9E clears
+Bio Säde and Haapamäen Elokuvat, the nearest towns' chains, by 30.9 or more. Seven
+mutations red.
+
+### Kino Kirkkonummi reads several clocks on one date (2026-10-24)
+Lapin Sota's rows read "24.10. La klo17.00 ja klo18.00" and "25.10. Su klo17.00 ja
+klo18.00 / 26.10. Ma klo18.30". The row rule took one clock per date, and a slash row needs
+every part, so both rows were logged as skipped on every cloud run from 94d96e463 on
+2026-10-19 and six screenings went unpublished, while the page and the site's movie API
+both listed 16. A date now carries one or more clocks joined by "ja", "&" or a comma, each
+a screening, and a slash row still publishes nothing unless every part reads. The page
+read for the review on 2026-10-24 yields 16 of 16, each once, and so did the live page the
+same day. The page reader stays; the API returns the same free text and saves no parsing.
+Four mutations red.
+
+### The City of Helsinki's culture centres: Kino Helios, Vuotalo, Kanneltalo (2026-10-24)
+Issue #16. Linked Events names one publisher for every row at the three houses,
+`ahjo:u48040010` "Kulttuuripalvelukokonaisuus" under the City's culture and leisure
+division, and Kanneltalo's own footer lists Kanneltalo, Malmitalo and Vuotalo among the
+division's houses (read 2026-10-24). The `helios` provider keeps its id, its
+`helios-helsinki` venue and its accent and now reads three places: Malmitalo's Kino Helios
+rows and its HopeaCine rows, which the house sells as "Kino Helios esittää"; Vuotalo's
+HopeaCine; Kanneltalo's Kino Kuutamo, free Monday screenings. HopeaCine's prefix moves to
+`method` through the central strands pass, where it was already registered; Kuutamo keeps
+"Kino Kuutamo | Maksuttomat maanantait" in `method` and publishes free entry, since its
+offer says `is_free`; paid rows keep their lippu.fi links and no price, as before. The
+maintainer chose to relabel the provider "Helsingin kulttuurikeskukset" (host hel.fi) and
+keep the Kino Helios page where it was: a page slug follows its chain label, so
+`build_pages.SLUG_PINS` holds `/teatteri/kino-helios-helsinki/` and its two language
+twins. A separate chain was not taken, because no free shade clears 14.4 in the Helsinki
+city view. Every venue is in Helsinki, so the grouping enters no new view: the same 29
+pairs, worst 14.5 light and 14.4 dark in the city view. Three titles carrying a director's
+name are aliased. Kanneltalo will read as unverified in a stretch with no Kuutamo row,
+which the API cannot tell from a renamed strand. Seven mutations red; without the pin the
+page test fails. This closes the issue leads #13 to #16.
+
+### Bio Savoy's rebuilt site, read over https (2026-10-29)
+The old Drupal host stopped answering on 2026-10-21 and every cloud run failed. A rebuilt
+Laravel site went live on 2026-10-28 with a Let's Encrypt certificate, and from cloud run
+b47414e04 the log read "no schedule block". The site has no API. `biosavoy.py` now reads
+`/spelschema`, places each "Torsdag 29/10" heading with `common.resolve_year` and the Swedish
+weekday, and reads runtime, age limit, synopsis and each screening's price from the film
+page's own schedule, matched on date, time and hall. "Från N år" is K-N and "Tillåten för
+alla" is S. The base and every link moved to https and the registry's http `site` override
+is gone. Read 2026-10-29: 39 rows over 10 films matched the film pages exactly, 28 at 15 €
+and 11 at 13 €. 21 mutations red. Research: [ticketing-platforms.md](../research/ticketing-platforms.md).
+
+### Bio Pallas publishes its knitting screening in `method` (2026-10-29)
+The 5.11 17.00 row of Järki ja tunteet named a knitting screening and was published with an
+empty `method`. `KINDS` maps both spellings to `Neulontanäytös`. One row at `pallas-karjaa`;
+four mutations red. Research: [bio-pallas.md](../research/bio-pallas.md).
+
+### Kinokulma: Johku's MACCS language fields are not read (2026-10-29)
+The fields disagree across cinemas for one film version and contradict the cinemas' own
+text. Nothing is published from them and `johku.py` is unchanged. Research:
+[screening-language-sources.md](../research/screening-language-sources.md).
+
+### Niagara's `data-locations` rechecked after an audit (2026-10-29)
+An audit on 2026-10-29 ran on main at bb84a65a9, before 3010f7c5b, and reported the six
+screenings on two saved Niagara film pages as unclaimed. On 007258793 the same pages give
+all six to cn-tampere. Two tests were added, for a single unknown place and for the mobile
+copy of an item. Three mutations red. Research:
+[ticketing-platforms.md](../research/ticketing-platforms.md).
+
+### eTiketti names every screening it does not publish (2026-10-29)
+At the maintainer's request, every row the adapter does not publish now leaves a line in
+the run log that names its film. A `data-locations` value that names no single place is
+printed as written instead of `''`. Published rows are unchanged. Three mutations red.
+
+### Kino-Huovi reads a card with several dated clauses (2026-10-29)
+The LAPIN SOTA card on 2026-10-29 read `1.11. SU klo 18.00 2.11. MA klo 15.00`. The parser
+checked both weekdays against the first date and dropped the card. A card that names
+several dates is now split at each date, and each part is checked on its own. If one part
+cannot be read the whole card is left out, and one date with two times is still refused.
+The page saved at 18:52 UTC and the live page read at 19:26 UTC both give five rows through
+`run.main`, up from three. Six mutations red. Research:
+[ticketing-platforms.md](../research/ticketing-platforms.md).
+
+### Kino-Huovi names every card it leaves out (2026-10-29)
+The run log now names every card left out, and counts cards with no title or description.
+The saved page of 2026-10-29 logs `1 card(s) whose dates, weekdays and times disagree:
+KERRO KAIKILLE`. Two mutations red.
+
+### Kino-Huovi reads one date with several times (2026-11-01)
+The KERRO KAIKILLE card read `3.11. TI klo 15.00 ja klo 18.00` and was left out as a
+mismatch from 2026-10-29. The 2026-10-29 record kept one date with two times refused and
+gave no reason. At the maintainer's request a single date now gives a screening at each of
+its times when nothing but `ja` or a comma stands between them. Anything else between two
+times still leaves the card out, because a doors time would read as a screening. A range
+with a time count that differs from its day count is still refused. The live page read on
+2026-11-01 gives 8 rows from 5 cards, up from 6, and every row matches its card's text.
+Five mutations red.
+
+### Kino-Huovi publishes no poster of its own (2026-11-01)
+On 2026-11-01 the YÖN LAPSI card carried an iStock photo, 342x222 once mirrored, and it was
+published as the poster although TMDB matched the film to 964849. The cinema's image always
+wins over TMDB's, and Duda's `-1920w.jpg` name gives no shape to check. The maintainer
+decided the same day that the adapter publishes no card image and the TMDB pass supplies
+every poster, as Johku and Kurikan Kino already do. A film TMDB does not hold now shows an
+initials tile instead of the cinema's picture. One mutation red.
+
+### Kino Marilyn moves from Nexxo to eTiketti (2026-10-30)
+The Nexxo endpoint had answered 404 since 2026-10-24, and www.kinomarilyn.fi now serves
+eTiketti. The entry moved with the same provider and venue ids, label, host and accents.
+All 53 listed screenings matched the cinema's front page by ticket id, date, time, title and
+price. The maintainer chose `book="buy"`, because each screening links to its own ticket
+page. "Mama - esitys äitiydestä" is a dance-theatre piece and has a `-` alias, because the
+title search matched the 2013 horror film. Released at 9482d085c7. Cloud run 41026539942
+read the host (52 screenings, `exit=0`) and `check_runs.py` passed on 7177f5b52f. Seven
+mutations red. Research: [ticketing-platforms.md](../research/ticketing-platforms.md).
+
+### Kuva-Tähti's two cinemas need the Johku widget flow
+
+Kauttuan Kuva (Eura) and Kuvala (Uusikaupunki), one merchant on Johku's **client-rendered**
+storefront, which `johku.py` cannot read: read 2026-09-21, five surfaces render no film, date
+or time. The rows arrive through `/api/auth/widget-session` and an `X-ApiKey`, the flow
+declined for Kino Engel on 2026-09-20; no key was copied or recorded. Evidence:
+[docs/research/ticketing-platforms.md](../research/ticketing-platforms.md).
+**Next action:** re-read for a server-rendered template or a feed, each a `SITES` entry.
+
+Closed 2026-11-01. Issue #20 reported that the venue pages fetch an anonymous
+`showschedule.json` with no key and no widget session. Reading as a visitor on 2026-10-31
+verified that anonymous access on all six venue pages of Kuva-Tähti and the Sun Kino group,
+and the maintainer lifted the block on 2026-11-01. The six cinemas are not implemented.
+Their integration is a separate open item in `IDEAS.md`. Research:
+[ticketing-platforms.md](../research/ticketing-platforms.md).
+
+### Elokuviin.info and Kuva-Tähti join the Johku adapter (2026-11-01)
+The six cinemas the 2026-10-31 reading cleared are `johku.py` sites. Elokuviin.info holds
+Sun Kino (Ähtäri), Kino Kyntäjä (Alavus), Y-Kino (Kauhava) and Alareksi (Alajärvi), and
+Kuva-Tähti holds Kuvala (Uusikaupunki) and Kauttuan Kuva (Eura). Each venue is read with its
+page's own anonymous `showschedule.json` request and `resourcepool`, one request per venue,
+and Kino Kyntäjä and Kauttuan Kuva publish their two halls as `Sali 1` and `Sali 2`. Titles
+beginning `YKSITYISNÄYTÖS!` after case and whitespace folding are left out and counted, 13
+on the first read. The venue schedule carries no product description, so the price
+statements are read from the film page, and an unread page leaves the price empty. That
+kept Y-Kino's AIJJOOS screening unpriced, whose one 8 € ticket the film page gives to
+pensioners. Both hosts answered a non-residential fetcher on 2026-11-01 and are cloud
+sites. All 58 and 11 screenings matched the six venue pages drawn in Chromium on date, time,
+title and hall, and all 50 rows the film pages drew matched on price. Accents `#0000CF` and
+`#003F63`, light, `#87A2D8` and `#5A99BD`, dark, with no other chain in the six towns or
+their regions. Ten mutations red. Research:
+[ticketing-platforms.md](../research/ticketing-platforms.md).
+
+### Navettakino keeps its empty confirmation on the new page (2026-11-02)
+The weekly review of 2026-11-02 showed that the PHP page's empty rule clears a saved
+screening when the heading renders over film cards that print no date. The page's empty
+state has not been seen, and the review asked for such a read to fail with the previous
+files kept. The maintainer decided the same day that a run finding no screening is not to
+fail, because a failed run raises an alert. The rule stays as released: the heading, no card
+printing a screening and no date or clock elsewhere confirm the venue empty, and a date or
+clock elsewhere still fails the site. Tracking moved out of the run's exit status: each film
+card on a page confirmed empty is recorded as an unread row, which `check_runs.py` reports as
+new without failing. Two mutations red. Research: [empty-states.md](../research/empty-states.md).
+
+### Alatalo and Huvimylly: the heading pattern no longer backtracks (2026-11-22)
+Review finding H1. `HEAD_LINE_RE` closed each date with a separator class holding `a` and
+`j`, the letters of `ja`, and the next weekday word takes those letters too. A line of
+repeated `aaaaaaaaaaaa 1.1` therefore split one more way per repeat: 174 characters took
+8.2 s and about 200 ran for minutes, holding the GIL over the whole cloud pool. Alatalo is
+read over http, so anyone on the path could add that line. The separator is now a space, a
+comma (and in Alatalo a dash) or the word `ja` standing alone. Over 300,000 generated lines
+the new pattern rejects only lines the old one accepted with a stray `a` or `j` glued on,
+and every heading shape in the tests matches as before. A 119 kB crafted line is refused in
+2 ms. Tests run the crafted line in a child process with a 10 s limit; both went red on
+the old pattern.
+
+### A date heading an adapter misses no longer passes its date on (2026-11-22)
+Review finding H3. Huvimylly, Alatalo and Tervakoski carry a date heading down to the rows
+under it, and a heading their pattern rejected was skipped as an unread line. The rows
+under `To 26.11`, `Torstaina 26,11` or `La 3.10.` were then published on the date above,
+with no counter naming them. `common.date_like` now recognises a day and a month however
+they are typed, and a rejected line carrying one ends the date above. Alatalo counts the
+rows under it as unplaceable and Tervakoski as orphans. Huvimylly raises on them, as it
+already did for a row with no heading, which its tests and the comment on `HEAD_LINE_RE`
+record. Kino-Kuva carries no date down, but a row like `TO 22.10. KLO 18.00, PE 23.10. KLO
+16.00` put both clocks on the first date, so a row naming a second date is left out and
+counted as `two_dates`. A clock after `klo` and an amount before `€` are not dates. Alatalo's
+bare `12.10` test now sits above its heading, since below one it is this case. Six
+mutations red. Not yet seen on a live page: the next cloud run, and a local run for
+Huvimylly, show whether any current page carries such a line.
+
+### Kino K13: minutes with no separator after them stay minutes (2026-11-22)
+Review finding H4. `ROW_RE` required a colon or a dash after the clock, and the minutes were
+optional, so `klo 18:30 Joyland` backtracked to the hour alone, took the colon as the
+separator and published 18:00 "30 Joyland". `klo 18.30 Joyland` and `klo 18 Joyland` were
+dropped with every counter at zero. The separator is now optional and the title has to
+follow whitespace, so the minutes can no longer be given up. Every fixture shape, `klo 18:`
+and `klo 18.30:`, reads as before. A line that opens with a weekday and a date and that
+`ROW_RE` still cannot read is counted as `unmatched` and named in the run log. Two tests;
+the old pattern turned both red, and dropping the counter turned one.
+
+### Virtain Pirtti: a note with two amounts settles no price (2026-11-22)
+Review finding M4. A footnote applies its amount to the dates it names, and it took the
+first amount it found. `la 3.10. liput 6 € lapset, 10 € aikuiset` therefore published 6 €,
+the child ticket, as that screening's price, which the price rule in `common.Show` and
+`CLAUDE.md` forbids. A note now sets a price only when it holds exactly one amount. Its
+subtitle marking still applies to its dates either way. One test; the mutation that takes
+the first of several amounts turned it red.
+
+### Elokuviin.info and Kuva-Tähti: empty venue pools are no screenings (2026-11-22)
+Review finding M5. On a shared storefront every venue pool answering `{"data": []}` raised
+`EmptyProgramme`, and `run.py` published every venue of the site empty. A renumbered
+`resourcepool` or a moved `category=2` answers exactly the same, so the answer is no
+evidence the adapter did not already use to find the films, which the `EmptyProgramme`
+docstring requires. Those sites now raise `NoScreenings` and keep their previous files. A
+front-page storefront whose layout names its blocks and draws them still reads an empty
+answer as an empty programme. One test; reverting the branch turned it red.
+
+### Regina and Korjaamo keep their ticket-page price reads (2026-11-22)
+Review finding M7. Kino Regina's `kauppa.kavi.fi/.../event_buybox/show/{id}` and Korjaamo's
+`websales/show/{id}` have been read through `prices.run` on every run since 2026-09-13
+("Regina and Korjaamo prices come from their ticket pages too"), at the maintainer's report of
+missing prices. The 2026-10-09 record that wrote the `CLAUDE.md` exception ("CLAUDE.md names
+the ticket-page exception") named only Riviera and Bio-Kaari, so the written rule and the
+practice disagreed. The maintainer delegated the decision to the coordinating session, which
+decided on 2026-11-22 to keep both reads: they are cached, paced, read-only GETs of a public
+per-screening page, the same as the other two, and stay inside the limits the exception sets.
+Since M6 the price pass requests only that page, one segment under the prefix, with Regina's
+prefix narrowed to `/fi/events/pwdg/event_buybox/show/`. The `CLAUDE.md` wording that names
+them is applied separately by the coordinating session.
+
+### The Heureka title-card mark is tested where the mark is written (2026-11-22)
+Review finding L11, second part. `test_a_title_card_is_never_marked_as_tmdbs` asserted
+that the adapter's shows carry no `isrc`, which the adapter never sets, so it could not
+fail. The mark is written by `run.publish_site` when a carried poster fills an empty
+`img`. The test now publishes the parsed shows over a previous file carrying a mirrored
+poster for both films. The card stays unmarked and the film with no card takes the carried
+poster with the mark. Two mutations of that path, both red.
+
+### Published links only to declared hosts (2026-11-22)
+Review informational finding I1 and the maintainer's request that a compromised cinema site
+cannot use this one to send readers elsewhere. `check_shows` refused a link that is not
+http(s), but any https host passed and was served. At 2d9128e88f, 30 of 5432 committed
+ticket links left the provider's declared hosts: 28 to lippu.fi and 1 to kanneltalo.fi for
+Helsingin kulttuurikeskukset, and 1 to holvi.com for Kino Kilta. Finnkino's 20 trailer
+links in `films.json` point at film-cdn.moviexchange.com. The maintainer delegated the rule
+to the coordinating session. A link must now sit on the registry's `host`, a host the site
+entry already names in `base`, `site` or `reads`, or a host in the new registry field
+`links`, each with its subdomains. `links` was chosen over reusing `site` or `host`: `host`
+is the one domain the footer credits and reaches the client, and `site` is a URL an adapter
+fetches or the client links, so adding a ticket shop to either changes what is requested or
+shown. `links` is read only by the check and stays out of `providers.json`. `run.publish_site`
+applies it to every adapter's `url` and `tr`, and `fetch_data.py` to Finnkino's API trailer;
+`movieUrl` is removed before any file is written and Finnkino's ticket links are built from a
+constant. A link to any other host is published as an empty string, the row stays, and the
+run log names the host on an `undeclared link host` line that `check_runs.py` lists as new
+or carried without failing. The client draws such a ticket without a link, and the generated
+pages draw it as a plain stub. `tests/test_link_hosts.py` also holds the committed data to the
+rule, so a provider that ships an undeclared host fails the suite. Seven mutations red.
+
+### Kinopirtti and Kinotar 123 parked and unparked (2026-11-28 UTC)
+Both failed every cloud run from 2026-11-25. A probe with curl got Cloudflare's challenge on
+both `www.` hosts, and the maintainer parked them: the registry field `parked` keeps a
+provider out of both halves, and its theatre pages explain why in three languages. The same
+night the adapter's own client, `common.fetch`, read both listings and a film page each from
+an ordinary connection, and so did `curl --http1.1`. The challenge had met curl's HTTP/2,
+not the adapter. On the maintainer's word that working domains are not parked, both moved to
+the local half, where the runner's refusal does not reach, and both `base` values moved to
+the `www.` host the listing is served from: Kinotar's apex answers the listing with a 404,
+Kinopirtti's with a redirect. The `parked` mechanism stays, with no provider in it. Lesson
+kept in the research note: a probe states its client and protocol, because Cloudflare
+answered the two differently. Evidence: [docs/research/ticketing-platforms.md](../research/ticketing-platforms.md), eTiketti.
+
+### The local eTiketti sites read as one upstream (2026-11-28 UTC)
+From 2026-11-25 eight local eTiketti sites failed every run on a Cloudflare 429 on a film
+page. The pool read up to eight hosts at once, each paced by its own adapter sleep, and
+every one of those hosts ends at eTiketti's Cloudflare edge, which counts the client across
+all of them. Read one at a time, 12 sites passed with no 429; eight at a time, 9 of 14
+failed. `run.SHARED_UPSTREAMS` now maps the 14 local eTiketti hosts to one key, so the
+local half reads them one after the other while other modules' hosts still run beside
+them. The run takes about seven minutes instead of two and a half, and the number of
+requests a cinema sees is unchanged. Headers, client and retries are untouched. The cloud
+pool keeps its own empty map. Evidence: [docs/research/ticketing-platforms.md](../research/ticketing-platforms.md), eTiketti.

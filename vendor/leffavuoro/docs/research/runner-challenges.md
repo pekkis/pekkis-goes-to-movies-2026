@@ -165,7 +165,8 @@ fetched, no challenge. The only header line that run committed is the **pre-exis
 hint path, `[http] 404 from api.themoviedb.org, gave up after 3 attempt(s) -- Server: openresty`
 in `run.log`, which predates the change. So the recorder is deployed and unexercised, and the
 table above still rests on a byte count and a title. Compare from `3cd8e008a` when a run next
-goes red.
+goes red. The headers were first logged on a challenge at `f0f1ba63f`, in the section of
+2026-10-19 below.
 
 ## Status and next step
 
@@ -231,3 +232,141 @@ for this zone; nothing from here can see its rules.
 **Status.** Routed local on 2026-10-03 on the maintainer's word, after four routine cloud
 runs in a row. No adapter or pacing change. The first routine local run after the push
 verifies it.
+
+## The bot-check page, measured to 2026-10-19
+
+**Findings.**
+- **Eight of 211 cloud data commits** from 2026-09-18 00:00Z to 2026-10-19 carry the page
+  titled `One moment, please...`, read from the committed logs on 2026-10-19. They are
+  `15ada2243`, `1ac89b049`, `048ff5c5a`, `f0f1ba63f`, `bec6cc6e9`, `939529e59`, `8bccabc79`
+  and `3f85ab3f9`, and each of those runs also logged Nexxo 403s. kirkkonummi, lieksa, tmb
+  and vpk logged the page in all eight runs and cinemahouse in the first six. Navettakino
+  failed in all eight, Matin-Tupa in the five since it was added and Kinotour in the first
+  six, and none of the three logged what it was served. The next cloud run read every site
+  that had logged the page, except after `1ac89b049`, when the next run, 68 minutes later,
+  was served the page again.
+- **The `Server` header on the page** was the same in all five runs since the logs carry it.
+  It was `openresty/1.31.1.1` from kinokirkkonummi.fi, www.lieksanelokuvat.net,
+  www.pyhasalmenvpk.fi and both Cinemahouse hosts, and `Apache` from the four TMB hosts. The
+  Nexxo 403s came with `openresty/1.31.1.1` from kinoset.fi and kinohirvi.fi and `Apache`
+  from kino-olympia.fi.
+- **An ordinary connection got the real pages.** One GET per host on 2026-10-19 at 19:00Z,
+  with the pipeline's own headers, returned 200 and the site's own page from all fifteen
+  hosts, 23 to 265 kB and titled after the site. The `Server` header was `LiteSpeed` at
+  kinokirkkonummi.fi and kinoset.fi, `nginx` at the three Planeetta hosts and `Apache` at the
+  other ten. The Nexxo endpoint returned 200 and JSON at kinoset.fi and kinohirvi.fi.
+- **Public DNS and RDAP, read the same day, place the hosts with five operators.** Louhi
+  Networks (77.240.18.0/23) hosts the four TMB sites, Pyhäsalmen VPK, Navettakino and Kino
+  Hirvi, and Louhi's nameservers serve kinoset.fi on an UpCloud address. Zoner
+  (5.44.244.0/24) hosts Lieksa and Matin-Tupa, and Planeetta Internet hosts both Cinemahouse
+  sites and Kinotour. Kino Kirkkonummi is on a GlobalConnect address under intendit.se and
+  Kino Olympia on a Hetzner address under suncomet.fi.
+- **The Wayback Machine, read 2026-10-19, holds the same page from the three hosts whose
+  logs said nothing.** Its captures are from www.navettakino.fi on 2026-03-14 and
+  2026-06-11, www.matin-tupa.fi on 2026-03-10 and 2026-04-19, and www.kinotour.fi on
+  2026-02-17 and 2026-04-12. Each is about 11.8 kB, titled `One moment, please...`, says
+  "Please wait while your request is being verified...", names `wsidchk` in its script and
+  was archived with `Server: openresty/1.27.1.1` or `openresty/1.29.2.3`.
+- **Imunify360's documentation** at docs.imunify360.com/features/, read 2026-10-19, says
+  that its WebShield serves an HTML anti-bot challenge to an address on its greylist, lets
+  other visitors through unchallenged and keeps suspicious addresses on a global greylist.
+  It answers 415 to a greylisted request whose Accept header is not text. The v6.5 release
+  notes say WebShield no longer runs on OpenResty. One hosting company's help page,
+  help.superhosting.bg (updated 2025-03-26), attributes the "being verified" message to
+  Imunify360.
+- **What a challenged run cost.** Measured from each affected venue's `generated` stamp at
+  the failed commit, the data was 6.7, 6.0 (the two runs of 2026-09-19 together), 8.5, 6.5,
+  12.1, 9.4 and 6.1 h old when the next cloud commit replaced it. With `STALE_H` at 8, the
+  app showed its stale notice for 0.5, 4.1 and 1.4 h after the runs of 2026-09-21,
+  2026-09-29 and 2026-10-12.
+- **Cadence over the same window.** There were 211 cloud data commits in 31.4 days, 6.7 a
+  day, with a median gap of 3.4 h and one gap over 8 h. There were 129 local data commits,
+  4.1 a day, with a median gap of 6.0 h and two gaps over 8 h, of 8.2 and 12.0 h.
+- **The rate the section of 2026-09-19 asked to re-measure.** One read of the run list on
+  2026-10-19 found 9 failures in the 50 most recent cloud runs, from 2026-10-11 23:17Z, the
+  same count as on 2026-09-19. Two of the nine were this page.
+
+**Inferences, not verified.**
+- These hosts sit behind a shared-hosting firewall that challenges addresses on a
+  reputation list, and the runner's address was on that list during those eight runs. The
+  page's text and the documented greylist fit Imunify360. The product is still not
+  identified, because the vendor does not publish the page and its own notes say WebShield
+  left OpenResty, which the `Server` header contradicts.
+- Matin-Tupa, Navettakino and Kinotour were served the same page in those runs. Each of
+  their hosts is archived serving it, and each shares an operator with a host that logged
+  it.
+- Nexxo's 403s came from the same front layer, judging by the `Server` header and the
+  timing. The documented answer to a greylisted request for JSON is 415, and what refused
+  Nexxo is not established.
+
+**Status and next step.** The decision of 2026-09-19 stands. From 2026-10-19 the eight
+adapters call `common.bot_check` where their guard has already failed, and their failure
+lines name the bot-check page with its size, title and `Server` header. The run still
+fails. Routing was decided on 2026-11-29: the sites stay on the cloud half (see the section
+measured to 2026-11-28 below).
+
+## The bot-check page and the schedule, measured to 2026-11-28
+
+**Findings.** Read from the committed logs on `origin/main` and the Actions API on
+2026-11-28 UTC.
+- **9 of 232 cloud data commits** from 2026-10-19 05:22Z to 2026-11-28 21:51Z carry the
+  bot-check page in a log: `3f85ab3f96`, `667b43736f`, `81c543da91`, `3bf9d751f6`,
+  `632f4e0eea`, `c34502888a`, `0f97b08587`, `63f599619d` and `5611cafa50`, 3.9%. The first
+  three name 4, 6 and 7 modules. The last six each name the same nine: biomarlon,
+  cinemahouse, kinotour, kirkkonummi, lieksa, matintupa, navetta, tmb and vpk. In the other
+  223 none of them logs the page. Nexxo's three hosts answered 403 on the same days.
+- **The latest day is the worst.** Of the six cloud data commits from 2026-11-28 06:18Z to
+  2026-11-29 00:23Z, four carry the page in nine logs each: `0f97b08587`, `63f599619d`,
+  `5611cafa50` and `0b4b24355b`. `4ea7eaf94c` and `054afa754d` carry none. This is the
+  figure to re-examine the routing decision against.
+- **Gaps of more than 8 h between good reads** of lieksa, tmb and kirkkonummi together:
+  14. Five had a refused run between the two reads, at 8.3, 8.5, 8.6, 10.0 and 11.9 h.
+  Nine had no cloud run between them at all, at 8.6 to 15.3 h. Six of those nine fall in
+  2026-11-23 to 11-27, when the local half committed nothing from 11-23 08:14Z to 11-24
+  15:28Z and from 11-26 00:17Z to 11-28 02:16Z, and so dispatched no cloud run.
+- **The cron.** `biorex.yml` runs at `30 2,6,10,14 * * *`. Over 2026-10-30 to 11-28 the
+  Actions API lists 60 scheduled runs against 120 slots and 104 dispatched ones. In
+  2026-11-21 to 11-28 the scheduled ones were created between 09:59 and 11:31 and between
+  17:41 and 23:34 UTC. The API does not say which slot a run came from.
+- **Nexxo from an ordinary connection.** The coordinating session read one location on
+  each of kinoset.fi, kinohirvi.fi and kino-olympia.fi through `nexxo.fetch_payload` at
+  2026-11-28T23:45Z, and all three answered. A local `run.py nexxo` about 20 minutes later
+  read 12 venues with 0 failures.
+
+**Inferences, not verified.** The refusal is a per-run judgement of the runner's address by
+one shared list, as inferred above. The long gaps come more from missing runs than from
+refused ones: a refused run cost one interval, while a missing local half cost a day.
+
+**Status.** Decided 2026-11-29 by the coordinating session on the maintainer's delegation:
+routing stays cloud, because the local half can be away for days, and a refused run costs
+one interval. Respacing the cron was considered and dropped, because no slot mapping exists
+to show a new spacing would bound the gaps. Record: [docs/archive/2026-09-ops.md](../archive/2026-09-ops.md).
+
+## Seven eTiketti hosts: Cloudflare answers the runner 403 (2026-10-22 to 2026-10-24)
+
+**Findings.**
+- **Committed cloud logs.** `logs/run-etiketti.log` at `e632ee68c` (2026-10-22 17:21 UTC)
+  has one 403, from leffabuumi.fi. Every cloud commit from `fdc231801` (23:20 UTC) to
+  `5e4a3c0a6` (2026-10-23 17:19 UTC), six runs, has seven: kotkanleffat.fi, leffabuumi.fi,
+  studiot123.com, studio123.fi, ihmekompleksi.fi, kino123.fi and biogrand.fi, each
+  `Server: cloudflare` with a `CF-Ray`, three attempts each. The CF-Ray suffixes name the
+  San Jose, Minneapolis and Los Angeles edges. The forty cloud commits before `e632ee68c`
+  have none.
+- **An ordinary connection got 200** from all seven front pages on 2026-10-23 at 06:0x UTC,
+  each `Server: cloudflare`. On 2026-10-23 at 21:1x UTC, `run.main` over the seven sites
+  from the same connection read 10 venues and 369 showtimes with 0 failures.
+- **The ten eTiketti hosts left on the cloud half** answered 200 or 301 with
+  `Server: nginx` and no `CF-Ray` on 2026-10-23 at 21:2x UTC. The seven were the cloud
+  half's only Cloudflare-fronted eTiketti hosts.
+- **No request change caused it.** `a29af4bb8`, the last commit to `scripts/` before the
+  first 403, changed only the all-ages rating pattern, and nothing under `scripts/` or
+  `.github/` changed between it and `5e4a3c0a6`.
+
+**Inferences, not verified.** This is cloud-request blocking at Cloudflare, by address or
+network. The exact rule is unconfirmed: nothing read here says whether the sites' owner,
+eTiketti or Cloudflare's own defaults set it, or whether it targets GitHub's ranges.
+
+**Status and next step.** Routed local on 2026-10-24 by the maintainer's decision; the
+wrapper's existing `etiketti --half local` block fetches them into
+`logs/run-etiketti-local.log`. Next: read that log and the ten venues' `generated` stamps
+after the first scheduled local run.

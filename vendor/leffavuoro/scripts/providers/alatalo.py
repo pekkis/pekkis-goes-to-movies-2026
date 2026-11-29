@@ -56,7 +56,7 @@ import re
 import sys
 from zoneinfo import ZoneInfo
 
-from common import (EmptyProgramme, check_shows, fetch, get_text, resolve_year,
+from common import (EmptyProgramme, check_shows, date_like, fetch, get_text, resolve_year,
                     weekday_index)
 from huvimylly import KAVI_CODES, RATING_RE, STRIP, TIME_RE, WEEKDAY_WORD
 from synmerge import norm
@@ -114,13 +114,13 @@ HEAD_ONE_RE = re.compile(
 # for the same reason: `Sunnuntaina 7.12024-` leaves digits this pattern cannot take, so
 # the line is not a heading and no screening is placed under it.
 HEAD_LINE_RE = re.compile(rf"^[-\s]*(?:{WEEKDAY_WORD}\s+\d{{1,2}}\.\d{{1,2}}"
-                          rf"(?:[.\s]\s*\d{{4}})?\.?[\s,ja-]*)+$")
+                          rf"(?:[.\s]\s*\d{{4}})?\.?(?:[\s,-]|\bja\b)*)+$")
 # `Kl` as well as `Klo`: `Kl 19.00 Vonkka originaaliversio` is in the 2023-12 capture. The
 # word boundary is what makes it safe -- `Klovnit` does not match -- and a line with no
 # time after it is counted rather than read.
 KLO_RE = re.compile(r"^kl[o]?\b", re.I)
 # The dash before `k?` is optional here: the live page reads `Lapin Sota k?`.
-UNKNOWN_RATING_RE = re.compile("\\s*[-\u2013]?\\s*k\\s*\\?[-\u2013\\s]*$", re.I)
+UNKNOWN_RATING_RE = re.compile("(?<!\\s)\\s*(?:[-\u2013]\\s*)?k\\s*\\?[-\u2013\\s]*$", re.I)
 # `Liput elokuviin vain10-`, with the amount typed against the word. The middle word is
 # optional so the shape `huvimylly.py` reads, `Liput vain 10-`, is read here too.
 PRICE_RE = re.compile(r"liput\s+(?:\w+\s+)?vain\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*-?\s*\u20ac",
@@ -291,6 +291,8 @@ def rows(site, src, today=None):
             word = _heading_candidate(line)
             if word:
                 venue, pending, fresh, candidate = None, [], True, word
+            elif date_like(line):
+                pending, fresh = [], True       # a date heading this parser missed (review H3)
             continue
         report["klo"] += 1
         if venue is None:

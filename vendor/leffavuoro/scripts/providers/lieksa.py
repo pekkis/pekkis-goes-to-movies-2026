@@ -69,7 +69,7 @@ import re
 import sys
 from zoneinfo import ZoneInfo
 
-from common import check_shows, fetch, get_text, resolve_year, served, weekday_index
+from common import NoScreenings, bot_check, check_shows, fetch, get_text, resolve_year, served, weekday_index
 from synmerge import norm
 
 FI = ZoneInfo("Europe/Helsinki")
@@ -91,8 +91,8 @@ ARTICLE_RE = re.compile(r'<article class="entry">.*?(?=<article class="entry">|<
                         re.S)
 TITLE_RE = re.compile(r"<h3[^>]*>(.*?)</h3>", re.S | re.I)
 TEXT_RE = re.compile(r'<p class="entry-text">(.*?)</p>', re.S | re.I)
-PRICE_RE = re.compile(r"<h4>\s*Liput:\s*</h4>\s*(.*?)\s*</div>", re.S | re.I)
-LEN_RE = re.compile(r"<h4>\s*Kesto:\s*</h4>\s*(.*?)\s*</div>", re.S | re.I)
+PRICE_RE = re.compile(r"<h4>\s*Liput:\s*</h4>(.*?)</div>", re.S | re.I)
+LEN_RE = re.compile(r"<h4>\s*Kesto:\s*</h4>(.*?)</div>", re.S | re.I)
 RATING_RE = re.compile(r'class="entry-rating-icon"[^>]*rating-icon-([^."]+)\.svg', re.I)
 IMG_RE = re.compile(r'<img class="entry-image" src="([^"]+)"', re.I)
 SHOW_RE = re.compile(r"<li>\s*<p>\s*(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.\s*"
@@ -238,7 +238,8 @@ def fetch_site(site, today=None):
     page = get(url)
     shows, report = rows(site, page, today)
     if not shows:
-        raise RuntimeError(
+        bot_check(page, url)
+        raise NoScreenings(
             f"{url}: no screening line in the programme section ({served(page)}). No "
             f"emptied programme has been seen on this template, so there is no evidence "
             f"of one to read this as, and the previous files stand")

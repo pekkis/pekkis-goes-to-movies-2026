@@ -462,7 +462,7 @@ class SheetHeight(Browser):
         self.pick_orion()
         self.page.evaluate("location.hash = 'm=presidentin-kyyditys'")
         expect(self.page.locator(".sheet-body")).to_be_visible()
-        self.page.wait_for_function("() => getComputedStyle(document.querySelector('#sheet'))"
+        _harness.wait_for(self.page, "() => getComputedStyle(document.querySelector('#sheet'))"
                                     ".transform === 'none' || innerWidth >= 700")
         share = self.page.evaluate("() => document.querySelector('#sheet')"
                                    ".getBoundingClientRect().height / innerHeight")
@@ -497,7 +497,7 @@ class SheetLongTitle(Browser):
         expect(self.page.locator("a.stub").first).to_be_visible()
         self.page.evaluate("location.hash = 'm=presidentin-kyyditys'")
         expect(self.page.locator("#sheetTitle")).to_have_text(self.TITLE)
-        self.page.wait_for_function("() => getComputedStyle(document.querySelector('#sheet'))"
+        _harness.wait_for(self.page, "() => getComputedStyle(document.querySelector('#sheet'))"
                                     ".transform === 'none'")
         m = self.page.evaluate("""() => {
             const t = document.querySelector('#sheetTitle');
@@ -685,7 +685,7 @@ class StaleDayPastTheHorizon(Browser):
     def test_a_fresh_run_past_its_horizon_is_not_yet_published(self):
         self.serve("2026-09-14T08:00:00+00:00")         # one hour before
         self.assertNotIn("ei voitu tarkistaa",
-                         self.message("Tämän päivän ohjelmistoa ei ole vielä julkaistu."))
+                         self.message("Valitun päivän ohjelmistoa ei ole vielä julkaistu."))
 
     def test_a_city_with_one_fresh_source_keeps_not_yet_published(self):
         """The fresh cinema's "not yet published" is true, so one late cinema beside it
@@ -701,7 +701,7 @@ class StaleDayPastTheHorizon(Browser):
         # Retried: the city draws as its parts arrive, and with only the late one in, every
         # known source is late for a moment.
         expect(self.page.locator("#main .status")).to_contain_text(
-            "Tämän päivän ohjelmistoa ei ole vielä julkaistu.")
+            "Valitun päivän ohjelmistoa ei ole vielä julkaistu.")
 
 
 class FinnkinoUnpublishedGap(Browser):
@@ -728,7 +728,7 @@ class FinnkinoUnpublishedGap(Browser):
     def test_a_finnkino_day_before_an_advance_screening_is_not_yet_published(self):
         self.serve("area-1004.json")
         expect(self.wednesday("1004")).to_contain_text(
-            "Tämän päivän ohjelmistoa ei ole vielä julkaistu.")
+            "Valitun päivän ohjelmistoa ei ole vielä julkaistu.")
 
     def test_a_finnkino_day_before_the_published_run_has_no_shows(self):
         """A day before the listing's first date is an ordinary empty day, not an
@@ -1051,10 +1051,6 @@ class PickersStayModal(Browser):
         self.assertFalse(after["main"] or after["header"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class AsyncRaces(Browser):
     """Two awaits with no identity guard let a stale reply win.
 
@@ -1098,7 +1094,7 @@ class AsyncRaces(Browser):
         """Release the held reply and wait until the page has handled it, nothing left out."""
         self.page.evaluate("() => { window.__landed = []; }")
         release.set()
-        self.page.wait_for_function(
+        _harness.wait_for(self.page,
             "s => window.__landed.some(u => u.endsWith(s)) && window.__out === 0", arg=suffix)
 
     def sheet_open(self):
@@ -1710,8 +1706,9 @@ class EmptyDayNamesItsDay(Browser):
         vq = self.open_picker(); vq.fill("promenadi")
         expect(self.page.locator("#vlist .vrow")).to_have_count(1)
         vq.press("Enter")
-        expect(self.status()).to_contain_text("ohjelmistoa ei ole vielä julkaistu")
+        expect(self.status()).to_contain_text("Valitun päivän ohjelmistoa ei ole vielä julkaistu.")
         self.assertNotIn("ei ole näytöksiä", self.status().text_content())
+        self.assertNotIn("Tämän päivän", self.status().text_content())
 
 
 class EmptyDayNamesItsDayOnAPhone(EmptyDayNamesItsDay):
@@ -1871,7 +1868,7 @@ class ThemeBeforeTheBody(Browser):
     def test_a_stored_dark_theme_is_on_screen_with_no_body_script(self):
         self.headless_page("dark", "light")
         self.assertEqual(self.theme(), "dark")
-        self.assertEqual(self.background(), "rgb(13, 14, 18)", "the dark --bg")
+        self.assertEqual(self.background(), "rgb(17, 19, 24)", "the dark --bg")
 
     def test_the_os_decides_when_nothing_valid_is_stored(self):
         self.headless_page("bogus", "dark")
@@ -2163,7 +2160,6 @@ class ChooserNoteFollowsTheLanguage(ChooserNote):
             "Biografen eller staden i länken hittades inte. Välj en annan.")
         self.switch("fi")
         expect(self.note()).to_contain_text("ei löytynyt")
-
 
 
 class ChooserNoteFollowsTheLanguageOnAPhone(ChooserNoteFollowsTheLanguage):
@@ -2538,7 +2534,7 @@ class EventPictures(Browser):
             if 0 <= top < self.viewport["height"] - 120:
                 break
             self.page.evaluate("dy => window.scrollBy(0, dy)", top - 100)
-        self.page.wait_for_function("i => i.complete && i.naturalWidth > 0",
+        _harness.wait_for(self.page, "i => i.complete && i.naturalWidth > 0",
                                     arg=locator.element_handle(), timeout=10_000)
         return locator.evaluate("i => { const b = i.getBoundingClientRect();"
                                 " return [b.width, b.height, i.naturalWidth, i.naturalHeight]; }")
@@ -2701,7 +2697,7 @@ class EventPictureFails(Browser):
         self.assertIn("failed", [s for u, s in self.failed if u.endswith("/ev-cut.png")], self.failed)
         shown = self.card("Suistamon Sähkö")
         self.reach(shown)
-        self.page.wait_for_function("i => i.complete && i.naturalWidth > 0",
+        _harness.wait_for(self.page, "i => i.complete && i.naturalWidth > 0",
                                     arg=shown.locator("img.evimg").element_handle())
         expect(shown).to_have_class(re.compile(r"\bev\b"))
         self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"),
@@ -2720,3 +2716,7 @@ class EventPictureFails(Browser):
 
 class EventPictureFailsOnAPhone(EventPictureFails):
     viewport = {"width": 375, "height": 812}; touch = True
+
+
+if __name__ == "__main__":
+    unittest.main()

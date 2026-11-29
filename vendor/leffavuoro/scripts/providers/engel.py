@@ -245,13 +245,16 @@ def parse(page, today=None):
 # out of bounds under "Access and ethics". So price, `aud` and a per-show booking URL
 # stay empty here, and the two timeless dates stay missing.
 
-DETAIL_RE = re.compile(r'<label>\s*([^<]+?)\s*</label>\s*'
+DETAIL_RE = re.compile(r'<label>([^<]+)</label>\s*'
                        r'(?:<span>(.*?)</span>|<div class=["\']contentratings["\']>(.*?)</div>)',
                        re.S | re.I)
-GENRE_RE = re.compile(r'class=["\']cmd-desription[^"\']*["\'][^>]*>.*?<h5[^>]*>(.*?)</h5>', re.S | re.I)
-SYN_RE = re.compile(r'class=["\']cmd-desription[^"\']*["\'][^>]*>.*?</h5>\s*<p>(.*?)</p>\s*</div>', re.S | re.I)
+# Tempered spans: a lazy one settles on the first marker anyway, and backtracking across the
+# later ones is cubic on a page that repeats them.
+GENRE_RE = re.compile(r'class=["\']cmd-desription[^"\']*["\'][^<>]*>(?:(?!<h5).)*<h5[^>]*>(.*?)</h5>', re.S | re.I)
+SYN_RE = re.compile(r'class=["\']cmd-desription[^"\']*["\'][^<>]*>(?:(?!</h5>\s*<p>).)*</h5>\s*<p>(.*?)</p>\s*</div>',
+                    re.S | re.I)
 RATING_CLASS_RE = re.compile(r'class=["\']rating\s+([^"\']+)["\']', re.I)
-KESTO_RE = re.compile(r'(?:(\d+)\s*h)?\s*(\d+)\s*min', re.I)
+KESTO_RE = re.compile(r'(?:(?<!\d)(\d+)\s*h)?\s*(?<!\d)(\d+)\s*min', re.I)
 
 # Finnish language names as this site writes them -> the tag set the client's LN map
 # keys on. Swedish is SV, the ISO 639-1 language code, not SE, which is Sweden.
@@ -499,7 +502,12 @@ def fetch_page():
     ok, why = usable(page)
     if not ok:
         raise RuntimeError(f"challenged (needs a residential IP): {why}")
-    return enrich(parse(page))
+    shows = parse(page)
+    if not shows:
+        raise RuntimeError(f"{URL}: a body that looks like the programme ({len(page)} "
+                           f"bytes, markers present) and no screening parsed out of it, "
+                           f"which is a broken parse rather than an empty programme")
+    return enrich(shows)
 
 
 def fetch_site(site=SITES[0]):

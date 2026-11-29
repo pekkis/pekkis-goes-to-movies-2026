@@ -34,14 +34,14 @@ Earlier hand-measured passes, and what each of them measured, are in
 <!-- counts:start -->
 | | |
 |---|---:|
-| providers | 86 |
-| venues | 141 |
-| cities | 100 |
-| cities with more than one venue | 17 |
-| local providers (venues) | 14 (36) |
-| venues per adapter, largest 5 | `etiketti` 31, `Finnkino` 17, `nexxo` 17, `biorex` 12, `johku` 7 |
-| generated pages per language | 158 |
-| sitemap URLs | 475 |
+| providers | 99 |
+| venues | 160 |
+| cities | 116 |
+| cities with more than one venue | 18 |
+| local providers (venues) | 23 (48) |
+| venues per adapter, largest 5 | `etiketti` 33, `nexxo` 18, `Finnkino` 17, `johku` 13, `biorex` 12 |
+| generated pages per language | 178 |
+| sitemap URLs | 535 |
 | off-origin poster references | 0 |
-| `sw.js` CACHE | `leffavuoro-v292` |
+| `sw.js` CACHE | `leffavuoro-v318` |
 <!-- counts:end -->

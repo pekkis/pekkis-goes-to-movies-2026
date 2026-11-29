@@ -9,6 +9,7 @@ import strands   # noqa: E402  shared strand list, see providers/strands.py
 import synmerge  # noqa: E402  shared synopsis helpers, see providers/synmerge.py
 import refresh   # noqa: E402  shared rating-refresh schedule, see providers/refresh.py
 import enrich_tmdb  # noqa: E402  the title key, so this file keeps no fourth copy
+import mirror_posters  # noqa: E402  the one poster decoder and re-encoder
 
 DIGITAL_API = "https://digital-api.finnkino.fi/WSVistaWebClient/ocapi/v1"
 JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}")
@@ -227,9 +228,11 @@ def api(path, token):
 # on 2026-09-02 as "Keltaiset kirjeet" (62 rows, tagged TR-A by every other chain that
 # screens it) and "I'm Game" (3 rows). LI is its own for Lithuanian, measured on
 # 2026-09-22 as "Sve\u010dias \u2013 The Visitor" at Kinopalatsi Helsinki (2 rows, spoken,
-# with FI and EN subtitles). Everything downstream is keyed by the ISO code:
-# the other adapters publish it and the client's name table knows only it.
-FINNKINO_LANG = {"SE": "SV", "TU": "TR", "MA": "ML", "LI": "LT"}
+# with FI and EN subtitles). GE is ISO 3166 for Georgia, measured on 2026-11-20 as
+# "Dry Leaf" (15 rows), a Georgian film; the language is KA. Everything downstream is
+# keyed by the ISO code: the other adapters publish it and the client's name table knows
+# only it.
+FINNKINO_LANG = {"SE": "SV", "TU": "TR", "MA": "ML", "LI": "LT", "GE": "KA"}
 
 
 def lang_tag(lbl):
@@ -313,6 +316,11 @@ _poster_cache = {}
 RELEASE_ID = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
 
 
+def pillow_here() -> bool:
+    import importlib.util
+    return importlib.util.find_spec("PIL") is not None
+
+
 def poster_decodes(raw: bytes) -> bool:
     """Whether a poster body is a whole image. -> bool.
 
@@ -321,13 +329,10 @@ def poster_decodes(raw: bytes) -> bool:
     worktree venv). Without it, a JPEG has to open with SOI and close with EOI, which is
     what a truncated body loses; every committed Finnkino poster does both.
     """
-    try:
-        from PIL import Image
-    except ImportError:
+    if not pillow_here():
         return raw[:2] == b"\xff\xd8" and raw.rstrip(b"\x00")[-2:] == b"\xff\xd9"
-    import io
     try:
-        with Image.open(io.BytesIO(raw)) as im:
+        with mirror_posters.open_image(raw) as im:
             im.load()
         return True
     except Exception:
@@ -358,9 +363,14 @@ def download_poster(rid: str) -> str:
                 raise RuntimeError("too small")
             if not poster_decodes(raw):
                 raise RuntimeError(f"{len(raw)} bytes that do not decode as an image")
-            tmp = p.with_name(p.name + ".tmp")
-            tmp.write_bytes(raw)
-            tmp.replace(p)
+            if pillow_here():
+                # The CDN has ignored width=200 and sent 3 MB originals, with EXIF.
+                mirror_posters.reencode(raw, p, mirror_posters.POSTER_W)
+            else:
+                tmp = p.with_name(p.name + ".tmp")
+                tmp.write_bytes(raw)
+                tmp.replace(p)
+                print(f"[poster] {rid}: no Pillow here, kept the CDN's bytes unresized")
         except Exception as e:
             print(f"[poster] {rid}: {e}")
             _poster_cache[rid] = ""
@@ -611,6 +621,7 @@ def main() -> int:
     unknown_attrs = set()
     films_meta = {}
     films_full = {}
+    tr_dropped = {}
     today = datetime.date.today()
     failed_dates = []
     for d in range(7):
@@ -701,6 +712,10 @@ def main() -> int:
                     # it; the other providers show no badge rather than a guessed one.
                     "rd": (film.get("releaseDate") or "")[:10],
                 }
+                # The API's trailer link is the one provider URL on this path; the rest are built.
+                for h, n in common.drop_undeclared_links(
+                        {fid: [films_full[fid]]}, common.link_domains("finnkino")).items():
+                    tr_dropped[h] = tr_dropped.get(h, 0) + n
             runtime = film.get("runtimeInMinutes") or film.get("runTime") or ""
             rid = (film.get("externalIds") or {}).get("moviexchangeReleaseId") or ""
             img = download_poster(rid) if rid else ""
@@ -739,6 +754,7 @@ def main() -> int:
         if untitled:
             print(f"[schedule] {date}: {untitled} row(s) with no title, dropped")
         time.sleep(0.4)
+    common.report_dropped_links("finnkino", tr_dropped)
 
     # The seven requests are independent, and a day that fails is a day missing from
     # every Finnkino venue at once. Written out, that day is absent from `dates`, which
@@ -762,15 +778,16 @@ def main() -> int:
         return 1
     # Seven dates answered and not one listed a screening. Seventeen venues over a week is
     # never empty, so this is the response changing under the parser (a renamed
-    # `showtimes` reads as a quiet week), and CLAUDE.md's rule applies: a provider that
-    # parses zero showtimes fails the run. Checked before anything is written, so the
+    # `showtimes` reads as a quiet week). Checked before anything is written, so the
     # venues keep their files and `areas.json` keeps its age. Finnkino has no
-    # `EmptyProgramme` case: no empty listing has ever been seen from OCAPI.
+    # `EmptyProgramme` case: no empty listing has ever been seen from OCAPI. Since
+    # 2026-11-02 this exits 0, by the maintainer's decision that no screenings never fails
+    # a run, and check_runs.py reports the `no screenings` line instead.
     if not any(per_site.values()):
-        print(f"ERROR: 7 dates answered and no showtime parsed for any of {len(sites)} "
-              f"venues; publishing nothing, every venue keeps the schedule it has",
-              file=sys.stderr)
-        return 1
+        print(f"[finnkino] no screenings: 7 dates answered and no showtime parsed for any "
+              f"of {len(sites)} venues; publishing nothing, every venue keeps the schedule "
+              f"it has", file=sys.stderr)
+        return 0
 
     tmdb_token = os.environ.get("TMDB_TOKEN", "").strip()
     if tmdb_token:

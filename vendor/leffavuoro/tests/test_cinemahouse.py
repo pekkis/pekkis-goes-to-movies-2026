@@ -420,8 +420,9 @@ class EmptyProgrammeTest(unittest.TestCase):
         pattern, and must not publish an empty programme."""
         rows = (row(PR, "A", "ei aikaa", sid="1"), row(PR, "B", "ei aikaa", sid="2"))
         with contextlib.redirect_stdout(io.StringIO()):
-            with self.assertRaisesRegex(RuntimeError, "none parsed"):
+            with self.assertRaisesRegex(RuntimeError, "none parsed") as cm:
                 ch.parse(page(days=("2026-09-15",), rows=rows), PIISPANRISTI)
+        self.assertNotIsInstance(cm.exception, common.NoScreenings)
 
 
 class FilmPageTest(unittest.TestCase):

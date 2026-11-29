@@ -65,8 +65,26 @@ class YearTest(unittest.TestCase):
                 self.assertEqual(got[:10], d.isoformat() if published else "")
 
 
-if __name__ == "__main__":
-    unittest.main()
+class ChangedRowsTest(unittest.TestCase):
+    """A screening list that names dates the row pattern no longer reads (review
+    2026-11-22, M2)."""
+
+    def test_every_list_unread_fails(self):
+        page = (film("a", "Alpha", "Su 20.9. kello 18.00") + film("b", "Beta", "Ma 21.9. kello 20.00"))
+        with self.assertRaisesRegex(RuntimeError, "row markup moved"):
+            parse(page)
+
+    def test_one_list_unread_is_counted(self):
+        shows, log = parse(film("a", "Alpha", "Su 20.9. klo 18:00")
+                           + film("b", "Beta", "Ma 21.9. kello 20.00"))
+        self.assertEqual([s["title"] for s in shows], ["Alpha"])
+        self.assertIn("1 screening list(s) naming a date that no row pattern read, left out: "
+                      "Beta", log)
+
+    def test_a_list_with_no_date_is_not_unread(self):
+        shows, log = parse(film("a", "Alpha", "Su 20.9. klo 18:00") + film("b", "Beta", "tulossa"))
+        self.assertEqual(len(shows), 1)
+        self.assertNotIn("left out", log)
 
 
 def card(slug, title, kesto):
@@ -96,3 +114,7 @@ class RuntimeTest(unittest.TestCase):
         shows, _ = parse(film("verity", "Verityn varjo", "Su 20.9. klo 18:00", "Ma 21.9. klo 20:00")
                          + card("a", "Verityn varjo", "117min") + card("b", "Verityn varjo", "120min"))
         self.assertEqual({s["len"] for s in shows}, {""})
+
+
+if __name__ == "__main__":
+    unittest.main()

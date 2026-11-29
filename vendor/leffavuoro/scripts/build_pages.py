@@ -49,6 +49,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "providers"))
 
 import common                                    # noqa: E402
+import check_csp                                 # noqa: E402
 from synmerge import norm                        # noqa: E402
 
 ROOT = HERE.parent
@@ -161,19 +162,32 @@ L = {
         "late": "{who}: n\u00e4yt\u00f6stiedot eiv\u00e4t ole p\u00e4ivittyneet",
         "late_since": "p\u00e4ivitetty {d}.{m}. klo {h}.{mi}",
         "late_site": "Tarkista ohjelmisto: {host}", "late_status": "Katso palvelun tila",
+        "parked": "{who}: teatterin verkkosivuilla on tekninen rajoitus, jonka vuoksi emme voi "
+                  "hakea n\u00e4yt\u00f6ksi\u00e4 sielt\u00e4 rikkomatta hyvi\u00e4 k\u00e4yt\u00e4nt\u00f6j\u00e4.",
+        "parked_since": "N\u00e4yt\u00f6stiedot p\u00e4ivitettiin viimeksi {d}.{m}., eiv\u00e4tk\u00e4 ne "
+                        "p\u00e4ivity ennen kuin rajoitus poistuu.",
+        "parked_sign": "Yst\u00e4v\u00e4llisin terveisin, Leffavuoron yll\u00e4pito",
         "next_show": "Seuraava n\u00e4yt\u00f6s: {when}",
+        "later_h": "My\u00f6hemm\u00e4t n\u00e4yt\u00f6kset",
+        "later_span": "N\u00e4yt\u00f6kset {span}",
+        "later_until": "Teatteri on julkaissut n\u00e4yt\u00f6ksi\u00e4 {d} asti.",
+        "later_beyond_one": "Lis\u00e4ksi yksi n\u00e4yt\u00f6s {d} j\u00e4lkeen.",
+        "later_beyond": "Lis\u00e4ksi {n} n\u00e4yt\u00f6st\u00e4 {d} j\u00e4lkeen.",
         "mins": "min", "tmdb": "TMDB",
         "photo": "Kuva", "event_only": "k\u00e4ytt\u00f6 vain tapahtuman yhteydess\u00e4 (event only)",
         "venues_h": "Teatterit \u2013 {city}",
         "city_link": "Kaikki teatterit \u2013 {city}",
         "subs": "tekstitys: {}", "no_subs": "ei tekstityst\u00e4", "lang_nav": "Kieli",
         "theme": "Vaihda teemaa", "a_theme": "Vaihda vaalean ja tumman teeman v\u00e4lill\u00e4",
+        "a_ghost_dark": "Vaihda tummaan teemaan", "a_ghost_light": "Vaihda vaaleaan teemaan",
         "from": "alkaen", "free": "Vapaa p\u00e4\u00e4sy", "votes": "\u00e4\u00e4nt\u00e4", "rtg": "TMDB-arvio {v}/10",
         "rtgN": "TMDB-arvio {v}/10, {n} \u00e4\u00e4nt\u00e4", "rtg1": "TMDB-arvio {v}/10, 1 \u00e4\u00e4ni",
         "dec": ",",
-        "sources": "N\u00e4yt\u00f6stiedot: kyseisen teatterin oma ohjelmisto. Arvosanat ja "
-                   "kuvaukset: TMDB. Henkil\u00f6kohtainen harrastusprojekti, ei "
-                   "sidoksissa teattereihin.",
+        "sources": "N\u00e4yt\u00f6stiedot: kyseisen teatterin oma ohjelmisto. {credit} "
+                   "Henkil\u00f6kohtainen harrastusprojekti, ei sidoksissa teattereihin.",
+        "credit_tmdb": "Arvosanat ja kuvaukset: TMDB.",
+        "credit_cinema": "Arvosanat: TMDB. Kuvaukset: elokuvateatterit.",
+        "credit_both": "Arvosanat: TMDB. Kuvaukset: elokuvateatterit ja TMDB.",
         "contact": "Elokuvateattereille: yhteydenotot ja poistopyynn\u00f6t",
         "source": "L\u00e4hdekoodi",
         "status_link": "Palvelun tila ja tiedot \u2197",
@@ -222,6 +236,11 @@ L = {
         "late": "{who}: visningstiderna har inte uppdaterats",
         "late_since": "uppdaterad {d}.{m}. kl. {h}.{mi}",
         "late_site": "Kontrollera programmet: {host}", "late_status": "Se tj\u00e4nstens status",
+        "parked": "{who}: biografens webbplats har en teknisk begr\u00e4nsning som g\u00f6r att vi "
+                  "inte kan h\u00e4mta visningarna d\u00e4rifr\u00e5n utan att bryta mot god sed.",
+        "parked_since": "Visningstiderna uppdaterades senast {d}.{m}. och uppdateras inte "
+                        "f\u00f6rr\u00e4n begr\u00e4nsningen tas bort.",
+        "parked_sign": "Med v\u00e4nliga h\u00e4lsningar, Leffavuoros administrat\u00f6rer",
         "next_show": "N\u00e4sta visning: {when}",
         "mins": "min", "tmdb": "TMDB",
         "photo": "Bild", "event_only": "endast i samband med evenemanget (event only)",
@@ -230,12 +249,15 @@ L = {
         "subs": "textning: {}", "subs_lead": "Textning: {}", "no_subs": "ingen textning",
         "no_subs_lead": "Ingen textning", "lang_nav": "Spr\u00e5k",
         "theme": "Byt tema", "a_theme": "Byt mellan ljust och m\u00f6rkt tema",
+        "a_ghost_dark": "Byt till m\u00f6rkt tema", "a_ghost_light": "Byt till ljust tema",
         "from": "fr\u00e5n", "free": "Fritt intr\u00e4de", "votes": "r\u00f6ster", "rtg": "TMDB-betyg {v}/10",
         "rtgN": "TMDB-betyg {v}/10, {n} r\u00f6ster", "rtg1": "TMDB-betyg {v}/10, 1 r\u00f6st",
         "dec": ",",
-        "sources": "Visningstider: varje biografs eget program. Betyg och "
-                   "beskrivningar: TMDB. Ett personligt hobbyprojekt, utan koppling "
-                   "till biograferna.",
+        "sources": "Visningstider: varje biografs eget program. {credit} Ett personligt "
+                   "hobbyprojekt, utan koppling till biograferna.",
+        "credit_tmdb": "Betyg och beskrivningar: TMDB.",
+        "credit_cinema": "Betyg: TMDB. Beskrivningar: biograferna.",
+        "credit_both": "Betyg: TMDB. Beskrivningar: biograferna och TMDB.",
         "contact": "F\u00f6r biografer: kontakt och beg\u00e4ran om borttagning",
         "source": "K\u00e4llkod",
         "status_link": "Tj\u00e4nstens status och information \u2197",
@@ -281,6 +303,11 @@ L = {
         "late": "{who}: schedule has not refreshed",
         "late_since": "updated {d}.{m}. at {h}:{mi}",
         "late_site": "Check the programme: {host}", "late_status": "See service status",
+        "parked": "{who}: the cinema\u2019s website has a technical restriction that means we "
+                  "can\u2019t fetch its showtimes without going against good practice.",
+        "parked_since": "The showtimes were last updated on {d}.{m}. and won\u2019t update "
+                        "until the restriction is lifted.",
+        "parked_sign": "Kind regards, the Leffavuoro maintainers",
         "next_show": "Next screening: {when}",
         "mins": "min", "tmdb": "TMDB",
         "photo": "Photo", "event_only": "for use with this event only (event only)",
@@ -288,11 +315,15 @@ L = {
         "city_link": "All cinemas \u2013 {city}",
         "subs": "{} subtitles", "no_subs": "no subtitles", "lang_nav": "Language",
         "theme": "Switch theme", "a_theme": "Switch between light and dark theme",
+        "a_ghost_dark": "Switch to dark theme", "a_ghost_light": "Switch to light theme",
         "from": "from", "free": "Free", "votes": "votes", "rtg": "TMDB rating {v}/10",
         "rtgN": "TMDB rating {v}/10 from {n} votes", "rtg1": "TMDB rating {v}/10 from 1 vote",
         "dec": ".",
-        "sources": "Showtimes: each cinema's own schedule. Ratings and descriptions: "
-                   "TMDB. A personal hobby project, unaffiliated with the cinemas.",
+        "sources": "Showtimes: each cinema's own schedule. {credit} A personal hobby "
+                   "project, unaffiliated with the cinemas.",
+        "credit_tmdb": "Ratings and descriptions: TMDB.",
+        "credit_cinema": "Ratings: TMDB. Descriptions: the cinemas.",
+        "credit_both": "Ratings: TMDB. Descriptions: the cinemas and TMDB.",
         "contact": "For cinemas: enquiries and removal requests",
         "source": "Source",
         "status_link": "Service status and information \u2197",
@@ -367,7 +398,7 @@ LN = {
            "UK": "ukraina", "AR": "arabia", "JA": "japani", "ZH": "kiina", "KO": "korea",
            "HI": "hindi", "TR": "turkki", "KA": "georgia", "TA": "tamili", "LT": "liettua",
            "ML": "malajalam", "FA": "persia", "HE": "heprea", "PS": "pa\u0161tu",
-           "EL": "kreikka", "NE": "nepali", "RO": "romania", "YI": "jiddi\u0161"},
+           "EL": "kreikka", "NE": "nepali", "RO": "romania", "YI": "jiddi\u0161", "TE": "telugu", "ID": "indonesia"},
     "sv": {"FI": "finska", "EN": "engelska", "SV": "svenska", "ES": "spanska",
            "DE": "tyska", "FR": "franska", "IT": "italienska", "RU": "ryska",
            "ET": "estniska", "DA": "danska", "NO": "norska", "IS": "isl\u00e4ndska",
@@ -376,7 +407,7 @@ LN = {
            "KO": "koreanska", "HI": "hindi", "TR": "turkiska", "KA": "georgiska",
            "TA": "tamil", "LT": "litauiska", "ML": "malayalam",
            "FA": "persiska", "HE": "hebreiska", "PS": "pashto", "EL": "grekiska",
-           "NE": "nepali", "RO": "rum\u00e4nska", "YI": "jiddisch"},
+           "NE": "nepali", "RO": "rum\u00e4nska", "YI": "jiddisch", "TE": "telugu", "ID": "indonesiska"},
     "en": {"FI": "Finnish", "EN": "English", "SV": "Swedish", "ES": "Spanish", "DE": "German",
            "FR": "French", "IT": "Italian", "RU": "Russian", "ET": "Estonian", "DA": "Danish",
            "NO": "Norwegian", "IS": "Icelandic", "NL": "Dutch", "PL": "Polish",
@@ -384,7 +415,7 @@ LN = {
            "ZH": "Chinese", "KO": "Korean", "HI": "Hindi", "TR": "Turkish", "KA": "Georgian",
            "TA": "Tamil", "LT": "Lithuanian", "ML": "Malayalam",
            "FA": "Persian", "HE": "Hebrew", "PS": "Pashto", "EL": "Greek", "NE": "Nepali",
-           "RO": "Romanian", "YI": "Yiddish"},
+           "RO": "Romanian", "YI": "Yiddish", "TE": "Telugu", "ID": "Indonesian"},
 }
 # A code this table does not name still renders, as itself, so a new one is visible on
 # the page rather than lost. `tests/test_landing_pages.py` asserts every code in the
@@ -535,17 +566,43 @@ THEME_HEAD_JS = (
 )
 # The toggle: the app's own handler, and theme-color follows the applied --bg so a
 # translucent status bar draws the clock in the right colour. Both metas are rewritten
-# because the no-script page carries one per scheme.
+# because the no-script page carries one per scheme. The ghost shares the handler, as in
+# the app: either control toggles once and replays the ghost's reaction, which is skipped
+# under reduced motion. Its label names the theme it switches to, from its data attributes.
 THEME_BODY_JS = (
     "(function(){var b=document.getElementById('themeToggle');if(!b)return;"
-    "function paint(){var c=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#0D0E12';"
+    "var r=document.documentElement,g=document.getElementById('ghost');"
+    "function paint(){var c=getComputedStyle(r).getPropertyValue('--bg').trim()||'#111318';"
     "var m=document.querySelectorAll('meta[name=\\'theme-color\\']');"
-    "for(var i=0;i<m.length;i++){m[i].removeAttribute('media');m[i].setAttribute('content',c)}}"
+    "for(var i=0;i<m.length;i++){m[i].removeAttribute('media');m[i].setAttribute('content',c)}"
+    "if(g)g.setAttribute('aria-label',g.getAttribute(r.getAttribute('data-theme')==='dark'?'data-light':'data-dark'))}"
     "paint();"
-    "b.onclick=function(){var next=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';"
-    "document.documentElement.setAttribute('data-theme',next);"
-    "try{localStorage.setItem('kino-theme',next)}catch(e){}paint()}})();"
+    "function react(){if(!g||matchMedia('(prefers-reduced-motion: reduce)').matches)return;"
+    "g.classList.remove('react');void g.offsetWidth;g.classList.add('react')}"
+    "function toggle(){var next=r.getAttribute('data-theme')==='dark'?'light':'dark';"
+    "r.setAttribute('data-theme',next);"
+    "try{localStorage.setItem('kino-theme',next)}catch(e){}paint();react()}"
+    "b.onclick=toggle;if(!g)return;g.onclick=toggle;"
+    "g.addEventListener('animationend',function(e){if(e.animationName==='ghost-react')g.classList.remove('react')})})();"
 )
+
+# The cinema ghost beside the wordmark, the app's (index.html, 2026-11-02): ghost.png steps
+# through 16 ambient frames, then 6 reaction frames, each `--gw` wide. Each pair is a
+# keyframe's percentage and the frame it shows, from the supplied timing files. The sizes
+# and bands are the app's. Its right margin cancels the gap after it and the language links
+# take the auto margin, so the ghost only takes free space. Below 561 px the links are the
+# app's width, which is what makes room for it (the maintainer's choice, 2026-11-02).
+GHOST_LOOP = [(0, 0), (12.972, 1), (17.099, 2), (22.406, 3), (24.528, 4), (28.42, 5),
+              (30.542, 6), (34.552, 7), (38.443, 8), (47.877, 9), (50.354, 10), (53.892, 11),
+              (56.722, 12), (61.675, 13), (78.184, 14), (91.156, 15)]
+GHOST_REACT = [(0, 16), (15, 17), (44.167, 18), (53.75, 19), (72.083, 20), (81.667, 21)]
+
+
+def ghost_keyframes(name, frames):
+    steps = [f"{pct:g}%{{background-position-x:calc(var(--gw)*-{n})}}" for pct, n in frames]
+    steps[-1] = steps[-1].replace("%{", "%,100%{", 1)
+    return f"@keyframes {name}{{{''.join(steps)}}}"
+
 
 # The app's own tokens, both themes: a stored choice through `data-theme` first, the OS
 # through `prefers-color-scheme` otherwise. Same Archivo files, same two unicode-range
@@ -556,8 +613,8 @@ CSS = """
 @font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(/fonts/archivo-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(/fonts/archivo-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{--bg:#F6F7F9;--surface:#FFFFFF;--ink:#16181D;--muted:#5C6470;--line:#E3E6EB;--accent:#B8860B;--accent-text:#8A6508;--chip-bg:#FFFFFF;--shadow:0 1px 3px rgba(22,24,29,.06)}
-:root[data-theme=dark]{--bg:#0D0E12;--surface:#16181F;--ink:#EDEDEA;--muted:#AEB5C2;--line:#262A33;--accent:#E8B84B;--accent-text:#E8B84B;--chip-bg:#1C1F28;--shadow:0 1px 3px rgba(0,0,0,.4)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0D0E12;--surface:#16181F;--ink:#EDEDEA;--muted:#AEB5C2;--line:#262A33;--accent:#E8B84B;--accent-text:#E8B84B;--chip-bg:#1C1F28;--shadow:0 1px 3px rgba(0,0,0,.4)}}
+:root[data-theme=dark]{--bg:#111318;--surface:#171A20;--ink:#D7D7D4;--muted:#B3B9C5;--line:#343842;--accent:#E8B84B;--accent-text:#E8B84B;--chip-bg:#1C1F28;--shadow:0 1px 3px rgba(0,0,0,.4)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111318;--surface:#171A20;--ink:#D7D7D4;--muted:#B3B9C5;--line:#343842;--accent:#E8B84B;--accent-text:#E8B84B;--chip-bg:#1C1F28;--shadow:0 1px 3px rgba(0,0,0,.4)}}
 *{box-sizing:border-box;margin:0;padding:0}
 html{color-scheme:light dark}
 html[data-theme=dark]{color-scheme:dark}
@@ -567,7 +624,12 @@ a{color:inherit}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{max-width:52rem;margin:0 auto;padding:0 20px 32px}
 .bar{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-.bar .logo{margin-right:auto}
+#ghost{--gw:50px;position:relative;flex:0 0 auto;width:var(--gw);height:calc(var(--gw)*.7);margin:0 -12px 0 -4px;padding:0;border:0;border-radius:0;cursor:pointer;background:url(/ghost.png) 0 0/calc(var(--gw)*22) 100% no-repeat;image-rendering:pixelated;animation:ghost-loop 8.48s step-end infinite}
+#ghost.react{animation:ghost-react 1.2s step-end}
+#ghost:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html:not([data-theme]) #ghost{visibility:hidden}
+.bar .langseg{margin-left:auto}
+@@GHOST_KEYFRAMES@@
 #themeToggle{border:1px solid var(--line);background:var(--surface);color:var(--ink);flex:0 0 44px;width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:1rem;line-height:1;display:grid;place-items:center;transition:border-color .15s,transform .15s}
 #themeToggle:hover{border-color:var(--accent);transform:rotate(15deg)}
 #themeToggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -645,13 +707,22 @@ footer a{color:inherit}
 footer .statuslink a{color:var(--accent-text);font-weight:700;text-decoration:none;display:inline-block;padding:6px 0;min-height:34px}
 footer .statuslink a:hover{text-decoration:underline}
 @media(min-width:561px){.cta{width:fit-content;padding:0 18px}}
-@media(max-width:560px){.wrap{padding:0 14px 28px}.logo{font-size:.82rem;letter-spacing:.08em}h1{font-size:1.3rem}.film{display:block}.poster{float:left;margin-right:18px;width:72px;height:104px}.evimg{width:100%;margin:0 0 12px}.times{clear:both}.times>li{flex:1 0 100%}.times.grid{grid-template-columns:1fr}.stub .price{margin-left:auto}h3{font-size:1.02rem}.syn{clear:both;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}}
-@media(max-width:360px){.bar{gap:8px}.logo{font-size:.6rem;letter-spacing:.02em}}
+@media(max-width:560px){.wrap{padding:0 14px 28px}.logo{font-size:.82rem;letter-spacing:.08em}.langseg a,.langseg span{min-width:0;padding:0 8px;font-size:.72rem;letter-spacing:.03em}#ghost{--gw:40px;margin-left:-6px}#ghost::after{content:"";position:absolute;left:calc(var(--gw) - 42px);right:-2px;top:calc(var(--gw)*.35 - 22px);bottom:calc(var(--gw)*.35 - 22px)}h1{font-size:1.3rem}.film{display:block}.poster{float:left;margin-right:18px;width:72px;height:104px}.evimg{width:100%;margin:0 0 12px}.times{clear:both}.times>li{flex:1 0 100%}.times.grid{grid-template-columns:1fr}.stub .price{margin-left:auto}h3{font-size:1.02rem}.syn{clear:both;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}}
+@media(max-width:360px){.bar{gap:8px}.logo{font-size:.6rem;letter-spacing:.02em}#ghost{margin:0 -8px 0 -2px}}
+@media(max-width:340px),(min-width:361px) and (max-width:370px){#ghost{--gw:30px}}
+@media(max-width:329px){#ghost{--gw:20px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-""".strip()
+""".strip().replace("@@GHOST_KEYFRAMES@@", ghost_keyframes("ghost-loop", GHOST_LOOP) + ghost_keyframes("ghost-react", GHOST_REACT))
 
 
 # ---------------------------------------------------------------- helpers
+
+# A venue whose chain was relabelled keeps the URL it was published at: the slug follows
+# the label, and a landing page that moved would break every link and search result that
+# reached it. Kino Helios was published as `kino-helios-helsinki` until its provider became
+# Helsingin kulttuurikeskukset on 2026-10-24 (issue #16).
+SLUG_PINS = {"helios-helsinki": "kino-helios-helsinki"}
+
 
 def slug(s):
     """URL slug. ä/ö/å are folded by hand first: NFKD does not decompose them in all
@@ -792,6 +863,27 @@ def late_note(vs, t, providers, status_href):
             f'<a href="{esc(href)}">{esc(label)}</a></span></p>')
 
 
+def parked_note(v, t, provider):
+    """Why a parked provider's programme stopped updating, on its theatre page. -> html.
+
+    Replaces the late note there: that one reads as a failed run, and this one is a
+    decision with a reason (registry `parked`)."""
+    text = t["parked"].format(who=v["label"])
+    try:
+        at = datetime.fromisoformat(
+            load_area(v["id"]).get("generated") or v.get("fetched")).astimezone(FI)
+        text += " " + t["parked_since"].format(d=at.day, m=at.month)
+    except (TypeError, ValueError):
+        pass
+    host = provider.get("host", "")
+    link = ""
+    if host:
+        href = provider.get("site") or f"https://{host}/"
+        link = f' <a href="{esc(href)}">{esc(t["late_site"].format(host=host))}</a>'
+    return (f'<p class="intro late"><span data-nosnippet>{esc(text)}{link}<br>'
+            f'{esc(t["parked_sign"])}</span></p>')
+
+
 def duration(minutes):
     try:
         n = int(minutes)
@@ -855,6 +947,11 @@ def group_key(s):
     own. A concert called "Michael" never shares a card with the film "Michael"."""
     k = merge_key(s.get("title"))
     return "tapahtuma:" + k if s.get("nonFilm") else k
+
+
+def sheet_key(shows):
+    """The id the client's `mergeIds` names a group by: its sorted-first title key."""
+    return min(group_key(s) for s in shows)
 
 
 def merge_roots(shows):
@@ -1001,6 +1098,76 @@ def next_show_day(shows, today, days):
     return min(later) if later else ""
 
 
+# The later-screenings pilot, described in docs/research/seo-and-search.md.
+LATER_DAYS = 30
+PILOT_VENUES = frozenset({
+    "lb-kinolinna", "tmb-mania", "kinokulma-oulainen", "kinohamina-hamina", "ih-rauma",
+    "tmb-toijala", "haapamaki-haapamaki", "ki-lahti", "hi-aanekoski", "pallas-karjaa"})
+
+
+def later_shows(shows, today, days=DAYS, span=LATER_DAYS):
+    """Screenings dated D+days to D+days+span-1, grouped by the day list's key, and the count
+    of those dated later. -> ([((title, nonFilm), [show])], beyond)"""
+    first = (today + timedelta(days=days)).isoformat()
+    last = (today + timedelta(days=days + span - 1)).isoformat()
+    groups, beyond = {}, 0
+    for s in sorted(shows, key=lambda x: (x.get("start") or "", x.get("aud") or "")):
+        d = (s.get("start") or "")[:10]
+        if d < first:
+            continue
+        if d > last:
+            beyond += 1
+            continue
+        groups.setdefault((s.get("title") or "?", bool(s.get("nonFilm"))), []).append(s)
+    ordered = sorted(groups.items(), key=lambda kv: (kv[1][0].get("start") or "",
+                                                     kv[0][0], kv[0][1]))
+    return ordered, beyond
+
+
+def short_date(iso):
+    d = date.fromisoformat(iso)
+    return f"{d.day}.{d.month}."
+
+
+def later_item(s, t, lang):
+    """One list item with the screening's day and time and the facts printed on its row."""
+    when = f"{day_label(s['start'][:10], t)} {s['start'][11:16]}"
+    tags = [f for f in stub_tags(tags_of(s), s.get("aud")) if f.casefold() not in BOOKING_STATE]
+    facts = [x for _, x in stub_parts(s, False, lang, own_tags=tags)]
+    facts += lang_parts(s.get("lang"), lang, lead=not facts)
+    price = price_label([s], lang)
+    url = s.get("url") or ""
+    head = (f'<a href="{esc(url)}" rel="nofollow noopener">{esc(when)}</a>'
+            if common.web_url(url) else esc(when))
+    tail = f' <span class="lf">{esc(", ".join(facts))}</span>' if facts else ""
+    if price:
+        tail += f' <span class="price">{esc(price)}</span>'
+    return f"<li>{head}{tail}</li>"
+
+
+def later_block(groups, beyond, today, t, lang, app_href, days=DAYS, span=LATER_DAYS):
+    """Builds the section under the day list, or "" when nothing is dated after the window."""
+    if not groups and not beyond:
+        return ""
+    out = [f'<section class="later"><h2 class="lh">{esc(t["later_h"])}</h2>']
+    if groups:
+        dates = sorted({s["start"][:10] for _, shows in groups for s in shows})
+        a, b = short_date(dates[0]), short_date(dates[-1])
+        line = t["later_span"].format(span=a if a == b else f"{a}\u2013{b}")
+        if not beyond:
+            line += " " + t["later_until"].format(d=b)
+        out.append(f'<p class="intro"><span data-nosnippet>{esc(line)}</span></p>')
+        for (title, _), shows in groups:
+            out.append(f'<h3>{esc(film_title(title, shows, today.year))}</h3><ul class="lt">'
+                       + "".join(later_item(s, t, lang) for s in shows) + "</ul>")
+    if beyond:
+        cut = short_date((today + timedelta(days=days + span - 1)).isoformat())
+        text = t["later_beyond_one" if beyond == 1 else "later_beyond"].format(n=beyond, d=cut)
+        out.append(f'<p class="intro"><span data-nosnippet>{esc(text)} '
+                   f'<a href="{esc(app_href)}">{esc(t["cta"])}</a></span></p>')
+    return "".join(out) + "</section>"
+
+
 def day_label(iso, t):
     """"La 4.10.": the weekday and the date. A page is read until the next build, hours
     after midnight, and "Tänään" named yesterday until then (2026-10-04)."""
@@ -1025,8 +1192,8 @@ def clip(text, n=200):
 # "... 2D" are one card now, and LUXE, iSense, Prime and the dubbed/original marker are
 # what separates its rows.
 #
-# City pages only. A theatre page merges nothing, so every row already carries its
-# provider's own title and nothing is lost by leaving the tags off it.
+# On a theatre page each screening shows its own tags. A strand such as Vauvakino is in
+# `method` and not in the title, and the app shows it (2026-10-18).
 #
 # No glyph exception: the app keeps a tag it draws as a glyph (Anniskelu) on every stub
 # even when all of them share it, because the glyph is where a reader looks. These pages
@@ -1043,6 +1210,10 @@ def common_tags(shows):
         if f not in out and all(f in st for st in sets):
             out.append(f)
     return out
+
+
+# A booking state changes as tickets sell, and the pages show no sold-out state.
+BOOKING_STATE = {"loppuunmyyty", "kiirehdi"}
 
 
 def stub_tags(tags, aud):
@@ -1213,8 +1384,16 @@ def share_image(days):
     return f"/{first}" if first else "/icon-512.png"
 
 
+def sources_line(t, syn_src):
+    """The footer's credit line for the synopses a page printed, `syn_src` holding "tmdb",
+    "cinema" or both. A page that printed none keeps the TMDB line its ratings need."""
+    key = ("credit_both" if syn_src >= {"tmdb", "cinema"}
+           else "credit_cinema" if "cinema" in syn_src else "credit_tmdb")
+    return t["sources"].format(credit=t[key])
+
+
 def film_block(title, shows, extra, gmap, lang, t, with_venue, syn_seen, current_year,
-               native=None):
+               native=None, syn_src=None, sheet_href=""):
     rating, length = first(shows, "rating"), first(shows, "len")
     genres = genre_names(first(shows, "gids"), first(shows, "genres"), gmap, lang)
     tmdb = first(shows, "tmdb")
@@ -1223,9 +1402,8 @@ def film_block(title, shows, extra, gmap, lang, t, with_venue, syn_seen, current
     # Finnkino's 17:30 and 20:15 published none (2026-09-02). A price is the ticket's --
     # provider, time, format and ticket type differ -- so each stub prints its own or
     # nothing, even when every stub happens to agree.
-    # Format, only where a card can merge providers: see stub_tags. A format every
-    # screening shares says nothing that separates them and is not drawn at all, so a card
-    # looks exactly as it did unless the fold put differing screenings on it.
+    # Format, see stub_tags. On a city page a format that every merged screening shares is left
+    # out, because it separates nothing. On a theatre page each screening shows its own.
     shared_tags = common_tags(shows) if with_venue else []
 
     meta1 = [score_ring(tmdb, first(shows, "votes"), t)]
@@ -1245,8 +1423,11 @@ def film_block(title, shows, extra, gmap, lang, t, with_venue, syn_seen, current
     fx = {} if nonfilm else extra.get(norm(title)) or {}
     syn = ""
     if (title, nonfilm) not in syn_seen:
-        syn = clip(((fx.get("s") or {}).get(lang) or "")
-                   or ("" if nonfilm else native_syn(shows, lang, native)))
+        own = (fx.get("s") or {}).get(lang) or ""
+        syn = clip(own or ("" if nonfilm else native_syn(shows, lang, native)))
+        # films-extra lists in `ts` the slots TMDB filled; any other text is a cinema's.
+        if syn and syn_src is not None:
+            syn_src.add("tmdb" if own and lang in (fx.get("ts") or ()) else "cinema")
         syn_seen.add((title, nonfilm))
     # Only same-origin posters: a hot-linked CDN poster would leak the visitor's IP. A
     # film with none keeps its column with a blank tile, so the text does not jump left.
@@ -1262,8 +1443,8 @@ def film_block(title, shows, extra, gmap, lang, t, with_venue, syn_seen, current
     times = []
     for s in shows:
         clock = (s.get("start") or "")[11:16]
-        own_tags = (stub_tags([f for f in tags_of(s) if f not in shared_tags], s.get("aud"))
-                    if with_venue else [])
+        own_tags = [f for f in stub_tags([f for f in tags_of(s) if f not in shared_tags],
+                                         s.get("aud")) if f.casefold() not in BOOKING_STATE]
         parts = stub_parts(s, with_venue, lang, own_tags=own_tags)
         inline = ('<span class="loc"><span class="fx">'
                   + "".join(_part(c, x, i < len(parts) - 1) for i, (c, x) in enumerate(parts))
@@ -1278,13 +1459,16 @@ def film_block(title, shows, extra, gmap, lang, t, with_venue, syn_seen, current
         inner = f'<span class="time">{clock}</span>{aud}{price}'
         url = s.get("url") or ""
         times.append(f'<li><a class="stub{cls}" href="{esc(url)}" rel="nofollow noopener">{inner}</a></li>'
-                     if url.startswith("http") else f'<li><span class="stub{cls}">{inner}</span></li>')
+                     if common.web_url(url) else f'<li><span class="stub{cls}">{inner}</span></li>')
 
     # The app's combined view stacks time over place in a grid; its single-venue view
     # keeps the row stub. A city page is the combined view, a theatre page is not.
     grid = " grid" if with_venue else ""
+    heading = esc(film_title(title, shows, current_year))
+    if sheet_href:
+        heading = f'<a href="{esc(sheet_href)}">{heading}</a>'
     return (f'<article class="film">{poster}<div class="info">'
-            f'<h3>{esc(film_title(title, shows, current_year))}</h3>'
+            f'<h3>{heading}</h3>'
             + (f'<div class="meta1">{"".join(meta1)}</div>' if meta1 else "")
             + (f'<div class="meta2">{"".join(meta2)}</div>' if meta2 else "")
             + (f'<p class="syn">{esc(syn)}</p>' if syn else "")
@@ -1301,7 +1485,7 @@ def poster_url(s, extra):
     img = (s.get("img") or "").strip()
     if img.startswith("data/posters/"):
         return f"{SITE}/{img}"
-    if img.startswith("http"):
+    if common.web_url(img):
         return img
     fx = extra.get(norm(s.get("title") or "")) or {}
     return fx.get("img") or None
@@ -1359,7 +1543,7 @@ def ld_json(days, today, city, extra):
                         work["sameAs"] = \
                             f"https://www.themoviedb.org/movie/{s['tmdbId']}"
                     ev["workPresented"] = work
-                if s.get("url", "").startswith("http"):
+                if common.web_url(s.get("url")):
                     ev["url"] = s["url"]
                     # A zero price gets no Offer: Google reads `price: 0` as admission with
                     # no payment at all, and a cinema printing 0,00 does not say whether the
@@ -1435,6 +1619,21 @@ def pageview_tag(kind):
             f'</script>')
 
 
+# Emitted only on pages with the later list, which keeps every other page byte-identical.
+# The last sticky day heading stays stuck to the end of <main>, and the section has to cover it.
+PILOT_CSS = (".later{position:relative;z-index:2;background:var(--bg)}"
+             ".later .lh{font-size:.95rem;font-weight:800;padding:16px 0 8px;margin-top:10px;"
+             "border-bottom:1px solid var(--line)}"
+             ".later h3{font-size:1rem;margin:14px 0 4px}"
+             ".later .lt{list-style:none;margin:0 0 6px;padding:0}"
+             ".later .lt li{padding:4px 0}"
+             ".later .lf,.later .price{color:var(--muted);margin-left:6px}")
+
+# The app's `.tlink` on a city page's linked headings, so the others stay byte-identical.
+SHEET_LINK_CSS = (".film h3 a{text-decoration:none;border-radius:3px}"
+                  ".film h3 a:hover{text-decoration:underline;text-decoration-thickness:1px;"
+                  "text-decoration-color:var(--muted);text-underline-offset:3px}")
+
 # Only on a page that carries the warning, so the others stay byte-identical.
 LATE_CSS = (".late{color:var(--ink)}"
             ".late a{color:var(--accent-text);font-weight:700;text-decoration:none}"
@@ -1442,13 +1641,13 @@ LATE_CSS = (".late{color:var(--ink)}"
 
 def page(*, lang, paths, title, desc, h1, sub, intro, days, today, t,
          extra, gmap, city, with_venue, legend, also, og_image, app_href, area, chain_css,
-         kind, next_day="", native=None, stale=False, late=""):
+         kind, next_day="", native=None, stale=False, late="", later=""):
     # One per published language plus x-default on the Finnish page, which is the one a
     # reader with no matching language gets.
     hreflangs = "\n".join(
         [f'<link rel="alternate" hreflang="{c}" href="{SITE}{paths[c]}">' for c in LANGS]
         + [f'<link rel="alternate" hreflang="x-default" href="{SITE}{paths["fi"]}">'])
-    body, syn_seen = [], set()
+    body, syn_seen, syn_src = [], set(), set()
     if not days:
         # The same sentence as before, plus the date the cinema does have something on,
         # when it has one. Same element, same place: a reader is told where to go next
@@ -1461,13 +1660,27 @@ def page(*, lang, paths, title, desc, h1, sub, intro, days, today, t,
         body.append(f'<p class="intro"><span data-nosnippet>{esc(line)}</span></p>')
     elif late:
         body.append(late)
+    # A city heading opens the film's sheet, keyed over the whole window so both days agree.
+    # `sheetId` opens a group from any member's key, so a wider group in the app still opens.
+    sheet_keys = {}
+    if kind == "city":
+        window = {}
+        for films in days.values():
+            for key, shows in films.items():
+                window.setdefault(key, []).extend(shows)
+        sheet_keys = {key: sheet_key(shows) for key, shows in window.items()}
     for iso in sorted(days):
         body.append(f'<h2 class="day">{esc(day_label(iso, t))}</h2>')
-        for (title_, _), shows in sorted(days[iso].items(),
-                                         key=lambda kv: (kv[1][0].get("start") or "", kv[0])):
-            body.append(film_block(title_, shows, extra, gmap, lang, t,
+        for key, shows in sorted(days[iso].items(),
+                                 key=lambda kv: (kv[1][0].get("start") or "", kv[0])):
+            href = (f"{app_href}#m={urllib.parse.quote(sheet_keys[key], safe='')}&d={iso}"
+                    if key in sheet_keys else "")
+            body.append(film_block(key[0], shows, extra, gmap, lang, t,
                                    with_venue=with_venue, syn_seen=syn_seen,
-                                   current_year=today.year, native=native))
+                                   current_year=today.year, native=native,
+                                   syn_src=syn_src, sheet_href=href))
+    if later:
+        body.append(later)
     self_path = paths[lang]
     # The wordmark is the other way into the app, and it carries this page's language for
     # the same reason the CTA does. It was a bare "/", so an English page sent its reader
@@ -1480,7 +1693,7 @@ def page(*, lang, paths, title, desc, h1, sub, intro, days, today, t,
     # the first showtime 16 px further down a phone.
     cta = (f'<a class="cta" href="{esc(app_href)}"><span data-nosnippet>{esc(t["cta"])}</span>'
            f'<span class="arr" aria-hidden="true" data-nosnippet>\u2192</span></a>')
-    return f"""<!DOCTYPE html>
+    return check_csp.with_policy(f"""<!DOCTYPE html>
 <html lang="{t['lang']}">
 <head>
 <meta charset="UTF-8">
@@ -1489,7 +1702,7 @@ def page(*, lang, paths, title, desc, h1, sub, intro, days, today, t,
 <meta name="description" content="{esc(desc)}">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F7F9">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D0E12">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111318">
 <script>{THEME_HEAD_JS}</script>
 <link rel="canonical" href="{SITE}{self_path}">
 {hreflangs}
@@ -1503,12 +1716,12 @@ def page(*, lang, paths, title, desc, h1, sub, intro, days, today, t,
 <link rel="icon" href="/icon-192.png">
 <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>{CSS}
-{chain_css}{LATE_CSS if late else ''}</style>
+{chain_css}{SHEET_LINK_CSS if sheet_keys else ''}{LATE_CSS if late else ''}{PILOT_CSS if later else ''}</style>
 <script type="application/ld+json">{ld_json(days, today, city, extra)}</script>
 </head>
 <body>
 <div class="wrap">
-<header><div class="bar" data-nosnippet><a class="logo" href="/?lang={lang}">Leffavuoro<span>.</span></a>{lang_switch(lang, paths, t)}<button id="themeToggle" type="button" title="{esc(t['theme'])}" aria-label="{esc(t['a_theme'])}">\u25d0</button></div></header>
+<header><div class="bar" data-nosnippet><a class="logo" href="/?lang={lang}">Leffavuoro<span>.</span></a><button id="ghost" type="button" aria-label="{esc(t['a_theme'])}" data-dark="{esc(t['a_ghost_dark'])}" data-light="{esc(t['a_ghost_light'])}"></button>{lang_switch(lang, paths, t)}<button id="themeToggle" type="button" title="{esc(t['theme'])}" aria-label="{esc(t['a_theme'])}">\u25d0</button></div></header>
 <main>
 <h1>{esc(h1)}</h1>
 <p class="sub">{sub_html(sub)}</p>
@@ -1518,13 +1731,13 @@ def page(*, lang, paths, title, desc, h1, sub, intro, days, today, t,
 {''.join(body)}
 {also}
 </main>
-<footer><div data-nosnippet>{esc(t['sources'])}</div><div class="statuslink" data-nosnippet><a href="/status/?area={urllib.parse.quote(area)}&amp;lang={lang}">{esc(t['status_link'])}</a></div></footer>
+<footer><div data-nosnippet>{esc(sources_line(t, syn_src))}</div><div class="statuslink" data-nosnippet><a href="/status/?area={urllib.parse.quote(area)}&amp;lang={lang}">{esc(t['status_link'])}</a></div></footer>
 </div>
 <script>{THEME_BODY_JS}</script>
 {pageview_tag(kind)}
 </body>
 </html>
-"""
+""")
 
 
 # ---------------------------------------------------------------- main
@@ -1565,7 +1778,8 @@ def redirect_page(lang, to_path, label):
          "en": "This page has moved"}[lang]
     go = {"fi": "Siirry teatterin sivulle", "sv": "G\u00e5 till biografens sida",
           "en": "Go to the cinema's page"}[lang]
-    return (f'<!doctype html>\n<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
+    return check_csp.with_policy(
+            f'<!doctype html>\n<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">\n'
             f'<title>{esc(t)}: {esc(label)}</title>\n'
             f'<link rel="canonical" href="{SITE}{to_path}">\n'
@@ -1690,7 +1904,7 @@ def main(today=None) -> int:
     for v in venues:
         v["city"] = city_of(v)
         v["label"] = label_of(v, chains)
-        v["slug"] = slug(f"{v['label']} {v['city']}")
+        v["slug"] = SLUG_PINS.get(v["id"]) or slug(f"{v['label']} {v['city']}")
 
     seen = {}
     for v in venues:                     # a collision would silently drop a venue's page
@@ -1702,6 +1916,13 @@ def main(today=None) -> int:
     for v in venues:
         by_city.setdefault(v["city"], []).append(v)
     multi = {c: vs for c, vs in by_city.items() if len(vs) > 1}
+    city_slugs = {}
+    for c in sorted(multi):
+        other = city_slugs.setdefault(slug(c), c)
+        if other != c:
+            # One URL would carry whichever page was staged last, listed twice in the sitemap.
+            raise RuntimeError(f"cities {other!r} and {c!r} share the page slug {slug(c)!r}; "
+                               f"spell the city one way in the venue data")
 
     stats = {"written": 0, "kept": 0}
     # (path, text) for every page this run produces. Nothing reaches the tree until the
@@ -1732,7 +1953,10 @@ def main(today=None) -> int:
         paths = paths_venue(v)
         og = share_image(days)
         prov = providers.get(v["provider"], {})
-        is_late = late(v, today)
+        parked = bool(prov.get("parked"))
+        is_late = parked or late(v, today)
+        lgroups, lbeyond = (later_shows(shows, today) if v["id"] in PILOT_VENUES
+                            else ([], 0))
         for lang in LANGS:
             t = L[lang]
             shown = city_name(v["city"], lang, names_sv)
@@ -1754,11 +1978,15 @@ def main(today=None) -> int:
                 days=days, today=today, t=t, extra=extra, gmap=gmap, city=v["city"], native=native,
                 with_venue=False, legend="", also=also, og_image=og,
                 next_day=next_day, stale=not days and (is_late or v.get("unverified", False)),
-                late=late_note([v] if is_late else [], t, providers, status_href(v["id"], lang)),
+                late=(parked_note(v, t, prov) if parked else
+                      late_note([v] if is_late else [], t, providers, status_href(v["id"], lang))),
                 # Deep link, so a reader arriving from search opens on this venue in this
                 # language instead of whatever the app last had selected. Both halves are
                 # decided by startupArea()/startupLang() in index.html.
                 app_href="/?area=" + urllib.parse.quote(v["id"]) + "&lang=" + lang,
+                later=(later_block(lgroups, lbeyond, today, t, lang,
+                                   "/?area=" + urllib.parse.quote(v["id"]) + "&lang=" + lang)
+                       if lang == "fi" else ""),
                 area=v["id"], chain_css="", kind="theatre")
             stage(ROOT / paths[lang].strip("/") / "index.html", text)
         urls += [paths[c] for c in LANGS]
@@ -1872,6 +2100,8 @@ def main(today=None) -> int:
     stale_home = sync_home(write=False, venues=venues)
     if stale_home:
         print("[pages] index.html city links stale: run build_pages.py --home")
+    # Exit 0 is deliberate (review L9, 2026-11-22). The poster step already owns this
+    # verdict: it exits 3 when it cannot run and 0 for a download a third party failed.
     if _unmirrored_hosts:
         total = sum(_unmirrored_hosts.values())
         where = ", ".join(f"{h} x{n}" for h, n in sorted(_unmirrored_hosts.items()))

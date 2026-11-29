@@ -2858,3 +2858,343 @@ original title Der Maler, Hirschbiegel, Ben Becker, 94 minutes, dated 2023 for i
 release. The "-" marker was replaced with that id. TMDB did have a record; a title search
 did not find it because the search returns a 2024 thriller of the same name first. The "-"
 value stays for titles whose absence has been checked. 2 mutations red.
+
+### "(Dress-Along)" is stripped from the search string (2026-10-18)
+Kino Aurora published "The Rocky Horror Picture Show (Dress-Along)", and the TMDB pass found
+no match for it while it matched the plain title to 36685 at two other cinemas.
+`PublishedCoverageTest` failed on main's data because of it. The marker is now one of the
+bracketed screening names in `PAREN_NOISE`, and the published title stays as Kino Aurora
+wrote it. Two mutations went red.
+
+### Failure lines name a host's bot-check page (2026-10-19)
+Eight cloud runs from 2026-09-18 to 2026-10-19 were served a page titled "One moment,
+please..." by small cinemas' hosts. The logs of Matin-Tupa, Navettakino and Kinotour said
+only that a marker was missing. `common.bot_check` now recognises that title where an
+adapter's guard has already failed, and it raises `BotCheck` with the URL, the size, the
+title and the `Server` header. Eight adapters call it, and the three that were silent also
+print what they were served. The run still fails and the previous files stand. Seventeen
+mutations went red. Evidence:
+[docs/research/runner-challenges.md](../research/runner-challenges.md).
+
+### "(matinea)" and a trailing "PÅ SVENSKA" come off the search string (2026-10-19)
+Bio Grand published "Hamnet (matinea)" and Kino Piispanristi "Pikkuli ja Tähtipeura PÅ
+SVENSKA". The TMDB pass found no match for either while it matched the plain titles to
+858024 and 1403476, and `PublishedCoverageTest` failed on main's data because of them.
+`PAREN_NOISE` now takes the bracketed matinee marker and `TRAIL_NOISE` the Swedish one at
+the end of a title. The published titles stay as the cinemas wrote them. Two mutations went
+red.
+
+### A picture past the size cap is dropped from its rows (2026-10-20)
+Bio Pallas published a 22,014,245-byte picture on 2026-10-18, past the 20 MB cap in
+`common.fetch`. `mirror_posters.py` kept its remote address as it does for any failed
+download, and `test_build_counts` failed on main's data until the event was left out on
+2026-10-19. The step now removes every reference to a picture refused for its size and logs
+it on a `too large` line in `run-posters.log`. A show's `img` becomes "" and the `img` of a
+`films-extra.json` entry is deleted. The app and the pages draw those rows like any row
+without a poster, and JSON-LD no longer carries the address. After a timeout, a 5xx answer
+or a connection error the remote reference stays for a later run, as before. No list of
+refused URLs is kept. Each run asks again, and a host that sends no Content-Length costs up
+to 20 MB a run for each such picture. This replaces the last point of "Response bodies have
+a ceiling too" (2026-08-31). Fourteen mutations went red.
+
+### A refused film picture is replaced by its mirrored TMDB poster (2026-10-20)
+The maintainer decided on 2026-10-20 that a film row whose cinema picture is refused for its
+size shows the film's TMDB poster when one is already mirrored, and that no list of refused
+URLs is kept. `tmdb_fallback` in `mirror_posters.py` takes the poster from the films-extra
+entry under the row's title when the entry's `id` equals the row's `tmdbId`, both written
+only for a trusted match, and the file is in `data/posters/`. The row is then marked
+`isrc: "tmdb"`, like a poster the TMDB pass publishes, and `run-posters.log` counts it as
+replaced. For an event row, a row with no trusted match or a missing poster file the
+placeholder stays. The fallback makes no request. Sixteen mutations went red.
+
+### A decorated title does not take its plain title's id automatically (2026-10-29)
+The proposal was that a title such as "Yön lapsi (Night Visions)" takes the id of the
+screening plain title its words start with. It was measured on 65 daily snapshots to
+007258793 and closed by the maintainer. The guards were a bracket, slash, dash or comma
+after the plain words, TMDB's runtime within 5 minutes, agreeing years and original titles,
+the plain title's own match checked the same way, and no other exact-title film on TMDB
+that could fit. With those guards 31 decorated titles took an id with none wrong, and three
+of them had no match. The maintainer then required that a stub record counts as a rival and
+that the same provider ties the two rows with an event id or a page for that film alone.
+With both, no title qualified on any day. The ties found in the data join rows of different
+days, and a pass reads one day. Sequels are why runtime alone was never enough: Ringu 2,
+Gremlins 2 and Rose Water against Rose all sit within 5 minutes of the earlier film.
+Decorated titles stay with `clean()` and the alias file.
+
+### Adapters name what they saw and did not place (2026-10-29)
+Bio Pallas dropped its knitting line without a trace. Kino-Huovi's "2 card(s) whose dates,
+weekdays and times disagree" stood in its log from 2026-10-02 without naming a card.
+`common.unread(kind, context)` now records a `line`, `date`, `place` or `row` with the
+source text that locates it. Each log line carries 12 hex digits of SHA-256 over the kind
+and the whole context, because the log cuts the text at 200 characters. A site prints at
+most 20 items inside its own block and counts the rest. `check_runs.py` marks each item new
+or carried by site, kind and digest. No failure rule or exit code changed.
+
+The maintainer decided the same day that Pallas keeps "Neulontanäytös", that verbatim tags
+are not normalised, that a type in a title bracket is not copied into `method`, and that
+only Pallas, Kino-Huovi and eTiketti move now. A known wording is quieted only from an
+exact, reviewed list per adapter. No shared type table was built, because Pallas is the
+only one of the three that reads a type from free text.
+
+Live reads on 2026-10-29: Bio Pallas 19 rows and nothing unread, Kino-Huovi 5 rows and one
+card (`KERRO KAIKILLE 3.11. TI klo 15.00 ja klo 18.00`), eTiketti's 21 sites 1,152 rows and
+nothing unread. 38 mutations, all red.
+
+### The local fetch stays on the laptop (2026-09-20)
+
+This entry stood in the Deferred list in `IDEAS.md` until 2026-11-01 and is kept here word
+for word.
+
+Moving the local fetch off the laptop. **Decided 2026-09-20 by the maintainer:** local
+fetching stays on the laptop, and replacing the infrastructure is outside this repository.
+The constraint is unchanged and is why the item existed: nine providers block or challenge
+datacenter addresses (Finnkino, Kino Akseli, Kino Engel, Joutsan Kino, Savon Kinot, Kino
+Regina, Cine, Elokuvateatteri Star, Elokuvateatteri Huvimylly) and three more run there
+until a runner is shown to read them, so 34 of 134 venues ride on one machine
+(docs/counts.md, 2026-09-24), and no cloud VM keeps that coverage.
+
+### Unread-content reporting covers three adapters
+
+`common.unread` names in the run log what an adapter saw and did not place, and
+`check_runs.py` marks each item new or carried. It covers Bio Pallas, Kino-Huovi and
+eTiketti since 2026-10-29. The maintainer left 26 more adapters as they are for now.
+Record: [docs/archive/2026-09-pipeline.md](2026-09-pipeline.md).
+**Next action:** move one adapter at a time when the maintainer picks it.
+
+Closed 2026-11-01. The rollout to Bio Pallas, Kino-Huovi and eTiketti was released to main
+at 41449c3841. Extending it to other adapters is a new open item in `IDEAS.md`.
+
+### No screenings no longer fails a run (2026-11-02)
+The maintainer decided that a provider parsing zero showtimes is not to fail the run,
+because a failed run raises an alert, and asked for the tracking to live elsewhere. 45
+zero-row raises across 38 adapters now raise `common.NoScreenings`, and `run.Tally` treats
+that, and a site whose venues all came back empty unconfirmed, as `no screenings`. The
+site keeps its previous files, the health line ages on them, and the run log carries
+`[site] no screenings:` and a closing `[run] no screenings:` line. `check_runs.py` lists
+each such site as new or carried without changing its verdict. Finnkino's
+`fetch_data.py` prints the same line and exits 0. A fetch error, a bot check, Engel's HTTP
+500 and a row the parser cannot read still fail. `EmptyProgramme` is unchanged and remains
+the only way to publish a venue empty without confirming it per venue. Navettakino's
+unseen empty state, confirmed earlier that day only to avoid a failing run, now raises
+`NoScreenings` and keeps the saved screening, which settles the review's finding without an
+alert. Seven mutations red, and 39 tests that expected a failure now expect the `no
+screenings` line.
+
+The same day the maintainer corrected the classification: zero output must not override an
+error the adapter detects on its own. Kinola's unrelated page, changed markup and
+unclassifiable rows, Johku's screenings that cannot be published, and every case where
+listed films, dates, items or rows are present and unread fail again. Biokaari, Cinema
+Mäntsälä, Cinemahouse, Elävien kuvien teatteri's listed films, Heureka's empty calendar and
+category, Julia, Kino Vaakuna, Kino Kirkkonummi, Kisakino's film pages and Tribe raise a
+plain error. Iso-Hannu, Kino Huovi, Kuusamotalo, Kuvakukko, Pajakka, Kino Tapiola, TMB and
+Navettakino choose by their own counters, and the rest stay `NoScreenings`. 31 mutations
+red, 16 of them on the conditional raises in both directions.
+
+### Adapter patterns no longer backtrack cubically (2026-11-22)
+Review finding M1. 53 patterns in 27 adapter files backtracked cubically on crafted markup,
+in three shapes: spaces on both sides of a lazy group (`">\s*(.*?)\s*</div>`), attribute
+spans that ran past the next `<` into later tags, and a lazy span between two markers that
+the engine retried at every later marker. 2.5 kB of spaces after Riviera's `class="date">`
+held one match for 5.8 s, localhub's subtitle item took 23 s at 700 characters, and `re`
+holds the GIL over the cloud pool. The patterns now capture raw text and strip it in
+Python, bound attribute spans with `[^<>]*`, and stop a span at its first marker with a
+tempered `(?:(?!X).)*X`. No possessive quantifier or atomic group is used. A scan of the
+708 patterns under `scripts/` with generated attack strings finds none that grows faster
+than quadratically. 102 extraction cases over the 20,534 string literals in the tests read
+the same through old and new, except that a Kinola or Bio Savoy term cell no longer runs
+past a `</dt>` that no `<dd>` follows. The quadratic family, `<x class="y">(.*?)</x>` with
+no closer, is unchanged. `tests/test_regex_backtracking.py` runs 22 crafted inputs with a
+one-second limit. The pre-fix patterns took 0.9 s to over 30 s on them: 21 went over the
+limit and the other errored on a helper that did not exist yet.
+
+### Changed markup in nine adapters fails instead of reading as no screenings (2026-11-22)
+Review finding M2. Nine adapters turned changed markup into an empty result or
+`NoScreenings`, which the 2026-11-02 correction reserves for a valid read with nothing in
+it. Kino Engel's 200 path now fails like its 500 path when a body that passes `usable()`
+parses to no row. Gilda fails on a feed without `fi.data`, and Vista on a response without
+`<Shows>`. Riviera fails on an answer without `data.movies` markup. Each of Riviera, Vista,
+Cinema Orion, Kino Akseli and Bio Savoy now counts the items, rows, shows or screening lists
+it saw and did not read. It fails when nothing else read and prints the count when
+something did. Gilda counts shows on a screen no venue claims the same way. Bio Savoy fails
+under day headings with no row read, and stays `NoScreenings` only with no day heading.
+Huvimylly fails when no row came out of a page whose content still names a date and a clock
+word. eTiketti fails when listed films' pages carry no screening block at all and nothing
+published. That reverses two tests from 3725da3b4e, written 43 minutes before the
+correction, which pinned that case as no screenings. K13's missing section stays
+`NoScreenings` as recorded. 21 mutations, all red.
+
+### Ten adapters count the rows they drop (2026-11-22)
+Review finding M3. Ten adapters left out rows that carry a date or a clock with no counter
+moving. Each now counts them and prints the count in its run log line. None moves onto
+`common.unread`, which the maintainer kept to three adapters on 2026-10-29. Kino Hamina
+reads every paragraph after the fields and counts a dated line no row came from. Bio Marlon
+counts a dated row in another shape and a dated row under a widget with two titles.
+Matintupa counts a date with no row in `Esitysajat:`. Bio-Kaari counts a time row with no
+ticket link, Heureka a planetarium clock in another shape, and Kuvakukko a `Klo` with no
+colon. Virtainpirtti counts a screening line with a trailing note and the lines under a
+heading with no rating. Elävien kuvien teatteri counts a clock in another shape apart from
+the untimed rows and reads every clock on `klo 17:00 ja 20:00`. Nexxo prints its broken
+rows beside readable ones and reads a start with no seconds. Bio Pallas names a date block
+whose `Klo` line does not read as an unread row through its existing report, and keeps the
+recorded rule that such a block is never published at midnight. Bio Marlon, Matintupa,
+Virtainpirtti and Bio Pallas fail when such rows exist and none read. 20 mutations, all
+red.
+
+### The price pass requests only a screening's detail page (2026-11-22)
+Review finding M6. `prices.key_of` keyed a URL under the ticket prefix on its last path
+segment, and `enrich` then requested the row's own URL. An href of
+`.../websales/show/111/checkout?step=pay` was requested as written, and screening 222 with
+the same tail received 111's price. The `CLAUDE.md` exception allows each screening's public
+detail page and nothing past it. A key is now the prefix plus one segment and an optional
+slash, and the request is rebuilt from the prefix and the key. Kino Regina's prefix narrowed
+from the bare `kauppa.kavi.fi` host to `/fi/events/pwdg/event_buybox/show/`, the path all
+271 committed Regina links and every fixture carry. Cinema Orion's film-language pass,
+which shares `enrich`, passes its own page rule that accepts only a film page under
+`/elokuva/`, `/elokuvat/` or `/elokuvu/`. Cache keys are unchanged. Four mutations red; a
+fifth, requesting the row's URL, is equivalent once the tail is checked.
+
+### A missing or refused TMDB token fails the enrich step (2026-11-22)
+Review finding M8. `enrich_tmdb.main()` returned 0 with no `TMDB_TOKEN` and after any
+number of 401s, so `run-enrich.log` read `exit=0`, `enrichfail` stayed 0 and new films
+published without rating, poster or genres for as long as the secret stayed rotated. On the
+runner, where the secret is always set, a missing token now returns 1. A local run without
+one still skips with 0. When all three genre-list requests answer 401 or 403 the pass stops
+before any film request and returns 1. One refused list among answered ones is not a
+refused token. The workflow records the code and fails the run after the data is committed,
+as for a provider. Tests run against a local HTTP server; four mutations red.
+
+### Mirrored posters nothing names are pruned after 30 days (2026-11-22)
+Review finding M9. The deferral of pruning in `IDEAS.md` gave its cost as a few MB a year.
+Measured at 62e216802c plus this branch, 2,682 of the 3,673 files in `data/posters/`,
+100.5 MiB, are named by no data file and no generated page, and the files still on disk
+from October alone are 50.3 MiB. The maintainer delegated the decision to the coordinating
+session, which reopened the deferral. `mirror_posters.prune` deletes a `*.jpg` that no
+`data/*.json` and nothing under `teatteri/`, `kaupunki/`, `en/` or `sv/` names once it has
+stayed unnamed for 30 days, and never a `card-*` title card. The cloud checkout is one
+commit deep, so a file's first commit cannot be read there and would make every poster look
+new. The day each poster was first seen unnamed is kept instead in
+`data/posters-unreferenced.json`, which only that workflow writes, and a poster named again
+leaves it. The grace therefore runs from the day a poster stopped being used. No run
+prunes when no area file was read. `git add data` stages the deletions, checked in a scratch
+repository. Seven mutations red. Not yet seen: the first deletions, 30 days after the first
+cloud run that carries this.
+
+### Every pipeline pattern is scanned for backtracking (2026-11-22)
+The maintainer asked that the review's fixes hold for adapters not written yet.
+`tests/test_regex_safety.py` reads every module under `scripts/providers/` and
+`scripts/fetch_data.py`: its module-level compiled patterns, every literal passed to a `re`
+function and every `*_RE` template. It builds attack inputs from each pattern's own parse
+tree and fails a pattern whose time grows more than 5.5-fold at both doublings of one input,
+from 4,000 to 8,000 to 16,000 characters, best of three taken in turn, or that runs past
+3 s. Quadratic growth is about 4 and cubic about 8. A single doubling flagged Kino Huovi's
+quadratic card pattern under the full suite's load, which is why both are required. Each
+module runs in a child process, so a hang names its pattern instead of stopping the suite.
+The whole scan took 58 CPU seconds. Its first run found twelve patterns
+the 8 kB scan behind M1 had missed, fixed in d1a9254380 with no extraction changed: runtime
+and euro patterns quadratic with a large constant on a digit run (0.25 s at 4,000 digits),
+and cubic spans in Bio Savoy, Heureka and Regina. The exception list is empty. Restoring the
+original H1 heading pattern, Riviera's date pattern or Kinola's term pattern turns it red.
+
+### Unread dated lines are counted by one helper (2026-11-22)
+The maintainer asked that the review's fixes hold for adapters not written yet. The M3 counts
+had been written seven ways: a weekday-and-date pattern in Hamina and Matintupa, a `Klo`
+count in Kuvakukko, `date_like` in Bio Marlon, Kino Akseli and Huvimylly, and a row-opening
+pattern in Virtainpirtti. `common.unread_marks(text, read, by)` now counts the dates in a
+line, read as `date_like` reads them, or with `by="clock"` its clock words, beyond the `read`
+rows taken from it. All seven call it, and their tests pass unchanged. Kino Akseli now also
+counts a screening list that read some of its dates and not others. `date_like` is the same
+reading through the same generator. The rule that a new adapter counts its unread lines
+through this helper is for `CLAUDE.md`, under "Adding a provider". Nine mutations red.
+
+### The shared opener reads http(s) only and follows no redirect off https (2026-11-22)
+Review finding L1. `NoDowngradeRedirect` refused only a target starting with `http:`, and
+urllib's redirect handler also follows `ftp:`, so a 302 from an https listing to an FTP
+address was followed. From https only https is now followed, and from http only http or
+https. `make_opener` builds the opener without the FTP, file and data handlers, and
+`enrich_tmdb.get` opens through it, keeping its single attempt. `tests/test_network_route.py`
+scans every file under `scripts/` and fails on a direct `urlopen`, `build_opener` or
+connection outside `common.py`. Three files stay on its allow-list with their reasons:
+`indexnow.py`, `ci_verified.py` and Johku's interim-response handler, which is mounted
+through `make_opener`. Five mutations red, among them a scratch adapter copy with a direct
+`urlopen`.
+
+### Finnkino posters are re-encoded through the shared poster path (2026-11-22)
+Review finding L2. `fetch_data.download_poster` wrote the CDN's body as it came, after a
+decode check. 210 of the 211 committed Finnkino posters carry EXIF, and two ignored
+`width=200` at 2025x3000 and 1944x2880, about 3 MB each. `mirror_posters.open_image` is now
+the one place a picture is decoded, limited to the H2 formats, and `reencode` is the one
+downscale and JPEG write. Both the Finnkino path and the mirror use them. Without Pillow the
+local half keeps the CDN's bytes and says so in its log. The two committed originals are
+left as they are until the poster is fetched again. `tests/test_image_route.py` fails on an
+`Image.open` anywhere under `scripts/` outside the helper. Four mutations red.
+
+### check_runs no longer counts run.py's summary as a site (2026-11-22)
+Review finding L7. `NOSHOW_RE` matched `[run] no screenings: 1 site(s) kept their previous
+files: huvimylly` as a second site, and the check printed two sites for one. The fixture
+lacked that line, which `Tally` prints after every such site. `noshow_sites` skips the `run`
+label and the fixture carries the real line. One mutation red.
+
+### A no-screenings site's log says which files were kept and which emptied (2026-11-22)
+Review finding L8. A site whose fetch returned no venue keeps a file with days ahead and
+publishes one with none left empty, as recorded for the Maxim Helsinki case. The run log and
+`check_runs` said every such file was kept. The site's line now counts the kept and the
+emptied files, and the closing line reads "previous files kept or emptied", naming how many
+of each site's venues went out empty. An adapter raising `NoScreenings` still leaves every
+file untouched. Three mutations red.
+
+### The page build keeps exit 0 for remote poster references (2026-11-22)
+Review finding L9 asked for an exit of its own, or a record that 0 is deliberate. It is
+deliberate. A remote reference reaches the page build only when the poster step did not
+mirror it, and that step already gives the verdict: 3 when it cannot run, and 0 for a
+download a third party failed, so that the third party's outage does not fail the run. In
+the 400 cloud and 270 local page logs committed before this, the warning appeared in none.
+A test holds exit 0 with the warning printed. Two mutations red.
+
+### One scheme test for every published address (2026-11-22)
+Review finding L10. The page generator decided whether to link a ticket, write a JSON-LD
+`url` or name a poster with `startswith("http")`, which `httpx:alert(1)` and
+`http:alert(1)` pass, and deleting either guard left the suite green. `common.web_url`
+now holds the test, an absolute http(s) URL with a host, and `check_shows`, the ticket
+stub, the later-screenings list, JSON-LD and the markup poster address all call it.
+`tests/test_web_url.py` tests it once, holds a `javascript:` case at each page site, and
+fails on a new `startswith("http")` in `build_pages.py`. The regenerated pages are
+unchanged: 547 files. Seven mutations red.
+
+### Two cities folding to one page slug fail the page build (2026-11-22)
+Review finding L13, marked inferred. None of the 116 committed cities collides, measured
+at this commit, and a fixture with "Jyväskylä" and "Jyvaskyla" confirmed the defect: both
+staged `/kaupunki/jyvaskyla/`, the later page replaced the earlier, and the sitemap listed
+it twice. Venue slugs were already de-duplicated. Two page cities sharing a slug now raise
+before anything is staged, so the previous page set stands and the run log names both
+spellings. One mutation red.
+
+### providers.json is written atomically (2026-11-22)
+Review finding I3, third item. `build_providers.py` wrote `data/providers.json` in place,
+the one generated data file not going through `common.write_text_atomic`. A torn write
+reads as unreadable to the client, which then falls back to `PROV_FALLBACK`. It now goes
+through the shared writer. The `--sync-index` write of `index.html` is still in place and is
+a human command. One mutation red.
+
+### The regex safety test times CPU, not the wall clock (2026-11-22)
+`test_regex_safety.py` failed once in a full suite on `cinemahouse.py:217`, a quadratic
+pattern it accepts, and passed alone. It timed each call with `perf_counter` and interrupted
+it with a 3 s `ITIMER_REAL`, while the suite ran 14 files at once and the test one child per
+core. Calls are now timed with `process_time` and interrupted by `ITIMER_VIRTUAL`, so waiting
+for a core no longer counts. CPU time alone was not enough: that pattern took 2.65 s of CPU
+at twice SIZE idle and 3.51 s with 14 busy loops on 14 cores, since efficiency cores spend
+more CPU time on the same work, so the limit rose to 10 CPU seconds. The growth rule is
+unchanged and the 120 s wall-clock child timeout stays as the backstop. Five runs under that
+load passed. The old Alatalo heading pattern, a 0.01 s limit and a missing `SIGVTALRM`
+handler each turned it red.
+
+### Nexxo fails a site that no location answered (2026-11-28 UTC)
+Three cloud runs on 2026-11-28 had kinoset.fi, kinohirvi.fi and kino-olympia.fi answer the
+runner 403 on every location, and each run ended `no screenings: 4 site(s)`, `0 failures`,
+`exit=0`. `nexxo.fetch_site` printed each failed location and returned an empty result,
+which run.py files as no screenings since 2026-11-02, against the rule that zero output
+never overrides an error the adapter saw. It now raises with every location's error when
+no venue answered, and a venue whose parse fails counts the same way. Kept as it was: a
+site where some venues answered publishes them and the failed ones keep their file, and an
+answer on every location with no show is still `EmptyProgramme`, so Kino Metso's venues
+publish empty. Routing stays cloud, which means a refused run now shows red. Tests: a real
+local server answering 403 on two locations, and the stubbed seam; three mutations red.

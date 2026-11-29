@@ -204,7 +204,7 @@ class GeneratedPagesTest(unittest.TestCase):
         for v in bp.load_venues():
             v["city"] = bp.city_of(v)
             v["label"] = bp.label_of(v, chains)
-            v["slug"] = bp.slug(f"{v['label']} {v['city']}")
+            v["slug"] = bp.SLUG_PINS.get(v["id"]) or bp.slug(f"{v['label']} {v['city']}")
             if v["slug"] in seen:
                 v["slug"] = f"{v['slug']}-{bp.slug(v['id'])}"
             seen.add(v["slug"])
@@ -272,6 +272,15 @@ class GeneratedPagesTest(unittest.TestCase):
         locs = set(re.findall(r"<loc>(.*?)</loc>", sm))
         self.assertEqual(locs, {bp.SITE + "/"} | {bp.SITE + k for k in self.canonical})
         self.assertEqual(len(locs), len(bp.LANGS) * self.per_lang + 1)
+
+    def test_a_relabelled_venue_keeps_the_url_it_was_published_at(self):
+        """Kino Helios's provider became Helsingin kulttuurikeskukset on 2026-10-24; its
+        page stays where search results and saved links reach it, in every language."""
+        for path in ("/teatteri/kino-helios-helsinki/", "/sv/teatteri/kino-helios-helsinki/",
+                     "/en/theatre/kino-helios-helsinki/"):
+            with self.subTest(path=path):
+                self.assertIn(path, self.canonical)
+        self.assertFalse([k for k in self.pages if "kulttuurikeskukset-kino-helios" in k])
 
     def test_the_legacy_redirects_are_untouched(self):
         for k, text in self.redirects.items():
@@ -530,6 +539,41 @@ class GeneratedPagesTest(unittest.TestCase):
             href = html.unescape(CTA_RE.search(text).group(1))
             self.assertTrue(href.startswith("/?area="), href)
             self.assertIn("&lang=", href)
+
+    # -- the film link (2026-11-03) ---------------------------------------------------------
+
+    def test_a_city_heading_opens_the_films_sheet_in_this_city_and_language(self):
+        """The CTA's link plus `#m=` and the day the heading is listed under. A film listed
+        on both days names one group on both."""
+        cities = 0
+        for k, text in self.canonical.items():
+            if "/kaupunki/" not in k and "/city/" not in k:
+                continue
+            cta = html.unescape(CTA_RE.search(text).group(1))
+            t, keys = bp.L[self.lang_of(k)], {}
+            with self.subTest(path=k):
+                for chunk in re.split(r'<h2 class="day">', text)[1:]:
+                    label = html.unescape(re.match(r"([^<]*)", chunk).group(1))
+                    heads = re.findall(r'<h3><a href="([^"]+)">(.*?)</a></h3>', chunk)
+                    self.assertEqual(len(heads), chunk.count("<h3>"), label)
+                    for href, title in heads:
+                        link, frag = html.unescape(href).split("#", 1)
+                        self.assertEqual(link, cta)
+                        q = bp.urllib.parse.parse_qs(frag)
+                        self.assertEqual(sorted(q), ["d", "m"])
+                        self.assertEqual(bp.day_label(q["d"][0], t), label)
+                        self.assertEqual(keys.setdefault(title, q["m"]), q["m"], title)
+                self.assertEqual(text.count(bp.SHEET_LINK_CSS), 1 if keys else 0)
+            cities += bool(keys)
+        self.assertGreater(cities, 5)
+
+    def test_a_theatre_page_heading_is_not_a_link(self):
+        """Theatre pages, the pilot and its controls among them, are left as they were."""
+        for k, text in self.canonical.items():
+            if "/teatteri/" in k or "/theatre/" in k:
+                with self.subTest(path=k):
+                    self.assertNotIn("<h3><a ", text)
+                    self.assertNotIn(bp.SHEET_LINK_CSS, text)
 
     # -- the showtime label ----------------------------------------------------------------
 
@@ -879,8 +923,8 @@ class GeneratedPagesTest(unittest.TestCase):
         for k, text in self.canonical.items():
             with self.subTest(path=k):
                 css = re.search(r"<style>(.*?)</style>", text, re.S).group(1)
-                self.assertIn(":root[data-theme=dark]{--bg:#0D0E12", css)
-                self.assertIn("@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0D0E12", css)
+                self.assertIn(":root[data-theme=dark]{--bg:#111318", css)
+                self.assertIn("@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111318", css)
                 self.assertIn("html:not([data-theme]) #themeToggle{display:none}", css)
 
     def test_the_toggle_is_the_apps_button_with_a_localised_name(self):
@@ -1031,6 +1075,45 @@ class DescriptionCopyTest(unittest.TestCase):
             self.assertNotIn(raw, both[0])
         self.assertIn("&quot;A&quot;", both[0])
         self.assertIn("&lt;b&gt;", both[0])
+
+
+class CityLinkTest(unittest.TestCase):
+    """The film a city heading links to, over a window built here (2026-11-03). The author
+    visit is the same film by its TMDB id and lists only on the second day."""
+
+    @staticmethod
+    def show(title, day, clock, tmdb=0):
+        return {"title": title, "start": f"2026-09-{day}T{clock}:00+03:00", "tmdbId": tmdb,
+                "url": "https://example.invalid/t", "aud": "Sali 1", "venueLabel": "Kino A"}
+
+    def build(self, kind):
+        shows = [self.show("Minä ja Riikka Purra", 14, "13:30", 900),
+                 self.show("Minä ja Riikka Purra (+tekijävierailu)", 15, "18:30", 900),
+                 self.show('Tom & Jerry "Elokuva"', 14, "16:00")]
+        days = bp.group_by_day(shows, date(2026, 9, 14), bp.CITY_DAYS, merge=True)
+        return bp.page(
+            lang="sv", paths={"fi": "/kaupunki/kitee/", "sv": "/sv/kaupunki/kitee/",
+                              "en": "/en/city/kitee/"},
+            title="T", desc="D", h1="H", sub="S", intro="I", days=days,
+            today=date(2026, 9, 14), t=bp.L["sv"], extra={}, gmap={}, city="Kitee",
+            with_venue=kind == "city", legend="", also="", og_image="/icon-512.png",
+            app_href="/?area=city%3AKitee&lang=sv", area="city:Kitee", chain_css="", kind=kind)
+
+    def test_a_film_on_both_days_links_one_group_named_as_the_client_names_it(self):
+        text = self.build("city")
+        app = "/?area=city%3AKitee&amp;lang=sv#m="
+        self.assertEqual(re.findall(r'<h3><a href="([^"]+)">', text), [
+            app + "min%C3%A4%20ja%20riikka%20purra&amp;d=2026-09-14",
+            app + "tom%20jerry%20elokuva&amp;d=2026-09-14",
+            app + "min%C3%A4%20ja%20riikka%20purra&amp;d=2026-09-15"])
+        self.assertIn(">Tom &amp; Jerry &quot;Elokuva&quot;</a></h3>", text)
+        self.assertEqual(text.count(bp.SHEET_LINK_CSS), 1)
+
+    def test_a_theatre_page_links_no_heading(self):
+        text = self.build("theatre")
+        self.assertEqual(text.count("<h3>"), 3)
+        self.assertNotIn("<h3><a ", text)
+        self.assertNotIn(bp.SHEET_LINK_CSS, text)
 
 
 class StubShapeTest(unittest.TestCase):
@@ -1379,8 +1462,10 @@ class SnippetTest(GeneratedPagesTest):
             self.assertIn(h1, quotable, k)
             for day in re.findall(r'<h2 class="day">(.*?)</h2>', text, re.S):
                 self.assertIn(text_of(day), quotable, k)
+            # A reader sees whitespace collapsed, as `quotable` is. Bio Säde published
+            # "Kevät 1943 +  Sotaerakko" with two spaces on 2026-10-18.
             for film in re.findall(r"<h3>(.*?)</h3>", text, re.S)[:3]:
-                self.assertIn(html.unescape(text_of(film)), quotable, k)
+                self.assertIn(re.sub(r"\s+", " ", html.unescape(text_of(film))), quotable, k)
             for stub in STUB_RE.findall(text)[:3]:
                 self.assertIn(re.search(r"\d\d[:.]\d\d", text_of(stub)).group(0), quotable, k)
 
@@ -1456,6 +1541,12 @@ class StaleEmptyPageTest(unittest.TestCase):
         data.mkdir()
         for p in REAL_DATA.glob("*.json"):
             shutil.copy2(p, data / p.name)
+        # Only the stamps below decide staleness. A real failed read lists its venues
+        # under `stale`, and on 2026-10-21 BioRex's did, which made the "fresh" city old.
+        for f in data.glob("venues-*.json"):
+            d = json.loads(f.read_text())
+            d["stale"], d["unverified"] = [], []
+            f.write_text(json.dumps(d))
         cls.today = today = bp.recorded_date()
         cls.saved = (bp.ROOT, bp.DATA)
         bp.ROOT, bp.DATA = root, data
@@ -1599,8 +1690,9 @@ class LatePopulatedPageTest(unittest.TestCase):
                 by_city.setdefault(v["city"], []).append(v)
             multi = {c: vs for c, vs in by_city.items() if len(vs) > 1}
             single = sorted(p for p, vs in by_prov.items() if p != "finnkino" and len(vs) == 1
-                            and vs[0]["city"] not in multi and providers[p].get("host"))
-            used, cities = set(single[:5]), []
+                            and vs[0]["city"] not in multi and providers[p].get("host")
+                            and not providers[p].get("parked"))
+            used, cities = set(single[:6]), []
             for c in sorted(multi):
                 provs = {v["provider"] for v in multi[c]}
                 if "finnkino" in provs or provs & used or len(provs) != len(multi[c]):
@@ -1611,6 +1703,7 @@ class LatePopulatedPageTest(unittest.TestCase):
                     break
             cls.retained, cls.fresh, cls.old_area, cls.unverified, cls.pending = (
                 by_prov[p][0] for p in single[:5])
+            cls.parked = by_prov[single[5]][0]
             cls.mixed, cls.both = cities
             cls.providers = providers
             fresh = datetime.combine(today, time(6), tzinfo=bp.FI).isoformat()
@@ -1632,6 +1725,13 @@ class LatePopulatedPageTest(unittest.TestCase):
                 f.write_text(json.dumps(d))
 
             area(cls.retained, cls.kept_at.isoformat())
+            area(cls.parked, cls.kept_at.isoformat())
+            provider(cls.parked)
+            for p in providers.values():
+                p.pop("parked", None)
+            providers[cls.parked["provider"]]["parked"] = "2026-11-28"
+            (data / "providers.json").write_text(json.dumps(
+                {"providers": list(providers.values())}))
             provider(cls.retained, stale=[cls.retained["id"]])
             area(cls.fresh, fresh)
             provider(cls.fresh)
@@ -1697,6 +1797,21 @@ class LatePopulatedPageTest(unittest.TestCase):
                 self.assertIn(t["late_since"].format(d=at.day, m=at.month, h=at.hour,
                                                      mi=f"{at.minute:02d}"), note)
                 self.assertIn(t["late_site"].format(host=host), note)
+
+    def test_a_parked_provider_says_why_instead_of_the_late_warning(self):
+        at = self.kept_at
+        host = self.providers[self.parked["provider"]]["host"]
+        for lang in bp.LANGS:
+            with self.subTest(lang=lang):
+                t = bp.L[lang]
+                note = self.note(self.venue_path(self.parked, lang))
+                self.assertIsNotNone(note)
+                self.assertTrue(note.startswith(t["parked"].format(who=self.parked["label"])),
+                                note)
+                self.assertIn(t["parked_since"].format(d=at.day, m=at.month), note)
+                self.assertTrue(note.endswith(f'>{t["late_site"].format(host=host)}</a><br>'
+                                              f'{t["parked_sign"]}'), note)
+                self.assertNotIn(t["late"].format(who=self.parked["label"]), note)
 
     def test_a_fresh_programme_carries_no_warning(self):
         for lang in bp.LANGS:
@@ -1904,10 +2019,6 @@ class ReadmeCountsTest(unittest.TestCase):
                 self.assertEqual(int(m.group(1)), len(registry.REGIONS))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class NonFilmBoundaryTest(unittest.TestCase):
     """A concert and a film under one title stay two cards on the generated pages, and the
     concert takes nothing the films-extra entry under that title holds. Kannusali publishes
@@ -2079,3 +2190,7 @@ class EventPictureTest(unittest.TestCase):
         self.assertEqual(bp.share_image(days), "/data/posters/64cae55437ce098a.jpg")
         self.assertEqual(bp.share_image(bp.group_by_day([self.row()], self.TODAY, 1)),
                          "/icon-512.png")
+
+
+if __name__ == "__main__":
+    unittest.main()

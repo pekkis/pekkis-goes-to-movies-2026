@@ -85,15 +85,17 @@ ANCHOR_RE = re.compile(r'<a\b([^>]*)>(.*?)</a>', re.S | re.I)
 TITLE_ATTR_RE = re.compile(r'title\s*=\s*(["\'])(.*?)\1', re.I | re.S)
 HREF_RE = re.compile(r'href\s*=\s*["\']([^"\']+)["\']', re.I)
 SLUG_URL_RE = re.compile(r'/elokuv[au]t?/([^/?#"\']+)', re.I)
+# The whole URL of a film page, the only page the language pass requests.
+FILM_PAGE_RE = re.compile(r'^https://cinemaorion\.fi/(elokuv[au]t?/([^/?#"\']+))/?$', re.I)
 # The site spells it "descrption", and the span inside it is never closed, so stop at
 # whatever tag comes next rather than at a </span> that may not exist.
-DESCR_RE = re.compile(r'<span[^>]*class=["\'][^"\']*descrption[^"\']*["\'][^>]*>'
+DESCR_RE = re.compile(r'<span[^<>]*class=["\'][^"\']*descrption[^"\']*["\'][^<>]*>'
                       r'(.*?)(?:</span>|<span\b[^>]*>|</a>|$)', re.S | re.I)
 # The live date cell reads `Torstai 27.08.`; the day heading above the table carries
 # the same shape. The weekday is optional because the cell has been seen without one.
 DATE_RE = re.compile(r'(?:([A-Za-zÄÖÅäöå]{2,})\s+)?(\d{1,2})\.(\d{1,2})\.')
 TIME_RE = re.compile(r'(\d{1,2})[:.](\d{2})')
-EUR_RE = re.compile(r'(\d+(?:[.,]\d+)?)\s*(?:€|eur\b)', re.I)
+EUR_RE = re.compile(r'(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:€|eur\b)', re.I)
 TAGS_RE = re.compile(r"<[^>]+>")
 
 
@@ -177,7 +179,7 @@ def _cells(row):
 
 
 def parse(page, today=None):
-    shows, heading, unplaced = [], "", []
+    shows, heading, unplaced, unread = [], "", [], 0
     for m in BLOCK_RE.finditer(page):
         if m.group("head") is not None:
             heading = _txt(m.group("head"))
@@ -191,6 +193,7 @@ def parse(page, today=None):
             # fallback in case that cell is ever dropped from the markup.
             dm = DATE_RE.search(_txt(cells.get("date", ("", ""))[1])) or DATE_RE.search(heading)
             if not title or not tm or not dm:
+                unread += bool(cells)           # a header row carries no <td>
                 continue
             # The weekday comes from whichever text supplied the date, never from the
             # other one: the heading and a cell could disagree if the markup moved.
@@ -229,6 +232,12 @@ def parse(page, today=None):
     if unplaced:
         print(f"[orion] {len(unplaced)} row(s) whose date no candidate year places inside "
               f"the window, skipped: {', '.join(unplaced[:5])}")
+    if unread and not shows:
+        raise RuntimeError(f"{unread} kinola-day row(s) and none with a "
+                           f"readable title, time and date: the cells moved")
+    if unread:
+        print(f"[orion] {unread} kinola-day row(s) without a readable title, time or date, "
+              f"left out")
     shows.sort(key=lambda s: s["start"])
     return shows
 
@@ -340,6 +349,14 @@ def page_synopsis(page_html):
     return {k: v for k, v in out.items() if k}
 
 
+def _film_page(url):
+    """A film page URL -> (slug, the URL to request), or ("", "") for anything else."""
+    m = FILM_PAGE_RE.match(url or "")
+    if not m:
+        return "", ""
+    return m.group(2), URL + m.group(1) + ("/" if url.endswith("/") else "")
+
+
 def film_language(shows, *, path=None, now=None, sleep=1.5, limit=None, fetch_fn=None):
     """Put each film's language, and its page's synopsis as `_syn`, on its screenings.
     -> counts dict. Never raises: a page that cannot be read leaves its screenings as
@@ -358,6 +375,7 @@ def film_language(shows, *, path=None, now=None, sleep=1.5, limit=None, fetch_fn
     path = path or (prices._out() / FILM_CACHE)
     try:
         st = prices.enrich(asks, provider="orion", prefix=URL, parse=lambda page: "",
+                           page=_film_page,
                            fields=lambda page: {"lang": page_language(page),
                                                 **page_facts(page), **{
                                f"syn_{k}": v for k, v in page_synopsis(page).items()}},

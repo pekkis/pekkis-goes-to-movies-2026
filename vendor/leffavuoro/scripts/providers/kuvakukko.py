@@ -62,7 +62,7 @@ import time
 from zoneinfo import ZoneInfo
 
 import synmerge
-from common import capped, fetch, get_text, resolve_year, weekday_index
+from common import NoScreenings, capped, fetch, get_text, resolve_year, unread_marks, weekday_index
 from etiketti import strict_codes
 
 BASE = "https://www.kuvakukko.fi"
@@ -111,7 +111,7 @@ ORGANISER_RE = re.compile(r"^[^:]{0,40}(?:sarja|kerho|festivaali|klubi|seura|yhd
 
 CONTAINER_RE = re.compile(r'<h2[^>]*>[^<]*esitysaikataulu', re.I)
 HEADING_RE = re.compile(r'<h2[^>]*>(.*?)</h2>', re.S | re.I)
-PARA_RE = re.compile(r'<p[^>]*class="[^"]*wp-block-paragraph[^"]*"[^>]*>(.*?)</p>', re.S | re.I)
+PARA_RE = re.compile(r'<p[^<>]*class="[^"]*wp-block-paragraph[^"]*"[^<>]*>(.*?)</p>', re.S | re.I)
 DAY_RE = re.compile(r'^\s*([A-Za-zÄÖäö]{2,12})\s+(\d{1,2})\.(\d{1,2})\.', re.I)
 # The first anchor with text: Nilsiä's 9.10. row read 2026-10-04 opens with an empty one,
 # `Klo 17: <a href=".../kino-manttu-presidentin-kyyditys/"></a><a ...>Rakkautta ja ...`.
@@ -267,7 +267,7 @@ def parse(page, site=None, today=None, prices=None):
             f"rather than a cinema with nothing on")
     today = today or datetime.datetime.now(FI).date()
     per_venue = {v["id"]: [] for v in VENUES}
-    seen, unplaced, untitled = set(), [], []
+    seen, unplaced, untitled, unread = set(), [], [], []
     headed, dated = set(), set()     # `dated` also holds a section with an unread day line
     for heading, body in _sections(page):
         venue = _venue_for(heading)
@@ -287,6 +287,9 @@ def parse(page, site=None, today=None, prices=None):
                 unplaced.append(f"{wd} {day}.{month}.")
                 continue
             rows = list(ROW_RE.finditer(para))
+            missed = unread_marks(_txt(para), len(rows), by="clock")
+            if missed:
+                unread += [f"{venue['short']} {day}.{month}."] * missed
             for i, row in enumerate(rows):
                 hh, mm, href, linked, plain = row.groups()
                 title = _txt(linked or plain)
@@ -338,8 +341,11 @@ def parse(page, site=None, today=None, prices=None):
     if untitled:
         print(f"[kuvakukko] {len(untitled)} screening line(s) with no title, skipped: "
               f"{', '.join(untitled[:5])}")
+    if unread:
+        print(f"[kuvakukko] {len(unread)} screening line(s) in a shape this parser does not "
+              f"read, skipped: {', '.join(unread[:5])}")
     if not any(per_venue.values()):
-        raise RuntimeError(
+        raise (RuntimeError if dated or unplaced or untitled else NoScreenings)(
             f"{LISTING} has its headings but no screening under them. No empty programme "
             f"has been seen here, so there is no evidence of one to read this as")
     for v in VENUES:

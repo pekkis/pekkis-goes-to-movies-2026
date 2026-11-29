@@ -1,21 +1,24 @@
-"""The Kino Helios reader: one POST, the whole house's calendar, three fields to filter.
+"""The culture centres reader: Linked Events by place, three houses, three fields to filter.
 
-The fixtures are the payload's shape as read on 2026-09-21, cut to the smallest form that
-still exercises a rule. Two rows everywhere there is a loop.
+The fixtures are the API's own event shape as read on 2026-10-21, cut to the fields the
+reader touches. Two rows everywhere there is a loop.
 
 What they exist to prove:
 
-- **All three fields are needed to pick this cinema out.** The live answer held 33 rows at
-  this location and type: 22 Kino Helios, 8 with a blank subtitle, 2 `Yleison suosikit`
-  and 1 **`Doc Helios`**, which is a different strand of the same house.
-- **`/Date(ms)/` is a UTC instant**, and the clock the service prints beside it is the same
-  moment in Helsinki. A row where the two disagree is refused rather than published three
-  hours out.
+- **All three fields are needed to pick a house's cinema out.** Malmitalo held 21 film
+  events over 90 days on 2026-10-21: 12 Kino Helios, 3 HopeaCine, and 6 in strands that stay
+  out, `Yleisön suosikit` and `Joululomaleffa`.
+- **Each house reads only its own strands** (2026-10-24, issue #16): HopeaCine at Malmitalo
+  and Vuotalo, whose prefix run.py moves into `method`; Kino Kuutamo at Kanneltalo, its
+  strand in `method` and its free entry as the price.
+- **`start_time` is a UTC instant**, published as the same moment in Helsinki. A date alone
+  or a clock with no offset is refused rather than published in a guessed zone.
 - **The age limit is a suffix on the title.** It goes to `rating`, and the published title
   is the film's own, because the title is the key the combined city view merges on.
-- **`end - start` is a booking slot**, so `len` stays empty whatever the payload says.
-- **An empty result is not evidence of an empty programme**, because the service answers
-  the whole house.
+- **The language comes from the description**, with the rule the house's own event record
+  was read with.
+- **An empty result is not evidence of an empty programme**, because the API answers the
+  whole house.
 """
 import contextlib
 import datetime
@@ -24,6 +27,7 @@ import json
 import pathlib
 import tempfile
 import unittest
+from urllib.parse import parse_qs, urlsplit
 
 import _ctx                                                # noqa: F401
 import helios as H
@@ -33,103 +37,140 @@ import run
 
 SITE = H.SITES[0]
 VENUE = SITE["venues"][0]["id"]
+MALMI, VUO, KANNEL = SITE["places"]
 URL = SITE["base"] + SITE["path"]
-SINGLE = SITE["base"] + H.SINGLE_PATH
-HALL = SITE["hall"]
-TODAY = datetime.date(2026, 9, 21)
-TICKET = "https://www.lippu.fi/event/kino-helios-esittaa-22106493/"
+API = "https://api.hel.fi/linkedevents/v1"
+TODAY = datetime.date(2026, 10, 21)
+TICKET = "https://www.lippu.fi/event/kino-helios-esittaa-kino-helios-kerro-kaikille-malmitalo-22207030/"
+FACTS = "<p>Ikäraja: 12 <br>Kesto: 112 min <br>Ensi-ilta: 09.10.2026 <br>Kieli: suomi <br>Tekstitys: suomi</p>"
+BLURB = ("Kerro kaikille on voimaelokuva Amanda Aaltosesta, joka kieltäytyy alistumasta "
+         "hänelle varattuun köyhän naisen ankeaan kohtaloon ja etsii huimapäisesti onneaan "
+         "maailmalta.")
 
 
-def ms(iso):
-    """A Helsinki wall clock -> the service's `/Date(ms)/` string."""
+def utc(iso):
+    """A Helsinki wall clock -> the API's `...Z` string."""
     dt = datetime.datetime.fromisoformat(iso).replace(tzinfo=H.FI)
-    return f"/Date({int(dt.timestamp() * 1000)})/"
+    return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def span(iso):
-    dt = datetime.datetime.fromisoformat(iso)
-    return f"{'ma ti ke to pe la su'.split()[dt.weekday()]}  {dt.day}.{dt.month}.{dt.year} klo {dt.hour}.{dt.minute:02d}"
-
-
-def event(title="Practical Magic: Lumotut sisaret (12)", start="2026-09-23T15:00",
-          end="2026-09-23T17:00", location="42", type_="29", subtitle="Kino Helios",
-          hall=HALL, ticket=TICKET, description="", span_=None, master="792035"):
+def event(name="Kerro kaikille (12) – Kino Helios", start="2026-10-21T18:00", id_="kulke:68849",
+          place="tprek:8740", keywords=("kulke:205", "kulke:29", "kulke:42"), ticket=TICKET,
+          price="9 €", facts=FACTS, blurb=BLURB, status="EventRescheduled", start_time=None,
+          extra=None):
     return {
-        "title": title, "subtitle": subtitle, "masterID": master,
-        "key": "57F8089A89C592CFDB298345F5BABEFF",
-        "eventLocation": location, "mainEventType": type_,
-        "start": ms(start), "end": ms(end) if end else "None",
-        "specificLocation": hall, "ticketLink": ticket,
-        "priceinfo": "None", "ticketinfo": "None", "eventChargeable": "308",
-        "description": description or "None",
-        "timeSpanToShow": span(start) if span_ is None else span_,
+        "id": id_, "@id": f"{API}/event/{id_}/", "data_source": "kulke",
+        "name": {"fi": name, "sv": name, "en": name},
+        "location": {"@id": f"{API}/place/{place}/"},
+        "keywords": [{"@id": f"{API}/keyword/{k}/"} for k in keywords],
+        "start_time": utc(start) if start_time is None else start_time,
+        "end_time": utc((datetime.datetime.fromisoformat(start)
+                         + datetime.timedelta(minutes=112)).isoformat()),
+        "event_status": status, "location_extra_info": extra, "in_language": [],
+        "offers": [{"is_free": False, "offer_price_groups": [], "description": None,
+                    "price": {"fi": price, "sv": price, "en": price},
+                    "info_url": {"fi": ticket, "sv": ticket, "en": ticket}}],
+        "short_description": {"fi": blurb, "sv": blurb, "en": blurb},
+        "description": {"fi": f"<p>{blurb}</p>{facts}"},
+        "images": [{"url": "http://www.malmitalo.fi/EventPic_792081.jpg",
+                    "license": "event_only"}],
     }
 
 
+def kuutamo(start="2026-11-02T17:00", id_="kulke:70001"):
+    """A Kanneltalo Monday: free, no ticket link, the house's own event page."""
+    e = event(name="Aleksi Salmenperä: Isänpäivä – Kino Kuutamo | Maksuttomat maanantait",
+              start=start, id_=id_, place="tprek:7255",
+              keywords=("kulke:205", "kulke:29", "kulke:41"), ticket="", price="")
+    e["offers"] = [{"is_free": True, "price": None, "info_url": None, "description": None}]
+    e["info_url"] = {"fi": "http://www.kanneltalo.fi/fi/tapahtumat/event/46E706CE9605ECF"}
+    return e
+
+
+def second(day="2026-10-22"):
+    return event(name="Hetki ennen valoa (7) – Kino Helios", start=f"{day}T15:00",
+                 id_="kulke:68851")
+
+
 class FilterTest(unittest.TestCase):
-    def rows(self, *events, today=TODAY):
-        return H.rows(SITE, list(events or (event(),)), today)
+    def rows(self, *events):
+        return H.rows(SITE, list(events or (event(),)), TODAY)
 
     def test_every_matching_row_becomes_a_show(self):
-        shows, report = self.rows(
-            event(), event(title="Myrskyn ikkuna (12)", start="2026-09-23T18:00",
-                           end="2026-09-23T20:00", master="792036"))
+        shows, report = self.rows(event(), second())
         self.assertEqual((report["rows"], report["mine"]), (2, 2))
         self.assertEqual([(s["title"], s["start"]) for s in shows], [
-            ("Practical Magic: Lumotut sisaret", "2026-09-23T15:00:00+03:00"),
-            ("Myrskyn ikkuna", "2026-09-23T18:00:00+03:00"),
+            ("Kerro kaikille", "2026-10-21T18:00:00+03:00"),
+            ("Hetki ennen valoa", "2026-10-22T15:00:00+03:00"),
         ])
 
-    def test_doc_helios_is_a_different_strand_and_never_publishes(self):
-        shows, report = self.rows(event(subtitle="Doc Helios",
-                                        title="Kappale kauneinta Suomea"), event())
-        self.assertEqual(report["mine"], 1)
-        self.assertEqual([s["title"] for s in shows], ["Practical Magic: Lumotut sisaret"])
+    def test_the_other_strands_of_the_house_never_publish(self):
+        for name in ("Yleisön suosikit: Sydäntalvi",
+                     "Teräsleidit – kuin viimeistä päivää – Yleisön suosikit",
+                     "Joululomaleffa: Tuhkimo (S)", "Kappale kauneinta Suomea – Doc Helios"):
+            with self.subTest(name=name):
+                shows, report = self.rows(event(name=name), event())
+                self.assertEqual(report["mine"], 1)
+                self.assertEqual([s["title"] for s in shows], ["Kerro kaikille"])
 
-    def test_a_blank_subtitle_never_publishes(self):
-        shows, _ = self.rows(event(subtitle="", title="Syyslomaleffa: Koiramies (7)"))
-        self.assertEqual(shows, [])
+    def test_hopeacine_publishes_verbatim_at_malmitalo_and_vuotalo(self):
+        name = "HopeaCine: Lapin sota, ohj. Aku Louhimies"
+        for place in (MALMI, VUO):
+            with self.subTest(place=place["place"]):
+                shows, _ = H.rows(SITE, [event(name=name, place=place["place"]),
+                                         event(name="Kerro kaikille (12) – Kino Helios",
+                                               place=place["place"])], TODAY, place)
+                got = [(s["title"], s["method"], s["venue"]) for s in shows]
+                self.assertIn((name, "", place["venue"]), got)
 
-    def test_another_strand_at_the_same_location_never_publishes(self):
-        shows, _ = self.rows(event(subtitle="Yleisön suosikit", title="Sydäntalvi"))
-        self.assertEqual(shows, [])
+    def test_kino_helios_is_malmitalos_alone(self):
+        shows, _ = H.rows(SITE, [event(place="tprek:7260"), event(name="HopeaCine: X",
+                                                                   place="tprek:7260")],
+                          TODAY, VUO)
+        self.assertEqual([s["title"] for s in shows], ["HopeaCine: X"])
 
-    def test_another_location_or_type_never_publishes(self):
-        self.assertEqual(self.rows(event(location="7"))[0], [])
-        self.assertEqual(self.rows(event(type_="12"))[0], [])
+    def test_kino_kuutamo_keeps_its_strand_and_publishes_free_entry(self):
+        shows, _ = H.rows(SITE, [kuutamo(), kuutamo("2026-12-07T17:00", "kulke:70002"),
+                                 event(name="HopeaCine: X", place="tprek:7255")], TODAY, KANNEL)
+        self.assertEqual([(s["title"], s["method"], s["price"], s["venue"]) for s in shows],
+                         [("Aleksi Salmenperä: Isänpäivä",
+                           "Kino Kuutamo | Maksuttomat maanantait", "Vapaa pääsy",
+                           "kanneltalo-helsinki")] * 2)
+        self.assertEqual(shows[0]["url"],
+                         "http://www.kanneltalo.fi/fi/tapahtumat/event/46E706CE9605ECF")
+
+    def test_another_place_or_no_film_keyword_never_publishes(self):
+        self.assertEqual(self.rows(event(place="tprek:7255"))[0], [])
+        self.assertEqual(self.rows(event(keywords=("kulke:205", "kulke:42")))[0], [])
 
 
 class ClockTest(unittest.TestCase):
     def test_the_utc_instant_is_published_as_helsinki_local(self):
-        s = H.rows(SITE, [event()], TODAY)[0][0]
-        self.assertEqual(s["start"], "2026-09-23T15:00:00+03:00")
+        s = H.rows(SITE, [event(start_time="2026-10-21T15:00:00Z")], TODAY)[0][0]
+        self.assertEqual(s["start"], "2026-10-21T18:00:00+03:00")
 
     def test_a_winter_instant_keeps_its_own_offset(self):
-        s = H.rows(SITE, [event(start="2026-12-02T17:00", end="2026-12-02T19:00")],
-                   TODAY)[0][0]
-        self.assertEqual(s["start"], "2026-12-02T17:00:00+02:00")
+        s = H.rows(SITE, [event(start_time="2026-10-28T13:00:00Z")], TODAY)[0][0]
+        self.assertEqual(s["start"], "2026-10-28T15:00:00+02:00")
 
-    def test_a_row_whose_printed_clock_disagrees_is_refused(self):
-        """The fault a dropped offset produces: the instant and the clock diverge."""
-        shows, report = H.rows(SITE, [event(span_="ke  23.9.2026 klo 12.00"), event()],
-                               TODAY)
-        self.assertEqual((len(shows), report["clock_clash"]), (1, 1))
-
-    def test_a_row_with_no_printed_clock_is_still_published(self):
-        shows, report = H.rows(SITE, [event(span_="")], TODAY)
-        self.assertEqual((len(shows), report["clock_clash"]), (1, 0))
-
-    def test_an_unparsable_start_is_counted_and_left_out(self):
-        bad = event(); bad["start"] = "soon"
-        shows, report = H.rows(SITE, [bad, event()], TODAY)
-        self.assertEqual((len(shows), report["unreadable"]), (1, 1))
+    def test_a_date_alone_or_a_clock_with_no_offset_is_counted_and_left_out(self):
+        for value in ("2026-10-22", "2026-10-22T15:00:00", "soon", None):
+            with self.subTest(value=value):
+                bad = event(); bad["start_time"] = value
+                shows, report = H.rows(SITE, [bad, second()], TODAY)
+                self.assertEqual(([s["title"] for s in shows], report["unreadable"]),
+                                 (["Hetki ennen valoa"], 1))
 
 
 class FieldTest(unittest.TestCase):
+    def one(self, **kw):
+        (s,), _ = H.rows(SITE, [event(**kw)], TODAY)
+        return s
+
     def test_the_age_suffix_becomes_the_rating_and_leaves_the_title(self):
         for title, want in (("Hetki ennen valoa (7)", ("Hetki ennen valoa", "K-7")),
-                            ("Myrskyn ikkuna (12)", ("Myrskyn ikkuna", "K-12")),
-                            ("Unohdettu saari (S)", ("Unohdettu saari", "S")),
+                            ("Kerro kaikille (12)", ("Kerro kaikille", "K-12")),
+                            ("Pirjo i Sverige (S)", ("Pirjo i Sverige", "S")),
                             ("Heart of the Beast", ("Heart of the Beast", ""))):
             with self.subTest(title=title):
                 self.assertEqual(H.split_title(title), want)
@@ -138,51 +179,61 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(H.split_title("(12)"), ("(12)", ""))
 
     def test_the_title_merges_with_the_same_film_at_other_chains(self):
-        """The combined city view keys on the title, and Iso-Hannu publishes this film as
-        `Practical Magic: Lumotut sisaret`. A title carrying `(12)` would be a second
-        film."""
-        s = H.rows(SITE, [event()], TODAY)[0][0]
-        self.assertEqual(s["title"], "Practical Magic: Lumotut sisaret")
-        self.assertEqual(s["rating"], "K-12")
+        """The combined city view keys on the title. A title carrying `(12)` or the
+        strand's name would be a second film."""
+        s = self.one()
+        self.assertEqual((s["title"], s["rating"]), ("Kerro kaikille", "K-12"))
 
-    def test_the_booking_slot_never_becomes_a_runtime(self):
-        """Twenty-one of the 22 live rows measured 120 minutes and one 300."""
-        s = H.rows(SITE, [event()], TODAY)[0][0]
-        self.assertEqual(s["len"], "")
+    def test_no_runtime_is_published_from_the_end_time_or_the_description(self):
+        self.assertEqual(self.one()["len"], "")
 
-    def test_the_house_tariff_is_not_a_per_screening_price(self):
-        s = H.rows(SITE, [event()], TODAY)[0][0]
-        self.assertEqual(s["price"], "")
+    def test_the_offer_amount_is_not_published_as_the_price(self):
+        """The house gave its tariff as "alkaen 9 EUR", a floor."""
+        self.assertEqual(self.one(price="9 €")["price"], "")
 
-    def test_the_services_literal_none_never_reaches_a_field(self):
-        s = H.rows(SITE, [event(ticket="None", description="None")], TODAY)[0][0]
-        self.assertEqual(s["url"], "")
-        self.assertNotIn("_syn", s)
+    def test_the_description_names_the_audio_and_the_subtitles(self):
+        self.assertEqual(self.one()["lang"], "FI-A, FI-S")
+        tony = "<p>Kesto: 109 min <br>Kieli: englanti <br>Tekstitys: suomi, ruotsi</p>"
+        self.assertEqual(self.one(facts=tony)["lang"], "EN-A, FI-S, SV-S")
 
-    def test_the_hall_is_published_as_the_room(self):
-        s = H.rows(SITE, [event()], TODAY)[0][0]
-        self.assertEqual(s["aud"], HALL)
+    def test_a_dubbed_film_says_spoken_in_finnish(self):
+        # Unohdettu saari, 2026-10-21.
+        dub = "<p>Kesto: 109 min<br>Ensi-ilta: 09.10.2026<br>Kieli: puhuttu suomeksi</p>"
+        self.assertEqual(self.one(facts=dub)["lang"], "FI-A")
 
-    def test_a_row_in_another_hall_still_publishes_and_is_counted(self):
-        """The filter is the three fields, not the hall: a rename must not empty the site."""
-        shows, report = H.rows(SITE, [event(hall="Malmitalon Sali")], TODAY)
-        self.assertEqual((len(shows), report["other_hall"]), (1, 1))
-        self.assertEqual(shows[0]["aud"], "Malmitalon Sali")
+    def test_what_the_description_does_not_state_plainly_is_left_out(self):
+        for facts in ("<p>Kesto: 102 min</p>", "<p>Kieli: dari</p>", ""):
+            with self.subTest(facts=facts):
+                self.assertEqual(self.one(facts=facts)["lang"], "")
+
+    def test_a_sold_out_name_sets_the_state_and_leaves_the_title(self):
+        s = self.one(name="LOPPUUN MYYTY Kerro kaikille (12) – Kino Helios")
+        self.assertEqual((s["title"], s["rating"], s["soldOut"]),
+                         ("Kerro kaikille", "K-12", True))
+        self.assertFalse(self.one()["soldOut"])
+
+    def test_a_cancelled_or_postponed_row_is_counted_and_left_out(self):
+        for kw in ({"name": "Kerro kaikille (12) PERUTTU – Kino Helios"},
+                   {"status": "EventCancelled"}, {"status": "EventPostponed"}):
+            with self.subTest(**kw):
+                shows, report = H.rows(SITE, [event(**kw), second()], TODAY)
+                self.assertEqual(([s["title"] for s in shows], report["cancelled"]),
+                                 (["Hetki ennen valoa"], 1))
+
+    def test_the_room_is_published_only_where_the_row_names_one(self):
+        self.assertEqual(self.one()["aud"], "")
+        self.assertEqual(self.one(extra={"fi": "Pieni sali"})["aud"], "Pieni sali")
 
     def test_a_finnish_blurb_is_declared_finnish(self):
-        s = H.rows(SITE, [event(description=(
-            "Sandra Bullockin ja Nicole Kidmanin tähdittämä elokuva vie "
-            "kuutamon valaisemien kepposten ja esiäitien taikuuden sävyttämään "
-            "maailmaan, jossa siskokset kohtaavat menneisyytensä."))], TODAY)[0][0]
-        self.assertEqual(list(s["_syn"]), ["fi"])
+        self.assertEqual(self.one()["_syn"], {"fi": BLURB})
+        self.assertNotIn("_syn", self.one(blurb=""))
 
     def test_the_show_shape(self):
-        s = H.rows(SITE, [event()], TODAY)[0][0]
-        self.assertEqual((s["provider"], s["venue"], s["lang"], s["method"],
-                          s["original"], s["genres"], s["img"], s["soldOut"]),
-                         ("helios", VENUE, "", "", "", "", "", False))
+        s = self.one()
+        self.assertEqual((s["provider"], s["venue"], s["method"], s["original"], s["genres"],
+                          s["img"]), ("helios", VENUE, "", "", "", ""))
         self.assertEqual((s["theatre"], s["eventId"], s["url"]),
-                         ("Kino Helios", "792035", TICKET))
+                         ("Kino Helios", "kulke:68849", TICKET))
 
 
 class RunnerTest(unittest.TestCase):
@@ -192,23 +243,29 @@ class RunnerTest(unittest.TestCase):
         self._out = run.OUT
         run.OUT = pathlib.Path(self.tmp.name)
         self.addCleanup(lambda: setattr(run, "OUT", self._out))
-        self._get = H.get_text
+        self._get, self._pause = H.get_text, H.PAUSE
         self.addCleanup(lambda: setattr(H, "get_text", self._get))
+        self.addCleanup(lambda: setattr(H, "PAUSE", self._pause))
+        H.PAUSE = 0
         self.calls = []
+        # Dated from today, so the rows stay ahead of the run whenever the suite runs.
+        self.today = datetime.datetime.now(H.FI).date()
+        day = lambda n: (self.today + datetime.timedelta(days=n)).isoformat()
+        self.rows = [event(start=f"{day(1)}T18:00"), second(day(2))]
 
-    def serve(self, events, record=None):
-        """`events` answers the calendar; `record` answers each screening's own record."""
+    def serve(self, *pages):
+        """Each page answers one request in turn; an exception is raised instead."""
         def get_text(url, **kw):
-            self.calls.append((url, json.loads(kw["data"].decode())))
-            if url == SINGLE:
-                return json.dumps({"EventData": json.dumps(record or {"breadtext": "None"})})
-            if isinstance(events, Exception):
-                raise events
-            return json.dumps({"EventData": json.dumps(events)})
+            self.calls.append(url)
+            page = pages[len(self.calls) - 1]
+            if isinstance(page, Exception):
+                raise page
+            return json.dumps(page)
         H.get_text = get_text
 
-    def calendar_calls(self):
-        return [c for c in self.calls if c[0] == URL]
+    def page(self, events, nxt=None):
+        return {"meta": {"count": len(events), "next": nxt, "previous": None},
+                "data": events}
 
     def main(self):
         out, err = io.StringIO(), io.StringIO()
@@ -216,154 +273,117 @@ class RunnerTest(unittest.TestCase):
             code = run.main(["helios", "--half", "all"])
         return code, out.getvalue() + err.getvalue()
 
-    def test_the_site_publishes_from_one_post(self):
-        self.serve([event(), event(subtitle="Doc Helios"),
-                    event(title="Myrskyn ikkuna (12)", start="2026-09-24T15:00",
-                          end="2026-09-24T17:00", master="792036")])
+    def published(self, venue=VENUE):
+        return json.loads((run.OUT / f"area-{venue}.json").read_text(encoding="utf-8"))["shows"]
+
+    def keep(self):
+        kept = {"generated": "2026-10-20T00:00:00+00:00", "dates": ["2026-10-20"],
+                "horizon": "2026-10-20",
+                "shows": [{"title": "Yesterday", "start": "2026-10-20T17:00:00+03:00"}]}
+        (run.OUT / f"area-{VENUE}.json").write_text(json.dumps(kept), encoding="utf-8")
+
+    def test_each_house_publishes_from_one_get_by_place_and_window(self):
+        day = (self.today + datetime.timedelta(days=3)).isoformat()
+        self.serve(self.page(self.rows + [event(name="Yleisön suosikit: Sydäntalvi")]),
+                   self.page([event(name="HopeaCine: Lapin sota", place="tprek:7260",
+                                    start=f"{day}T14:00")]),
+                   self.page([kuutamo(start=f"{day}T17:00")]))
         code, log = self.main()
         self.assertEqual(code, 0, log)
-        self.assertEqual(len(self.calendar_calls()), 1)
-        url, body = self.calls[0]
-        self.assertEqual(url, URL)
-        self.assertEqual(body["Language"], "fi")
-        self.assertEqual(body["StartTime"], datetime.datetime.now(H.FI).date().isoformat())
-        shows = json.loads(
-            (run.OUT / f"area-{VENUE}.json").read_text(encoding="utf-8"))["shows"]
-        self.assertEqual(sorted({s["title"] for s in shows}),
-                         ["Myrskyn ikkuna", "Practical Magic: Lumotut sisaret"])
+        self.assertEqual(len(self.calls), 3)
+        for url, place in zip(self.calls, ("tprek:8740", "tprek:7260", "tprek:7255")):
+            self.assertTrue(url.startswith(URL + "?"), url)
+            q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+            self.assertEqual(q, {"location": place, "start": self.today.isoformat(),
+                                 "end": (self.today + datetime.timedelta(days=H.HORIZON)).isoformat(),
+                                 "page_size": "100", "sort": "start_time"})
+        self.assertEqual([(s["title"], s["lang"]) for s in self.published()],
+                         [("Kerro kaikille", "FI-A, FI-S"), ("Hetki ennen valoa", "FI-A, FI-S")])
+        # run.py's central strands pass moves the registered prefix into `method`.
+        self.assertEqual([(s["title"], s["method"]) for s in self.published("vuotalo-helsinki")],
+                         [("Lapin sota", "HopeaCine")])
+        self.assertEqual([s["price"] for s in self.published("kanneltalo-helsinki")],
+                         ["Vapaa pääsy"])
 
-    def test_the_window_asked_for_is_the_declared_horizon(self):
-        self.serve([event()])
-        self.main()
-        _, body = self.calls[0]
-        start = datetime.date.fromisoformat(body["StartTime"])
-        end = datetime.date.fromisoformat(body["EndTime"])
-        self.assertEqual((end - start).days, H.HORIZON)
+    def test_a_house_with_no_row_is_published_empty_beside_the_others(self):
+        self.serve(self.page(self.rows), self.page([]), self.page([]))
+        code, log = self.main()
+        self.assertEqual(code, 0, log)
+        self.assertEqual(self.published("vuotalo-helsinki"), [])
+        self.assertEqual(len(self.published()), 2)
 
-    def test_a_payload_with_no_row_of_this_cinema_fails_and_keeps_the_previous_file(self):
-        """The service answers the whole house, so this is not evidence of a dark week."""
-        kept = {"generated": "2026-09-20T00:00:00+00:00", "dates": ["2026-09-20"],
-                "horizon": "2026-09-20",
-                "shows": [{"title": "Yesterday", "start": "2026-09-20T17:00:00+03:00"}]}
-        (run.OUT / f"area-{VENUE}.json").write_text(json.dumps(kept), encoding="utf-8")
-        self.serve([event(subtitle="Doc Helios"), event(subtitle="")])
+    def test_the_next_page_is_followed_and_asked_of_the_declared_host(self):
+        nxt = "https://elsewhere.example/linkedevents/v1/event/?location=tprek%3A8740&page=2"
+        self.serve(self.page(self.rows[:1], nxt), self.page(self.rows[1:]), self.page([]),
+                   self.page([]))
+        code, log = self.main()
+        self.assertEqual(code, 0, log)
+        self.assertEqual(self.calls[1], URL + "?location=tprek%3A8740&page=2")
+        self.assertEqual(len(self.published()), 2)
+
+    def test_a_place_past_the_page_cap_fails_and_keeps_the_previous_file(self):
+        """The listing carries the schedule, so its front alone is not published."""
+        self.keep()
+        more = f"{URL}?page=2"
+        self.serve(*[self.page(self.rows, more)] * H.MAX_PAGES)
         code, log = self.main()
         self.assertNotEqual(code, 0)
-        self.assertIn("no Kino Helios row", log)
-        after = json.loads((run.OUT / f"area-{VENUE}.json").read_text(encoding="utf-8"))
-        self.assertEqual(after["shows"][0]["title"], "Yesterday")
+        self.assertIn("more than", log)
+        self.assertEqual(len(self.calls), H.MAX_PAGES)
+        self.assertEqual(self.published()[0]["title"], "Yesterday")
 
-    def test_a_clock_clash_on_every_row_fails_the_site(self):
-        """What a dropped offset looks like: every instant three hours off its printed
-        clock. Each row is left out, nothing is left, and the site fails with the
-        previous file kept, instead of publishing every screening at the wrong time."""
-        self.serve([event(span_="ke  23.9.2026 klo 12.00"),
-                    event(start="2026-09-24T15:00", end="2026-09-24T17:00",
-                          span_="to  24.9.2026 klo 12.00")])
+    def test_a_payload_with_no_row_of_this_cinema_keeps_the_previous_file_without_failing(self):
+        """The API answers the whole house, so this is not evidence of a dark week."""
+        self.keep()
+        self.serve(self.page([event(name="Joululomaleffa: Tuhkimo (S)"),
+                              event(name="Yleisön suosikit: Sydäntalvi")]),
+                   self.page([]), self.page([]))
         code, log = self.main()
-        self.assertNotEqual(code, 0)
-        self.assertFalse((run.OUT / f"area-{VENUE}.json").exists())
+        self.assertEqual(code, 0, log)
+        self.assertIn("no screenings:", log)
+        self.assertIn("no cinema row", log)
+        self.assertEqual(self.published()[0]["title"], "Yesterday")
 
     def test_a_refused_request_keeps_the_previous_file(self):
-        kept = {"generated": "2026-09-20T00:00:00+00:00", "dates": [], "horizon": "",
-                "shows": [{"title": "Yesterday", "start": "2026-09-20T17:00:00+03:00"}]}
-        (run.OUT / f"area-{VENUE}.json").write_text(json.dumps(kept), encoding="utf-8")
+        self.keep()
         self.serve(RuntimeError("502 refused"))
         code, log = self.main()
         self.assertNotEqual(code, 0)
-        after = json.loads((run.OUT / f"area-{VENUE}.json").read_text(encoding="utf-8"))
-        self.assertEqual(after["shows"][0]["title"], "Yesterday")
-
-
-# Rakkautta ja virtahepoja's own record, read 2026-09-29: the film's facts end `breadtext`.
-RECORD = {"title": "Rakkautta ja virtahepoja (12)", "breadtext":
-          "Dome Karukosken romanttinen draamaelokuva.<br />\r\n<br />\r\nIk\u00e4raja:12<br />\r\n"
-          "Kesto: 102 min<br />\r\nEnsi-ilta: 25.09.2026<br />\r\nKieli: suomi<br />\r\n"
-          "Tekstitys: suomi<br />\r\n"}
-
-
-def answer(record):
-    return json.dumps({"EventData": json.dumps(record)})
-
-
-class EventLanguageTest(unittest.TestCase):
-    def test_the_record_names_the_audio_and_the_subtitles(self):
-        self.assertEqual(H.event_language(answer(RECORD)), {"lang": "FI-A, FI-S"})
-        other = dict(RECORD, breadtext="Kieli: englanti<br />Tekstitys: suomi, ruotsi<br />")
-        self.assertEqual(H.event_language(answer(other)), {"lang": "EN-A, FI-S, SV-S"})
-
-    def test_a_dubbed_film_says_spoken_in_finnish(self):
-        # Ryhmä Hau: Dinoelokuva and Unohdettu saari, 2026-09-29.
-        dub = dict(RECORD, breadtext="Kesto: 89 min<br />\r\nKieli: puhuttu suomeksi<br />\r\n")
-        self.assertEqual(H.event_language(answer(dub)), {"lang": "FI-A"})
-
-    def test_what_the_record_does_not_state_plainly_is_left_out(self):
-        for text in ("Kesto: 102 min<br />", "Kieli: dari<br />", "None"):
-            with self.subTest(text=text):
-                self.assertEqual(H.event_language(answer(dict(RECORD, breadtext=text))), {})
-
-
-class ScreeningLanguageTest(RunnerTest):
-    def test_each_screening_takes_the_language_its_own_record_states(self):
-        self.serve([event()], record=RECORD)
-        code, log = self.main()
-        self.assertEqual(code, 0, log)
-        (url, body), = [c for c in self.calls if c[0] == SINGLE]
-        self.assertEqual(body, {"Key": "57F8089A89C592CFDB298345F5BABEFF", "Language": "fi"})
-        (show,) = json.loads((run.OUT / f"area-{VENUE}.json").read_text(encoding="utf-8"))["shows"]
-        self.assertEqual(show["lang"], "FI-A, FI-S")
-        self.assertNotIn("_event", show)
-
-    def test_a_cached_record_is_not_read_again(self):
-        self.serve([event()], record=RECORD)
-        self.main()
-        self.calls.clear()
-        self.main()
-        self.assertEqual([c for c in self.calls if c[0] == SINGLE], [])
-
-    def test_a_record_that_fails_leaves_the_screening_published_without_a_language(self):
-        self.serve([event()], record=RECORD)
-        real = H.get_text
-        def failing(url, **kw):
-            if url == SINGLE:
-                raise RuntimeError("502")
-            return real(url, **kw)
-        H.get_text = failing
-        code, log = self.main()
-        self.assertEqual(code, 0, log)
-        (show,) = json.loads((run.OUT / f"area-{VENUE}.json").read_text(encoding="utf-8"))["shows"]
-        self.assertEqual(show["lang"], "")
-
-
-    def test_a_language_pass_that_breaks_leaves_the_programme_published(self):
-        self.serve([event()], record=RECORD)
-        real = H.prices.enrich
-        def broken(*a, **kw):
-            raise OSError("disk full")
-        H.prices.enrich = broken
-        self.addCleanup(lambda: setattr(H.prices, "enrich", real))
-        code, log = self.main()
-        self.assertEqual(code, 0, log)
-        self.assertIn("languages skipped", log)
-        (show,) = json.loads((run.OUT / f"area-{VENUE}.json").read_text(encoding="utf-8"))["shows"]
-        self.assertEqual(show["lang"], "")
+        self.assertEqual(self.published()[0]["title"], "Yesterday")
 
 
 class RegistryTest(unittest.TestCase):
     def test_the_registry_entry(self):
         p = registry.by_id("helios")
         self.assertEqual((p["label"], p["host"], p["book"], p["module"], p["where"]),
-                         ("Kino Helios", "malmitalo.fi", "buy", "helios", "cloud"))
+                         ("Helsingin kulttuurikeskukset", "hel.fi", "buy", "helios", "cloud"))
         self.assertEqual(sum(1 for q in registry.PROVIDERS
                              if q["accent"] == p["accent"]), 1)
 
     def test_the_site_names_the_host_it_is_read_from(self):
-        self.assertEqual(SITE["base"], "https://www.malmitalo.fi")
+        self.assertEqual(SITE["base"], "https://api.hel.fi")
         self.assertNotIn("reads", SITE)
 
-    def test_the_three_filter_fields_are_declared(self):
-        self.assertEqual((SITE["location"], SITE["type"], SITE["subtitle"]),
-                         ("42", "29", "Kino Helios"))
+    def test_the_open_data_licence_is_credited_on_the_status_page(self):
+        """Linked Events is CC BY 4.0. Every page's footer links /status/, which names the
+        source, the licence and that the data is modified."""
+        status = (_ctx.ROOT / "status" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(SITE["base"], "https://api.hel.fi")
+        for anchor in ('<p id="srcOpen"></p>', "$('srcOpen').innerHTML",
+                       'href="https://api.hel.fi/linkedevents/v1/"',
+                       'href="https://creativecommons.org/licenses/by/4.0/"'):
+            self.assertIn(anchor, status)
+        for words in ("muokattuna", "bearbetade", "modified"):
+            self.assertIn(words, status)
+
+    def test_the_filter_fields_are_declared_per_house(self):
+        self.assertEqual(SITE["keyword"], "kulke:29")
+        self.assertEqual([(p["place"], p["venue"], p.get("strand"), p.get("series"))
+                          for p in SITE["places"]],
+                         [("tprek:8740", "helios-helsinki", "Kino Helios", "HopeaCine"),
+                          ("tprek:7260", "vuotalo-helsinki", None, "HopeaCine"),
+                          ("tprek:7255", "kanneltalo-helsinki", "Kino Kuutamo", None)])
+        self.assertEqual(SITE["venues"][0]["id"], "helios-helsinki")
 
 
 if __name__ == "__main__":

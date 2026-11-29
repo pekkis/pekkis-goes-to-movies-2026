@@ -131,6 +131,34 @@ class NeulekinoMarkerTest(unittest.TestCase):
                 self.assertEqual(enrich_tmdb.clean(title), title)
 
 
+class DressAlongMarkerTest(unittest.TestCase):
+    """Kino Aurora published "The Rocky Horror Picture Show (Dress-Along)" on 2026-10-18,
+    99 min, while the TMDB pass matched Kino Kilta's and Riviera's plain title to 36685."""
+
+    def test_the_marker_comes_off_the_search_string(self):
+        for published in ("The Rocky Horror Picture Show (Dress-Along)",
+                          "The Rocky Horror Picture Show (dress along)"):
+            with self.subTest(published=published):
+                self.assertEqual(enrich_tmdb.clean(published), "The Rocky Horror Picture Show")
+
+    def test_the_published_title_keeps_it(self):
+        self.assertEqual(enrich_tmdb.norm("The Rocky Horror Picture Show (Dress-Along)"),
+                         "the rocky horror picture show dress along")
+
+
+class MatineeMarkerTest(unittest.TestCase):
+    """Bio Grand published "Hamnet (matinea)" on 2026-10-19 while the TMDB pass matched the
+    plain title to 858024 at two other cinemas."""
+
+    def test_the_marker_comes_off_the_search_string(self):
+        for published in ("Hamnet (matinea)", "Hamnet (MATINEA)"):
+            with self.subTest(published=published):
+                self.assertEqual(enrich_tmdb.clean(published), "Hamnet")
+
+    def test_the_published_title_keeps_it(self):
+        self.assertEqual(enrich_tmdb.norm("Hamnet (matinea)"), "hamnet matinea")
+
+
 class SubtitledMarkerTest(unittest.TestCase):
     """Kino Ritz published "Kerro kaikille (suomeksi tekstitetty)" on 2026-10-13 beside the
     plain title, which matched, and the row drew no poster."""
@@ -142,6 +170,48 @@ class SubtitledMarkerTest(unittest.TestCase):
     def test_the_published_title_keeps_it(self):
         self.assertEqual(enrich_tmdb.norm("Kerro kaikille (suomeksi tekstitetty)"),
                          "kerro kaikille suomeksi tekstitetty")
+
+    def test_the_spelled_out_language_comes_off_too(self):
+        # Tapio Joensuu, 2026-11-04, beside a plain "Lapin sota" that matched.
+        self.assertEqual(enrich_tmdb.clean("Lapin sota (englanninkielinen tekstitys)"),
+                         "Lapin sota")
+
+    def test_a_bracketed_makers_visit_comes_off(self):
+        # Kino Tapiola, 2026-11-20.
+        self.assertEqual(enrich_tmdb.clean("Yön lapsi (tekijävierailu!)"), "Yön lapsi")
+        self.assertEqual(enrich_tmdb.clean("Romeo + Juliet"), "Romeo + Juliet")
+
+    def test_subtitled_in_english_comes_off_too(self):
+        # Bio Vuoksi, 2026-11-15.
+        self.assertEqual(enrich_tmdb.clean("Lapin sota (tekstitetty englanniksi)"), "Lapin sota")
+
+    def test_an_intermission_comes_off_too(self):
+        # Finnkino, 2026-11-04, at 14 cinemas.
+        self.assertEqual(enrich_tmdb.clean("Lapin sota (väliajalla)"), "Lapin sota")
+
+    def test_a_discussion_after_the_film_comes_off(self):
+        # Kino Aurora, 2026-11-04.
+        self.assertEqual(enrich_tmdb.clean("Naiskäsityöläinen: Elämä ehjäksi kutoen (+keskustelu)"),
+                         "Naiskäsityöläinen: Elämä ehjäksi kutoen")
+        self.assertEqual(enrich_tmdb.clean("Rokumentti: Hacking Hate + paneelikeskustelu"),
+                         "Rokumentti: Hacking Hate + paneelikeskustelu")
+
+    def test_an_introduction_before_the_film_comes_off(self):
+        # Kino Aurora, 2026-11-28.
+        self.assertEqual(enrich_tmdb.clean("Minotaur (+alustus)"), "Minotaur")
+        self.assertEqual(enrich_tmdb.clean("Minotaur + alustus"), "Minotaur")
+        self.assertEqual(enrich_tmdb.clean("Alustus elokuvaan"), "Alustus elokuvaan")
+
+    def test_a_dashed_one_off_screening_comes_off(self):
+        """Ihme Kompleksi, 2026-11-28. Only after a dash, and only last."""
+        for published in ("George Michael: The Faith Tour - YKSITT\u00c4ISN\u00c4YT\u00d6S!",
+                          "George Michael: The Faith Tour \u2013 yksitt\u00e4isn\u00e4yt\u00f6s"):
+            with self.subTest(published=published):
+                self.assertEqual(enrich_tmdb.clean(published), "George Michael: The Faith Tour")
+        for title in ("Yksitt\u00e4isn\u00e4yt\u00f6s - dokumentti",
+                      "X - yksitt\u00e4isn\u00e4yt\u00f6s ja keskustelu"):
+            with self.subTest(title=title):
+                self.assertEqual(enrich_tmdb.clean(title), title)
 
 
 class LastWeekMarkerTest(unittest.TestCase):
@@ -325,6 +395,37 @@ class AudioMarkerTest(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual(enrich_tmdb.clean(title), title)
 
+    def test_ritz_vaasas_english_audio_bracket_comes_off(self):
+        """Ritz Vaasa published "... [Eng Audio]" on 2026-11-02; the plain title matched.
+        Only that marker, only in square brackets and only last."""
+        for published in ("Shaun the Sheep: The Beast of Mossy Bottom [Eng Audio]",
+                          "Shaun the Sheep: The Beast of Mossy Bottom [ENG AUDIO] ",
+                          "Shaun the Sheep: The Beast of Mossy Bottom [English Audio]"):
+            with self.subTest(published=published):
+                self.assertEqual(enrich_tmdb.clean(published),
+                                 "Shaun the Sheep: The Beast of Mossy Bottom")
+        for title in ("Batman [Director's Cut]", "[Eng Audio] Shaun the Sheep",
+                      "Shaun the Sheep [Eng Audio] Live", "Shaun the Sheep (Eng Audio)",
+                      "Shaun the Sheep Eng Audio"):
+            with self.subTest(title=title):
+                self.assertEqual(enrich_tmdb.clean(title), title)
+
+    def test_elokuviin_infos_screening_banners_come_off(self):
+        """Y-Kino and Kino Kyntäjä published these on 2026-11-01 beside the plain titles.
+        Only the listed banners, only first, and the interval only last."""
+        for published, plain in (("AIJJOOS-NÄYTÖS! Hetki ennen valoa", "Hetki ennen valoa"),
+                                 ("ERIKOISNÄYTÖS! Lapin sota", "Lapin sota"),
+                                 ("HUI KAUHAVA! Clayface", "Clayface"),
+                                 ("hui kauhava!  Yön lapsi", "Yön lapsi"),
+                                 ("Lapin sota: VÄLIAIKA!", "Lapin sota"),
+                                 ("Lapin sota : väliaika", "Lapin sota")):
+            with self.subTest(published=published):
+                self.assertEqual(enrich_tmdb.clean(published), plain)
+        for title in ("MAMMA MIA! Here We Go Again", "HUI KAUHAVA!", "Väliaika: Lapin sota",
+                      "Clayface HUI KAUHAVA!", "Lapin sota: väliaikainen"):
+            with self.subTest(title=title):
+                self.assertEqual(enrich_tmdb.clean(title), title)
+
     def test_a_dashed_puhumme_suomea_comes_off(self):
         """Kino Olympia published "Pikku Kummitus Lapanen keppostelee - puhumme suomea" on
         2026-10-12; the plain title matched. Only after a dash, and only last."""
@@ -336,6 +437,20 @@ class AudioMarkerTest(unittest.TestCase):
                                  "Pikku Kummitus Lapanen keppostelee")
         for title in ("Puhumme suomea - dokumentti", "X - puhumme suomea ja ruotsia",
                       "Me puhumme suomea"):
+            with self.subTest(title=title):
+                self.assertEqual(enrich_tmdb.clean(title), title)
+
+    def test_a_trailing_swedish_marker_comes_off(self):
+        """Kino Piispanristi put the Swedish marker after its Pikkuli title on 2026-10-19, with
+        no brackets. The TMDB pass found no match for it and matched the SUOMEKSI row. Only
+        the last words come off."""
+        for published in ("Pikkuli ja T\u00e4htipeura P\u00c5 SVENSKA",
+                          "Pikkuli ja T\u00e4htipeura p\u00e5 svenska",
+                          "Pikkuli ja T\u00e4htipeura, pa svenska"):
+            with self.subTest(published=published):
+                self.assertEqual(enrich_tmdb.clean(published), "Pikkuli ja T\u00e4htipeura")
+        for title in ("P\u00e5 svenska: Lilla Sp\u00f6ket Laban Busar Vidare",
+                      "Raka Bananer - Svenska veckan"):
             with self.subTest(title=title):
                 self.assertEqual(enrich_tmdb.clean(title), title)
 
@@ -691,6 +806,16 @@ class AliasTest(unittest.TestCase):
                 self.assertEqual(enrich_tmdb.queries(published)[0], first)
         self.assertEqual(enrich_tmdb.queries("Vilimit-festivaali: Aavesoturi (1987)")[0],
                          "Vilimit-festivaali: Aavesoturi")
+
+    def test_afternoon_tea_is_a_strand(self):
+        """Riviera, 2026-10-30: the film keeps its own title and the strand moves to method."""
+        published = "Afternoon Tea: J\u00e4rki ja tunteet"
+        self.assertEqual(enrich_tmdb.queries(published)[0], "J\u00e4rki ja tunteet")
+        show = {"title": published, "method": ""}
+        strands.apply(show)
+        self.assertEqual((show["title"], show["method"]),
+                         ("J\u00e4rki ja tunteet", "Afternoon Tea"))
+        self.assertEqual(strands.split("Afternoon Tea"), ("Afternoon Tea", ""))
 
     def test_the_year_survives_the_strand_and_the_cache_key_keeps_it(self):
         """The half that stops two years of one title folding. The trailing year leaves
