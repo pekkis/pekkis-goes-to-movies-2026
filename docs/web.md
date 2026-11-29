@@ -219,7 +219,7 @@ When a name brings several films, the page lists each with its original title wh
 
 **Facets** ([lib/facets.ts](../apps/web-front/src/lib/facets.ts), the `SearchResults` island):
 
-- There are four: time of day (before 12, 12–17, 17–21, 21 and later, where a show after midnight counts as late), venue, film (alphabetical) and **genre** (TMDB's Finnish genres, the cinema's own for an unmatched listing; added 2026-11-29 after the focus group asked for one). A film counts under each of its genres, and two checked genres show films of either.
+- There are four: time of day (before 12, 12–17, 17–21, 21 and later, where a show after midnight counts as late), venue, film (alphabetical) and **genre** (TMDB's Finnish genres, the cinema's own for an unmatched listing; added 2026-11-29 after the focus group asked for one). A film counts under each of its genres, and two checked genres show films of either. Like the film facet, it is hidden when the results have one film (a film's page): every screening carries all its genres.
 - **Venues are listed by provider**, nearest first within each. A provider with two or more venues in the results gets its own checkbox, which checks or unchecks all of them, and shows half-checked when only some are. A season ticket holder can pick "Finnkino" in one click (maintainer's feedback, 2026-10-19). A cinema that is its own provider is a plain row.
 - Nothing checked means everything is shown.
 - Each value's count applies the _other_ facets. A value that would show nothing is disabled, and unchecking can still lead to an empty result, which the page says.

@@ -203,4 +203,10 @@ describe("SearchResults: the selection in the address (2026-11-29)", () => {
     fireEvent.click(option("Lajityyppi", "Kauhu"));
     expect(screen.getByText("1 näytös")).toBeTruthy();
   });
+
+  it("has no genre facet for one film, whose every screening carries all its genres", () => {
+    const one = SHOWS.filter((s) => s.film.id === "lapin");
+    render(<SearchResults screenings={one} distances={{}} now={NOON_INSTANT.toString()} />);
+    expect(screen.queryByText(/^Lajityyppi/, { selector: "summary" })).toBeNull();
+  });
 });

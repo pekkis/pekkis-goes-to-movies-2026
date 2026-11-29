@@ -294,7 +294,8 @@ const Results = ({
               filterable={films.length > 8}
             />
           )}
-          {genres.length > 1 && (
+          {/* One film (a film's page) has all its genres on every screening: nothing to narrow. */}
+          {films.length > 1 && genres.length > 1 && (
             <FacetGroup
               facet="genres"
               legend={fi.genresFacet}
