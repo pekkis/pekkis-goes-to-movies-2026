@@ -19,7 +19,7 @@ import run
 class FakeMod:
     __name__ = "fakemod"
     SITES = [
-        {"provider": "kotkanleffat", "venues": []},        # cloud in the registry
+        {"provider": "biorexkokkola", "venues": []},       # cloud in the registry
         {"provider": "joutsankino", "venues": []},         # local in the registry
     ]
 
@@ -37,12 +37,12 @@ def ids(sites):
 class SitesForTest(unittest.TestCase):
     def test_cloud_excludes_a_local_site(self):
         self.assertNotIn("joutsankino", ids(run.sites_for(FakeMod, "cloud")))
-        self.assertIn("kotkanleffat", ids(run.sites_for(FakeMod, "cloud")))
+        self.assertIn("biorexkokkola", ids(run.sites_for(FakeMod, "cloud")))
 
     def test_local_takes_the_local_site_and_not_the_cloud_one(self):
         got = ids(run.sites_for(FakeMod, "local"))
         self.assertIn("joutsankino", got)
-        self.assertNotIn("kotkanleffat", got)
+        self.assertNotIn("biorexkokkola", got)
 
     def test_all_keeps_every_site(self):
         self.assertEqual(len(run.sites_for(FakeMod, "all")), 2)
@@ -64,7 +64,7 @@ class SitesForTest(unittest.TestCase):
         route, and an empty name in the message says nothing."""
         class Nameless:
             __name__ = "nameless"
-            SITES = [{"venues": []}, {"provider": "kotkanleffat", "venues": []}]
+            SITES = [{"venues": []}, {"provider": "biorexkokkola", "venues": []}]
         with self.assertRaises(run.UnregisteredProvider) as cm:
             run.sites_for(Nameless, "cloud")
         self.assertIn("<no provider id>", str(cm.exception))
@@ -74,6 +74,32 @@ class SitesForTest(unittest.TestCase):
         exercised by hand. There is no half for the entry to be in both of, and the
         suite still reports it."""
         self.assertEqual(len(run.sites_for(OrphanMod, "all")), 3)
+
+
+class ParkedTest(unittest.TestCase):
+    """A parked provider is read by neither half and still by `all`. The registry is
+    patched, so this holds whichever providers are parked today."""
+
+    def setUp(self):
+        self._by_id = registry.by_id
+
+        def by_id(pid):
+            p = self._by_id(pid)
+            return {**p, "parked": "2026-11-28"} if pid in ("biorexkokkola", "joutsankino") \
+                else p
+        registry.by_id = by_id
+
+    def tearDown(self):
+        registry.by_id = self._by_id
+
+    def test_neither_half_reads_a_parked_site(self):
+        for half in ("cloud", "local"):
+            with self.subTest(half=half):
+                self.assertEqual(run.sites_for(FakeMod, half), [])
+
+    def test_all_still_reads_it(self):
+        self.assertEqual(ids(run.sites_for(FakeMod, "all")),
+                         ["biorexkokkola", "joutsankino"])
 
 
 class HalfOfTest(unittest.TestCase):
@@ -141,8 +167,31 @@ class LiveRegistryTest(unittest.TestCase):
                 self.assertEqual(set(cloud) & set(local), set(),
                                  "a provider fetched by both halves has two writers "
                                  "on its venues file")
-                self.assertEqual(sorted(cloud + local), sorted(ids(mod.SITES)),
-                                 "a site in neither half is never fetched")
+                parked = [pid for pid in ids(mod.SITES)
+                          if (registry.by_id(pid) or {}).get("parked")]
+                self.assertEqual(sorted(cloud + local + parked), sorted(ids(mod.SITES)),
+                                 "a site in neither half and not parked is never fetched")
+
+    def test_the_parked_providers_are_named(self):
+        """None since 2026-11-29: Kinopirtti and Kinotar 123, parked on 2026-11-28, read
+        locally. Explicit, so parking or unparking one is a failing test and a decision."""
+        self.assertEqual(sorted(p["id"] for p in registry.PROVIDERS if p.get("parked")), [])
+
+    def test_the_pages_are_told_which_providers_are_parked(self):
+        """build_pages reads data/providers.json, which registry.frontend() writes."""
+        self.assertEqual(sorted(p["id"] for p in registry.frontend() if p.get("parked")), [])
+
+    def test_the_local_etiketti_sites_are_read_as_one_upstream(self):
+        """Eight hosts at a time drew Cloudflare's 429 on 9 of 14 sites; one at a time drew
+        none (2026-11-28 UTC, run.SHARED_UPSTREAMS). Every local eTiketti site, Kinopirtti
+        and Kinotar 123 included, sits in one group, so a new local one is a decision."""
+        etiketti = importlib.import_module("etiketti")
+        groups = run.host_groups(run.sites_for(etiketti, "local"))
+        self.assertEqual(len(groups), 1)
+        got = [s["provider"] for _, s in groups[0]]
+        self.assertGreaterEqual(len(got), 10)
+        self.assertIn("kinopirtti", got)
+        self.assertIn("kinotar", got)
 
     def test_joutsan_kino_is_routed_local_and_shares_its_module(self):
         """The case this exists for: a local site inside an otherwise cloud module."""
@@ -154,17 +203,23 @@ class LiveRegistryTest(unittest.TestCase):
         self.assertIn("joutsankino", ids(run.sites_for(etiketti, "local")))
         self.assertGreater(len(run.sites_for(etiketti, "cloud")), 1)
 
-    def test_the_local_etiketti_sites_are_the_four_that_403_a_runner_and_haapamaki(self):
-        """Savon Kinot joined the local half on 2026-09-04, Cine and Star on 2026-09-08:
-        each sits behind Cloudflare, which answers a datacenter address 403 at the edge
-        while an ordinary connection gets 200. Haapamäen Elokuvat came with its move from
-        Johku on 2026-09-29, local as it was there until a committed run log shows a
-        runner reads it. The list is explicit so a site drifting between halves is a
-        failing test and a decision, never a side effect of a registry edit."""
+    def test_the_local_etiketti_sites_are_the_ones_that_403_a_runner_and_haapamaki(self):
+        """Savon Kinot joined the local half on 2026-09-04, Cine and Star on 2026-09-08,
+        and seven more on 2026-10-24 by the maintainer's decision: each sits behind
+        Cloudflare, which answers a datacenter address 403 at the edge while an ordinary
+        connection gets 200. Haapamäen Elokuvat came with its move from Johku on
+        2026-09-29, local as it was there until a committed run log shows a runner reads
+        it. Kinopirtti and Kinotar 123 followed on 2026-11-29, for the same 403 at the
+        edge. The list is explicit so a site drifting between halves is a failing test and a
+        decision, never a side effect of a registry edit."""
         etiketti = importlib.import_module("etiketti")
         self.assertEqual(ids(run.sites_for(etiketti, "local")),
-                         ["savonkinot", "joutsankino", "cine", "star", "haapamaki"])
-        for pid in ("savonkinot", "cine", "star"):
+                         ["kotkanleffat", "savonkinot", "kinopirtti", "leffabuumi",
+                          "studio123jarvenpaa", "studio123kouvola", "ihmekompleksi", "kino123",
+                          "kinotar", "biogrand", "joutsankino", "cine", "star", "haapamaki"])
+        for pid in ("savonkinot", "cine", "star", "kotkanleffat", "leffabuumi",
+                    "studio123jarvenpaa", "studio123kouvola", "ihmekompleksi", "kino123",
+                    "biogrand", "kinopirtti", "kinotar"):
             with self.subTest(provider=pid):
                 self.assertEqual(registry.by_id(pid)["where"], "local")
                 self.assertNotIn(pid, ids(run.sites_for(etiketti, "cloud")))

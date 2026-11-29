@@ -6,6 +6,7 @@ import {
   parseRating,
 } from "../../../src/providers/finnkino/parse.ts";
 import type { FinnkinoRawSnapshot } from "../../../src/providers/finnkino/raw.ts";
+import { findSeries } from "../../../src/series/registry.ts";
 import { loadFixture } from "../../fixtures.ts";
 
 const snapshot = (overrides: Partial<FinnkinoRawSnapshot> = {}): FinnkinoRawSnapshot => ({
@@ -230,6 +231,24 @@ describe("parseFinnkino", () => {
     expect(parsed.unmappedLabels).toEqual([]);
   });
 
+  it("files the knitting attribute under the Neulekino series (2026-11-24)", () => {
+    const raw = snapshot();
+    const response = raw.showtimes["fixture"] as {
+      showtimes: { id: string; attributeIds: string[] }[];
+      relatedData: { attributes: unknown[] };
+    };
+    response.relatedData.attributes.push({
+      id: "X1",
+      name: { text: "Neulontanäytös" },
+      shortName: { text: "Neulonta" },
+    });
+    response.showtimes.find((s) => s.id === "1004-5833")!.attributeIds.push("X1");
+    const parsed = show(parseFinnkino(raw), "1004-5833");
+    expect(parsed.series).toEqual(["Neulonta"]);
+    expect(parsed.unmappedLabels).toEqual([]);
+    expect(findSeries("Neulonta")).toBe("neulekino");
+  });
+
   it("reports an attribute it does not know", () => {
     const raw = snapshot();
     const response = raw.showtimes["fixture"] as {
@@ -254,6 +273,8 @@ describe("field parsers", () => {
     ["TU-A", { role: "audio", languages: ["tr"] }],
     // A stray dot in Finnkino's "japani" attribute (2026-10-28).
     [".JA-A", { role: "audio", languages: ["ja"] }],
+    // Georgian under the country's code, "georgia" (2026-11-24).
+    ["GE-A", { role: "audio", languages: ["ka"] }],
     ["SEVERAL", undefined],
     ["Annisk_K18", undefined],
   ])("parseLanguageAttribute(%s)", (input, expected) => {

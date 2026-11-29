@@ -12,6 +12,9 @@ and are not inventoried; see "Access and ethics" in `CLAUDE.md`.
 Each topic separates what was observed from what was concluded, because several
 conclusions here were wrong the first time and the observations were not.
 
+The 2026-10-24 search for public APIs behind the cinemas read as pages, with Kino
+Kirkkonummi and Kino Tapiola as candidates, is in [public-apis.md](public-apis.md).
+
 ---
 
 ## BioRex
@@ -138,8 +141,9 @@ GET {base}/wp-content/plugins/nexxo-scope/public_api.php
 
 **Status and next step**
 
-Live as `scripts/providers/nexxo.py`, eight providers on six hosts, cloud half. No next
-step; a further Nexxo cinema is a `SITES` entry.
+Live as `scripts/providers/nexxo.py`, nine providers on six hosts, cloud half. No next
+step; a further Nexxo cinema is a `SITES` entry. Kino Marilyn left for eTiketti by
+2026-10-30, as recorded under eTiketti.
 
 ---
 
@@ -176,6 +180,21 @@ Labels carry no colon and genres sit under a label reading `genre`. `/?shows=all
 every screening twice, in a desktop and a mobile wrapper, which is why a screening is
 keyed on its `/salikartta?id=` href.
 
+**Niagara's place moved to `data-locations`** on 2026-10-21, with the date in `data-dates`
+and a bare `item` class. Read again on 2026-10-29 at 19:26 UTC, all 50 items on the front
+page carry `["tampere"]`. The Lapin sota and Järki ja tunteet film pages give three
+screenings each, the same as copies saved at 18:51 UTC.
+
+**Kino Marilyn moved here from Nexxo** (read 2026-10-30). kinomarilyn.fi answers 301 to
+www.kinomarilyn.fi, which serves this listing in the `data-dates` shape with the town in
+`data-locations` and the place line `KINO MARILYN | SALI`, or `| AULA` for the foyer. The
+Nexxo `public_api.php` path redirects and then answers 404. The front page listed 53 dated
+screenings with a `/salikartta?id=` link each. A read of the 27 film pages linked from
+`/elokuvat/ohjelmistossa` and `/elokuvat/naytosajat` gave the same 53 ids, with the same
+dates, times, titles and prices. Two of them print `Lippu 0,00€`, and the quiz page says
+entry is free. The server answers `nginx` with no Cloudflare header. The first cloud run
+after the release read it the same day, 52 screenings with `exit=0`.
+
 **Niagara lists its screenings on its front page** (cinemaniagara.fi, read 2026-10-13). It
 links no `/elokuvat/naytosajat`. The front page renders every screening as a dated item, 59
 ticket ids over 36 films, and `/erikoisnaytokset` the special screenings, 5 ids over 3 of
@@ -197,8 +216,57 @@ than compared to the whole of it: Leffabuumi prints "Mikkeli Kinolinna" against 
 
 **Status and next step**
 
-Live as `scripts/providers/etiketti.py`, twenty providers and thirty venues, four of them
-on the local half. No next step.
+Live as `scripts/providers/etiketti.py`, twenty-three providers with thirty-three venues.
+Twelve of the providers run on the local half (measured 2026-10-30). No next step.
+
+**Kinopirtti and Kinotar 123: the runner is refused, the repo's client reads them locally**
+(read 2026-11-28 UTC from an ordinary connection, with the adapter's User-Agent)
+
+- Every cloud run from 2026-11-25 failed both: `HTTP Error 403` from Cloudflare for
+  kinopirtti.fi, and for jamsankinotar.fi a 404 on 11-26 and 11-27 and from 11-28 a 200
+  with no film container, from `logs/run-etiketti.log`.
+- `common.fetch`, which is urllib over HTTP/1.1, read both `www.` hosts at 23:33Z on
+  2026-11-28. `www.kinopirtti.fi/elokuvat/ohjelmistossa` answered 200 with 15 film links
+  and the film container, and one film page answered 200 with its showtimes.
+  `www.jamsankinotar.fi/elokuvat/ohjelmistossa` answered 200 with 10 film links and the
+  container, and one film page answered 200 with its showtimes.
+- curl 8.7.1, which negotiates HTTP/2 by default, got 403 with `cf-mitigated: challenge`
+  on the same listing a minute later, and `curl --http1.1` got 200. The 403s first recorded
+  here on 2026-11-28, on both `www.` hosts, on `/wp-json/` and on `kinopirtti.etiketti.app`
+  and `kinotar.etiketti.app`, were all curl over HTTP/2. They describe that client, not the
+  adapter's.
+- Neither cinema left eTiketti (DNS, read 2026-11-28 UTC). `www.jamsankinotar.fi` and
+  `www.kinopirtti.fi` are CNAMEs of `customers.etiketti.app` on Cloudflare. The apex
+  `jamsankinotar.fi` sits on a hostingpalvelu.fi nginx (31.217.193.160). It answers `/`
+  with a 301 to `https://www.jamsankinotar.fi/` over both http and https, and
+  `/elokuvat/ohjelmistossa` with a 404 and no redirect. The apex `kinopirtti.fi` answers
+  both paths with a 301 to the same path on `www.`. `www.jamsankinotar.fi/robots.txt`
+  disallows only `/salikartta`, `/tili` and `/ostoskori`.
+- Inference: the runner's refusal is the datacenter case already seen on the sites moved
+  local on 2026-10-24, and the local half reads both. Kinotar's cloud 404 comes from its
+  `base` naming the apex. Its empty 200 of 2026-11-28 is not explained.
+- Status: both were parked on 2026-11-28 UTC on the curl reading, and unparked the same
+  night on the maintainer's word ("dont park if the domains work"). Both run on the local
+  half, and both `base` values name the `www.` host the listing is served from. The
+  theatre-page notice went with the parking. Record:
+  [docs/archive/2026-09-providers.md](../archive/2026-09-providers.md).
+
+**The local eTiketti hosts share one Cloudflare rate limit** (runs of `run.py etiketti
+--half local` from an ordinary connection, 2026-11-28 UTC, logs kept outside the repo)
+
+- From 2026-11-25 every committed local run failed eight sites on a Cloudflare 429 on a
+  film page (`logs/run-etiketti-local.log`, `check_runs.py`: carried for 4 to 6 runs).
+- The local hosts resolve either to eTiketti's Cloudflare front (`customers.etiketti.app`,
+  `proxy-fallback.etiketti.app`, `etiketti.app` or Cloudflare addresses) or to
+  37.27.133.175. Hosts of both kinds answered 429 with `Server: cloudflare` and a CF-Ray.
+- 23:33Z, `KINO_MAX_HOSTS=1`, 12 sites: 211 requests in 6 min 3 s, no 429, every site read.
+- 23:40Z, default 8 hosts at a time, 14 sites: 110 requests in 2 min 29 s, 9 sites failed
+  on a 429.
+- 23:46Z, default 8 hosts, the 14 local hosts grouped as one upstream
+  (`run.SHARED_UPSTREAMS`): 253 requests in 7 min 12 s, no 429, all 14 sites read.
+- Inference: the limit counts one client across all of eTiketti's customer hosts, and the
+  per-site sleep only paces a site, not the platform. The cloud half's eTiketti sites are
+  not grouped, because the runner has not met the 429.
 
 ---
 
@@ -276,7 +344,8 @@ The sweep of the four known sites, read 2026-09-05:
   autumn 2026.
 - **KuvaTähti** (Kuvala, Kauttuan Kuva): the storefront sits behind Cloudflare and loads
   showtimes client-side through `/api/auth/widget-session` and `X-ApiKey`, the route
-  declined above. Both venues listed nothing during a maintenance break.
+  declined above. Both venues listed nothing during a maintenance break. The reading of
+  2026-10-31 supersedes this access conclusion, see "Sun Kino and Kuva-Tähti, 2026-10-31".
 - **Virtasali** (Kalajoki): WordPress, a municipal culture hall with 0 of 12 events in
   `category-elokuvat`. Dropped, and **that was wrong**: re-read 2026-09-20, every ticket
   button on the page points at `kinovirta.johku.com`, a Johku storefront serving the
@@ -318,6 +387,7 @@ Kino Tapiola got its own parser on 2026-09-05 (`scripts/providers/tapiola.py`). 
 is read from its front page and keeps `price` and `aud` empty; the headless-render option
 was deferred by the maintainer the same day, with no more polling on the local half for
 now. KuvaTähti stays unread, and Kulttuurimylly is read from 2026-10-13. Next step: none open.
+KuvaTähti's block was lifted on 2026-11-01, see "Sun Kino and Kuva-Tähti, 2026-10-31".
 
 ---
 
@@ -421,6 +491,10 @@ näytöksiä valitsemallasi päivämäärällä." Unchanged since 2026-09-19. Ne
 a later Monday and add it when it lists a film. **Ask for that path without a trailing
 slash** -- `/elokuvat/ohjelmistossa/` answers 302 to `/404`, which reads like a dead site
 and is not one.
+
+Re-read 2026-10-21 (issue #17): the listing linked three films, Lapin sota, Pikkuli ja
+Tähtipeura and Pirjo i Sverige, with five screenings on 24. and 25.10., the place line
+"KINO KAUSTINEN" and prices of 12 and 13 €. Built that day.
 
 ---
 
@@ -782,6 +856,9 @@ the Engel investigation separately found that `allproducts.json` carries only th
 per product even when it does answer, which would not be a programme anyway. "This endpoint
 is closed" is not "there is no public source".
 
+The reading of 2026-10-31 found that public source, and it supersedes the blocking
+conclusion above. See "Sun Kino and Kuva-Tähti, 2026-10-31".
+
 ### Cine Mäntsälä, mantsala.cine.fi: implementable, through its own page's request
 
 **Established 2026-09-15 by reading the page's own code**, not by guessing a Gilda
@@ -871,9 +948,21 @@ which is worse for a reader than everything else here. Worth a decision before a
 
 **Status and next step**
 
-Sun Kino is blocked on the Johku key. Bio Savoy was the highest-value of the three, for a
+Sun Kino is blocked on the Johku key. That block was lifted on 2026-11-01, see "Sun Kino and
+Kuva-Tähti, 2026-10-31". Bio Savoy was the highest-value of the three, for a
 new autonomous region, a source that needs no date inference and Swedish-language content
 for an interface that already has a Swedish mode; it was added on 2026-09-15 in `aec9ff4d`.
+
+**New site, read 2026-10-29.** The Drupal site went down on 2026-10-21 and a rebuilt Laravel
+site went live on 2026-10-28 with a Let's Encrypt certificate issued that day. http now
+redirects to `https://www.biosavoy.ax/`. There is no API: the one script handles menus and
+tabs, the CSP allows only same-origin connections and `/api` answers 404. `/spelschema` lists
+the week as "Torsdag 29/10" headings with time, title and hall per row, without a year. Each
+`/film/{slug}` page lists "Speltid", "Åldersgräns" ("Från N år", "Tillåten för alla") and
+"Pris" in a facts list, and repeats its own screenings under `film-day-YYYY-MM-DD` panels with
+a price per row. On that day 39 schedule rows over 10 films matched the film pages' rows
+exactly, 28 at 15 € and 11 at 13 €. One unscheduled film, `hexed`, printed "Pris 13" with no
+euro sign.
 Cine Mäntsälä's source question is answered as of 2026-09-15: read `show_times/`, never the
 JSON-LD. The adapter was written the same day, `scripts/providers/cinemantsala.py`, and the
 decisions it rests on are in
@@ -936,7 +1025,8 @@ Row shape, inside a day group:
 Live as `scripts/providers/johku.py`, four providers, four venues, cloud half, published
 2026-09-18 and verified on the runner in the dispatch that committed `ca17dc58`. No next
 step. `kuvatahti.fi` runs the same storefront and renders no `data-showtime`; why is not
-established.
+established. The 2026-10-31 reading found the cause. The schedule is on the venue pages and
+the browser fetches it, see "Sun Kino and Kuva-Tähti, 2026-10-31".
 
 ---
 
@@ -1032,7 +1122,8 @@ agent, kinokulma.fi in the built-in browser, and the storefront's JavaScript bun
 2026-10-10; the decisions are in
 [docs/archive/2026-09-providers.md](../archive/2026-09-providers.md). A live parse that
 day matched each cinema's rendered page. No next step for the six. Kuva-Tähti's
-`/fi_FI/naytosajat` was not read for a `showtimes` block.
+`/fi_FI/naytosajat` was not read for a `showtimes` block. Its venue pages were read on
+2026-10-31, see "Sun Kino and Kuva-Tähti, 2026-10-31".
 
 ---
 
@@ -1163,7 +1254,8 @@ on the seven front pages)
 own per-person statement, establishes it, on the maintainer's policy of 2026-10-16. A
 ticket sentence that names a group of people states no price, and a stated price settles
 nothing where a paid ticket is named for one. A price the ticket names establish stands
-beside such a sentence. The record is in
+beside a separate concession, and a drawn amount the description gives a group stays
+unpriced unless the statement for everyone gives it too. The record is in
 [docs/archive/2026-09-providers.md](../archive/2026-09-providers.md). No next step.
 
 ---
@@ -1283,6 +1375,11 @@ Source list: the Finnish Wikipedia article "Luettelo Suomen elokuvateattereista"
 
 - **Kino-Huovi**, Harjavalta: Duda site served as a JSON document; two screenings in prose
   with no year ("19.9. LA klo 18.00", "20.-21.9. SU ja MA klo 18.00").
+  On the front page read 2026-10-29 at 18:52 and 19:26 UTC, one card names two dates with
+  their own weekday and time ("LAPIN SOTA 1.11. SU klo 18.00 2.11. MA klo 15.00", 15 €).
+  Its link `/kopio-seuraavasta-lentaevae-kuolema` answered 200 at 19:29 UTC.
+  On the front page read 2026-11-01, one card names one date with two times
+  ("KERRO KAIKILLE 3.11. TI klo 15.00 ja klo 18.00", 12 €).
 - **Kino Akustiikka**, Ylivieska: town event system renders client-side.
 - **Kino Kuusamotalo**: front page names one film, one post per film. **Off this
   list 2026-09-20**: the posts carry `Esitysajat:` with dated lines, and
@@ -1380,6 +1477,16 @@ answered the same 12 bytes. Nothing has changed and nothing is owed here. Bio-Sa
 no screening through the platform, and the day it does it is one `SITES` entry with the
 `locationid` discovered by asking. Bio Sydväst needs the municipality to publish dates in
 a page rather than in prose, and nothing here tests for that.
+
+**Re-read 2026-10-21 (issue #19): the silence was the request.** Plugin 25.051 on
+biosalo.fi answers `{"shows": []}` unless `movieid` is sent, and its own `showlist.js`
+always sends it. With `movieid=0`, `locationid=1` gave 49 shows in rooms 1, 2 and 7 (Bio-Salo
+1 to 3) and `locationid=2` gave 22 in rooms 3 and 4, which is Bio Stara in Paimio:
+`biostara.fi` (plugin 24.016) renders location 2 from biosalo.fi's API, so the 2026-09-15
+reading of Bio Stara as its own empty tenant was the same request. Asked the same day with
+and without `movieid=0` at each site's own `days`, Kino Metso answered the same 40 shows,
+and Kino Marilyn gained six concerts, a stand-up show and a ballet broadcast and lost one
+karaoke row. Built for this tenant only. Bio Jukola was not re-read with `movieid`.
 
 ---
 
@@ -1567,6 +1674,40 @@ reads `exit=0`, and the 2 showtimes in the committed data, su 20.9. at 15:00 and
 10 € each, are the two the site lists, both with a poster and a ticket link. No next
 step.
 
+### The PHP page (2026-11-01)
+
+**Findings** (navettakino.fi read as a visitor on 2026-11-01)
+
+The cloud run at 09:31 UTC read the WordPress page and the one at 12:19 UTC got a 1.9 KB
+page with no WordPress heading. The site is now hand-written PHP with W3.CSS. `/` and
+`/index.php` serve the same page:
+
+    <h2>Seuraavat näytökset</h2> ... <h2>Tänään</h2><p>Lapin sota klo 17:00 - <a href='varaa.php?id=80'>Varaa liput</a></p>
+    <div class='w3-auto w3-card w3-container'>
+      <a href='leffa?id=100004470'><img src=kuvat/jul_100004470.jpg alt='Juliste'></a>
+      <h2>Lapin sota</h2><p>K16, kesto 158 min, liput 11 €</p>
+      <h4>Näytökset</h4><p>su 01.11 klo 17:00 - <a href='varaa.php?id=80'>Varaa</a></p>
+
+- Each screening now links a reservation page, `varaa.php?id=N`. It was not requested.
+- The film page, `leffa?id=N`, answered 200. It has the title, a YouTube trailer, the
+  synopsis in one paragraph with blank lines between its parts and a closing
+  "Elokuvateattereissa 23.10.", then `<b>Pääosissa:</b>`, `<b>Ikäraja:</b>` and
+  `<b>Kesto:</b>` paragraphs and the screening times again.
+- `tulevaa.php` lists coming films by month without dates.
+- `robots.txt` answers 404. The intro sentence about times appearing early in the week is
+  gone.
+
+**Inferences and open questions**
+
+- The page with no screenings has not been seen. The adapter confirms an empty programme
+  only when the heading renders and no date or clock appears anywhere on the page.
+
+**Status and next step**
+
+`navetta.py` reads the cards, copies each `Varaa` href and takes the synopsis from the
+film page. The registry's `book` moved from `door` to `reserve`. Next step: read the
+first cloud run after the release in `logs/run-navetta.log`.
+
 
 ## Pyhäsalmen VPK, and the My Calendar plugin (2026-09-19)
 
@@ -1684,6 +1825,12 @@ this is where the measurement behind it lives.
 Not built. Declare a venue when `run-kinotour.log` names its town in the undeclared count,
 not from the directory. No probe of the remaining pages of `/locations/` was made.
 
+**Kurkisali's own label.** The listing read on 2026-10-18 from an ordinary connection had 25
+cards, and 11 of them had `data-city="Kyrö/Pöytyä"`, the place line "Kyrö/Pöytyä · Kurkisali"
+and the address Kyröntie 16 in the card details. The town filter had three options,
+Kyrö/Pöytyä, Lieto and Naantali. The Kurkisali venue in `kinotour.py` now matches that exact
+label.
+
 ---
 
 ## Which platforms exist: the directory and domain sweeps
@@ -1776,7 +1923,7 @@ without both, a zero reads as an answer when it is a failure to ask.
 | Kinoma | Hyvinkää | 225 | none reachable | **no published programme** |
 
 The four that were built have a section each in
-[docs/archive/2026-09-providers.md](docs/archive/2026-09-providers.md). Seat counts are the
+[docs/archive/2026-09-providers.md](../archive/2026-09-providers.md). Seat counts are the
 maintainer's brief and were not independently measured, except Kino Hannikainen's 250,
 which the storefront's own `og:description` states, and Kino Kuusamotalo's 520, which
 kuusamotalo.fi states.
@@ -1832,6 +1979,65 @@ recorded; the token-shaped string in the page is deliberately not written down.
 the cinemas publishing a feed, or the maintainer separately approving the widget flow.
 The first two make both cinemas an ordinary `johku.py` `SITES` entry.
 
+The reading of 2026-10-31 below supersedes the access conclusion of this section. The
+observations above stand as what was read on 2026-09-21.
+
+### Sun Kino and Kuva-Tähti, 2026-10-31
+
+GitHub issue #20, opened 2026-10-30, reported that both merchants answer Johku's anonymous
+`showschedule.json`. The claim was re-read as a visitor with the `Leffavuoro/1.0` user
+agent on 2026-10-31, 21:44 to 21:51 UTC.
+
+**Findings**
+
+- Each of the six venue pages, `/fi_FI/naytosajat/{venue}` on `elokuviin.info` and
+  `www.kuvatahti.fi`, requests
+  `/api/{shop}/fi_FI/showschedule.json?details=true&storefront=true&version=fi_FI&from={date}&category=2&resourcepool={n}`
+  after loading. The request carries no `X-ApiKey` and no `Authorization` header, and it
+  answers 200. No page requested `/api/auth/widget-session`. This was observed in headless
+  Chromium over 13 page loads.
+- The pool comes from the page's own `linkedcontent/{product}.json` as
+  `showtimeresourcepool_id`. In shop `elokuviin` Sun Kino is 2, Kino Kyntäjä 3, Y-Kino 4
+  and Alareksi 5. In shop `kuvatahti` Kuvala is 2 and Kauttuan Kuva 3.
+- `__NUXT_DATA__` on both venue pages has an empty `apiKey` and `isWidget` false. The
+  storefront's entry script sets `X-ApiKey` only when the store's `apiKey` is set, and it
+  holds no `widget-session` string.
+- Without `resourcepool` the same request returned the shop's whole programme, 57 entries
+  for `elokuviin` and 21 for `kuvatahti`. Those were identical, field for field, to the six
+  per-venue answers together. The member shop `sunkino` answered `{"data":[]}`.
+- 13 of the 57 `elokuviin` entries had titles beginning `YKSITYISNÄYTÖS!`, a private
+  screening. The venue pages draw them like other screenings.
+- `storefronturl` leads to the film's public page, which lists the screening with its date,
+  time, hall and price. Kuva-Tähti's links are on `kuvatahti.johku.com`.
+- `robots.txt` on both hosts disallows neither path. No response carried `CF-Ray`. Both
+  hosts resolve to the same two addresses as `kinokulma.fi` and `www.biomarilyn.com`, two of
+  the built Johku storefronts, and neither address is in Cloudflare's published ranges.
+
+**Inferences**
+
+- These readings supersede the conclusion that the rows arrive only through
+  `/api/auth/widget-session` and `X-ApiKey`. The earlier observations stand as dated
+  readings. Whether the storefront changed after 2026-09-21 cannot be told from here.
+- The 403 on `allproducts.json` recorded under the Sun Kino group was not re-tested and is
+  not affected.
+
+**Read again 2026-11-01**
+
+- Both hosts answered the per-venue request to a non-residential fetcher, 13 entries for
+  Sun Kino and 5 for Kuvala.
+- The per-venue answer carries no product description. None of Y-Kino's 24 entries had one.
+  The film page carries it, and Y-Kino's "AIJJOOS-NÄYTÖS! Hetki ennen valoa" said "Lippu on
+  eläkeläisille tässä näytöksessä vain 8€" beside a scheme selling one "Elokuvalippu 8€".
+- Kuva-Tähti's footer names a third cinema, "Elokuvateatteri Kuva-Tähti Vehmaa". No venue
+  page for it was linked and no schedule entry named it.
+
+**Status and next step**
+
+On 2026-11-01 the maintainer lifted the block for both merchants, and the six cinemas were
+built into `johku.py` the same day, read per venue and with private screenings left out.
+The record is in [2026-09-providers.md](../archive/2026-09-providers.md). The first cloud
+run is the runner's own read of both hosts, and its `logs/run-johku.log` settles it.
+
 ### Rekolan Kino, Vantaa, has no upcoming screening
 
 Its own Squarespace site at `rekolankino.fi/elokuvat` renders the programme server-side and
@@ -1882,6 +2088,22 @@ same page carry a date and **no time**; the organiser page they link,
 nothing publicly fetchable settles those four and inventing a time is not an option. Two
 festival headings, `5.-9.10.2026 Puolan elokuvaviikot` and `6.-8.11.2026 Serbian
 elokuvapäivät`, are date ranges and not screenings.
+
+**Kino K13, read again 2026-10-20.** The page lists three Kinokka evenings,
+`25.10.2026 Kinokka: Joyland`, `22.11.2026 Kinokka: Kotiinpaluu` and
+`13.12.2026 Kinokka: Vasenkätinen tyttö`, each with a director line, a rating sentence and a
+link to `kaupunginosat.fi/skatta/ohjelmisto/`. The Serbian film days are a block of
+6.-8.11. with a sign-up link to `srpsko-finsko.org`. No line on the page has a clock. The
+organiser page lists the same three dates and titles under `Tuleva ohjelmisto`, four 2027
+dates with no film, and the lines `Esitykset alkavat 16:00.` and `Elokuvalipun hinta on
+8 €.`, with a Kinokka membership card at 2 € required for every ticket. A search for `klo`,
+which is how the page was read on 2026-09-21, misses this statement. Whether the statement
+was on the page then has not been established. The page was published on 2026-09-14 and
+the Wayback Machine holds no capture of it. The festival's invitation page gives a
+programme by day with one clock per slot, and three of its five slots list two films under
+one clock. The slots are Friday 18.00, Saturday 16.00 and 18.00, and Sunday 15.00 and
+16.30, and the first three are the shared ones. Neither page states when the second film of
+a shared slot starts. The adapter does not read this page.
 
 **Kino Helios**, the Malmitalo hall, answers a JSON `EventData` string at
 `malmitalo.fi/services/Resurssivaraus/EventCalendarService.svc/GetEvents`. Filtering it on
@@ -1997,3 +2219,95 @@ button only where none is; see the 2026-09-25 entry in `docs/archive/2026-09-pro
 The adapter and its tests are committed. Kannusali has no registry entry yet, so nothing is
 published: the entry and its accent wait on the per-theme accent decision for the capital
 region.
+
+---
+
+## Kino Helios from Linked Events, read 2026-10-21
+
+**Findings** (from this connection, 2026-10-21 between 16:40 and 16:50 UTC)
+
+- `www.malmitalo.fi/` answered 302 to `https://kopio.hel.fi/`, a page reading "Sivua ei
+  löytynyt" that points to `www.hel.fi`. `www.hel.fi/fi` and `tapahtumat.hel.fi` answered
+  the same 302, from `Microsoft-Azure-Application-Gateway/v2`. The cloud run's POST to
+  `GetEvents` had answered 404 from 15:26 UTC (`logs/run-helios.log`).
+- `api.hel.fi/linkedevents/v1/event/?location=tprek:8740&start=2026-10-21&end=2027-01-19
+  &page_size=100&sort=start_time` answered 200 with 100 events and no `meta.next`; with
+  `page_size=40` the same count came with a `next` link. 21 of the 100 carry keyword
+  `kulke:29` ("Elokuvat"): 12 named `... – Kino Helios`, 3 `HopeaCine: ...`, 2 Yleisön
+  suosikit and 4 `Joululomaleffa: ...`. `kulke:755` on the Kino Helios rows is
+  "Kaupunkiuudistusalueet", and `kulke:53`/`54`/`55` (Suomi, Ruotsi, Englanti) are on every
+  row, so neither marks the cinema.
+- The 12 Kino Helios rows equal the 12 the old service gave the 11:15 UTC run in start,
+  title, rating, ticket link and language. `start_time` is UTC with `Z`.
+  `location_extra_info` is empty on all 12, where the old `specificLocation` said
+  `Malmitalon Pieni sali`.
+- `description.fi` ends with `Ikäraja`, `Kesto`, `Ensi-ilta`, `Kieli` and `Tekstitys`
+  lines; Unohdettu saari says `Kieli: puhuttu suomeksi`. `short_description.fi` is the
+  one-paragraph blurb.
+- `offers[0].price.fi` is `9 €` on 11 rows and `7 €` on Unohdettu saari (7);
+  `info_url.fi` is the lippu.fi event. Every image is `event_only`. `event_status` is
+  `EventRescheduled` on 81 of the 100 rows and `EventScheduled` on 19.
+- The API's front page (`?format=api`) states: "Unless otherwise stated, the data is
+  licensed using CC BY 4.0", with `event_only` images as the exception.
+
+**Inferences and open questions**
+
+- The city's own front page redirecting the same way reads as an outage of the city's web
+  front end rather than a move of the house's site. Whether `GetEvents` comes back was not
+  established.
+- Whether the offer amount is the screening's ticket price or its floor is not settled:
+  the house's page gave "alkaen 9 EUR" on 2026-09-18.
+- Neither Malmitalo's nor hel.fi's listing could be read to compare against, for the
+  redirect above.
+
+**Status and next step**
+
+`helios.py` reads this listing. Next: compare the published rows with the house's own
+listing once `www.malmitalo.fi` answers again.
+
+---
+
+## Issue leads #13 to #16, read 2026-10-21
+
+**Findings** (each source read once as a visitor, 2026-10-21; the issues are dated 2026-10-15)
+
+- **Cinema Levi Summit, Kittilä (#13).** `levisummit.fi/cinema/` redirects to
+  `kassiopeia.fi/levi-summit/cinema/`, 200. The page carries a `#show-calendar-week-select`
+  and twelve `movies-container__single` film cards, each with a `cinema-levi-summit-next-show`
+  table. The `levi-summit-cinema-show-day-container` sections the issue read are not in the
+  server HTML, so the week's calendar arrives by another request.
+- **Kino Tervakoski, Janakkala (#14).** `janakkala.fi/kino/ohjelmisto-2-2-2/` answered 503
+  to an ordinary connection. Not taken as unreachable from one answer.
+- **Virtain Pirtti, Virrat (#15).** `virtainpirtti.fi/ohjelmistossa-nyt.html`, 200, thirteen
+  lines of the shape "ke 21.10. klo 15.45*". The footnote "21.10. ja 28.10. on 9€
+  päivänäytökset ja tekstitys suomeksi" sets a price and Finnish subtitles on the starred
+  dates, and one row opens with U+200B.
+- **Helsinki Linked Events (#16).** `api.hel.fi/linkedevents/v1/event/` by location, to
+  31.12.: Malmitalo (tprek:8740) 17 rows named Kino Helios, HopeaCine or Yleisön suosikit
+  with "9 €" offers; Kanneltalo (tprek:7255) two Kino Kuutamo rows, 2.11. and 7.12., under
+  "Maksuttomat maanantait"; Vuotalo (tprek:7260) three HopeaCine rows at 10 €.
+
+**Inferences and open questions**
+
+- Kino Helios has read this API since the same evening, when the culture houses' POST
+  began answering 404 (section above). Its CC BY 4.0 credit is on /status/, so the
+  Kanneltalo and Vuotalo rows would come by the same route under the same credit.
+- Kino Kuutamo and HopeaCine would be new chains in Helsinki, whose palette was solved
+  jointly for ten chains on 2026-09-21. A new chain there takes the same solve.
+
+**Re-read 2026-10-24** (one visitor GET per source):
+- #14: `janakkala.fi/kino/ohjelmisto-2-2-2/` answered 200 (nginx) with 18 slots over 9 days,
+  21.10. to 6.11.; two write "klo" in lower case, and one, "Klo 17.00 – Yksityistilaisuus",
+  links to no film section. The page's REST twin is `/kino/wp-json/wp/v2/pages/196`.
+- #13: `kassiopeia.fi/levi-summit/cinema/` (Apache) now carries the calendar in the page:
+  14 screenings, 12.11. to 20.11., each with `movie-tickets` "15 €" and
+  `movie-tickets__children` "10 € (alle 12-v)"; one links the English path `/en/cinema/`.
+  The film cards give runtime, rating and "Kieli"/"Tekstitys" flags.
+- #15: ten rows over five films; `Server: cloudflare`. The dated footnotes set 9 € on 27.10.
+  and 9 € with Finnish subtitles on 28.10.; "9 € päivänäytös" under Unohdettu saari names no date.
+- #16: to 31.12., Kanneltalo (tprek:7255) two free Kino Kuutamo rows, Vuotalo (tprek:7260)
+  three HopeaCine rows at 10 €, Malmitalo (tprek:8740) two HopeaCine rows at 9 € beside
+  seven Kino Helios rows; `helios.py` publishes the Kino Helios rows only.
+
+**Status and next step.** All four built 2026-10-24, #16 as one provider for the three houses;
+closed, recorded in `docs/archive/2026-09-providers.md`.

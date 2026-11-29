@@ -54,7 +54,8 @@ from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 import synmerge
-from common import EmptyProgramme, capped, fetch, get_text, resolve_year, served
+from common import (EmptyProgramme, bot_check, capped, fetch, get_text, resolve_year,
+                    served)
 from strands import split as split_strand
 
 FI = ZoneInfo("Europe/Helsinki")
@@ -86,8 +87,8 @@ def _cls(tag, name):
     The lookarounds refuse a longer class with the same prefix, so `cr-screening-row`
     does not match `cr-screening-row-compact` if the plugin ever ships one.
     """
-    return (r"<" + tag + r"\b[^>]*\bclass=\"[^\"]*(?<![\w-])"
-            + name + r"(?![\w-])[^\"]*\"[^>]*>")
+    return (r"<" + tag + r"\b[^<>]*\bclass=\"[^\"]*(?<![\w-])"
+            + name + r"(?![\w-])[^\"]*\"[^<>]*>")
 
 
 # The one element that survives an empty programme: the filter is rendered even when
@@ -117,9 +118,9 @@ TILE_RE = re.compile(_cls("article", "cr-movie-tile") + r"(.*?)</article>", re.S
 TILE_LINK_RE = re.compile(r"<a\b[^>]*(?<![\w-])cr-movie-tile__link(?![\w-])[^>]*>", re.I)
 TILE_TITLE_RE = re.compile(_cls("h3", "cr-movie-tile__title") + r"(.*?)</h3>", re.S | re.I)
 TILE_META_RE = re.compile(_cls("div", "cr-movie-tile__meta") + r"(.*?)</div>", re.S | re.I)
-AGE_RE = re.compile(r"<span\b[^>]*(?<![\w-])cr-badge--age(?![\w-])[^>]*>(.*?)</span>",
+AGE_RE = re.compile(r"<span\b[^<>]*(?<![\w-])cr-badge--age(?![\w-])[^<>]*>(.*?)</span>",
                     re.S | re.I)
-RUNTIME_RE = re.compile(r"<span\b[^>]*(?<![\w-])cr-badge--runtime(?![\w-])[^>]*>(.*?)</span>",
+RUNTIME_RE = re.compile(r"<span\b[^<>]*(?<![\w-])cr-badge--runtime(?![\w-])[^<>]*>(.*?)</span>",
                         re.S | re.I)
 IMG_SRC_RE = re.compile(r"<img\b[^>]*?(?:^|\s)src\s*=\s*\"([^\"]+)\"", re.I)
 
@@ -133,7 +134,7 @@ WHEN_RE = re.compile(r"(\d{1,2})\.(\d{1,2})\.\s*(\d{1,2})[:.](\d{2})")
 WINDOW = (30, 180)
 SEPARATOR = "\u00b7"
 FREE_RE = re.compile(r"(\d+)\s*/\s*(\d+)")
-EUR_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:\u20ac|eur\b)", re.I)
+EUR_RE = re.compile(r"(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:\u20ac|eur\b)", re.I)
 MIN_RE = re.compile(r"(\d+)\s*min\b", re.I)
 TAGS_RE = re.compile(r"<[^>]+>")
 
@@ -213,7 +214,7 @@ def _rating(badge):
     b = _txt(badge).upper()
     if b == "S":
         return "S"
-    m = re.fullmatch(r"K?\s*-?\s*(\d{1,2})", b)
+    m = re.fullmatch(r"K?\s*(?:-\s*)?(\d{1,2})", b)
     return f"K-{m.group(1)}" if m else ""
 
 
@@ -391,6 +392,7 @@ def parse(page, site, today=None):
     failing, because it is what a markup change upstream looks like.
     """
     if not FILTER_RE.search(page):
+        bot_check(page, site["base"].rstrip("/") + "/")
         raise RuntimeError(
             f"no cr-movies-filter-select on the page ({served(page)}), so this is not the "
             f"programme this parser reads. Treating it as a fetch or template failure "

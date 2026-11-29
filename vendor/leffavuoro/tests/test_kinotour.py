@@ -16,6 +16,7 @@ table that day. What they exist to prove:
   cards without them still fails the site.
 """
 import contextlib
+import datetime
 import io
 import json
 import pathlib
@@ -94,6 +95,32 @@ class RowsTest(unittest.TestCase):
             card(city="Lieto", place="Lieto · Valtuustosali")))
         self.assertEqual({k: len(v) for k, v in per_venue.items()},
                          {"kinotour-kyro": 1, "kinotour-naantali": 1, "kinotour-lieto": 1})
+
+    def test_the_operators_kyro_poytya_label_files_under_kurkisali_and_poytya_does_not(self):
+        """Kinotour filed its 11 Kurkisali cards under "Kyrö/Pöytyä" on 2026-10-18. Only that
+        exact label is added, and a card under "Pöytyä" alone is still an undeclared town."""
+        per_venue, report = K.rows(SITE, page(
+            card(city="Kyrö/Pöytyä", place="Kyrö/Pöytyä · Kurkisali"),
+            card(city="Pöytyä", place="Pöytyä · Kurkisali"), DECLARED))
+        self.assertEqual({k: len(v) for k, v in per_venue.items()},
+                         {"kinotour-kyro": 1, "kinotour-naantali": 1, "kinotour-lieto": 0})
+        self.assertEqual(per_venue["kinotour-kyro"][0]["theatre"], "Kurkisali")
+        self.assertEqual(report["undeclared"], {"Pöytyä": 1})
+
+    def test_a_rating_tail_comes_off_the_title_and_a_comma_inside_it_stays(self):
+        """On 2026-10-18 Kinotour printed "Kerro kaikille, K12" beside a "K12" meta line. The
+        parser uses the tail's rating only when the meta line has none."""
+        per_venue, _ = K.rows(SITE, page(
+            card(title="Kerro kaikille, k12", meta="K12"),
+            card(title="Ryhm\u00e4 Hau, Dinoelokuva, K7", meta="87 min",
+                 iso="2026-10-04T15:30:00+03:00", shown="4.10.2026 \u00b7 klo 15.30"),
+            card(title="Kissa, koira ja hiiri", meta="K7",
+                 iso="2026-10-04T17:30:00+03:00", shown="4.10.2026 \u00b7 klo 17.30")))
+        self.assertEqual([(s["title"], s["eventId"], s["rating"])
+                          for s in per_venue["kinotour-naantali"]],
+                         [("Kerro kaikille", "kerro kaikille", "K-12"),
+                          ("Ryhm\u00e4 Hau, Dinoelokuva", "ryhm\u00e4 hau dinoelokuva", "K-7"),
+                          ("Kissa, koira ja hiiri", "kissa koira ja hiiri", "K-7")])
 
     def test_the_town_is_the_place_line_when_the_card_names_no_city(self):
         per_venue, _ = K.rows(SITE, page(card(city=None)))
@@ -227,8 +254,12 @@ class RunnerTest(unittest.TestCase):
         """A card filed under an undeclared town may be a declared town's screening under a
         place that reads differently, so the empty town keeps its previous file, as
         eTiketti, Nexxo and Alatalo do (audit A3, 2026-09-25)."""
-        future = {**self.PREV, "dates": ["2027-01-09"], "horizon": "2027-01-09",
-                  "shows": [{"title": "Old", "start": "2027-01-09T12:00:00+02:00"}]}
+        # Dated from today: run.main reads the real clock, and a fixed 2027-01-09 is spent
+        # from 2027-01-10, when the file is no longer kept.
+        day = datetime.datetime.now(K.FI).date() + datetime.timedelta(days=30)
+        noon = datetime.datetime(day.year, day.month, day.day, 12, tzinfo=K.FI)
+        future = {**self.PREV, "dates": [day.isoformat()], "horizon": day.isoformat(),
+                  "shows": [{"title": "Old", "start": noon.isoformat()}]}
         (run.OUT / "area-kinotour-kyro.json").write_text(json.dumps(future))
         self.serve(page(card(city="Pöytyä", place="Pöytyä · Kurkisali"), DECLARED))
         code, log = self.main()

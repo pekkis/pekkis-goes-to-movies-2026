@@ -19,10 +19,12 @@ import datetime
 import io
 import json
 import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
 
-import _ctx                                                # noqa: F401
+import _ctx
 import huvimylly as H
 import registry
 import run
@@ -279,6 +281,19 @@ class RowsTest(unittest.TestCase):
             self.rows(payload(head(d), "Klo? a", "Klo? b", "Klo 15.00 Pirjo -s-"))
         self.assertIn("template has moved", str(e.exception))
 
+    def test_a_date_heading_this_parser_misses_ends_the_date_above(self):
+        """Review H3, 2026-11-22: the row under a heading the pattern rejects was published
+        on the date of the heading above it. It now has no heading, which raises here."""
+        a, b, c = (TODAY + datetime.timedelta(days=n) for n in (3, 4, 5))
+        for missed in (f"{FI_LONG[b.weekday()]} {b.day}.{b.month} \u2013 "
+                       f"{FI_LONG[c.weekday()]} {c.day}.{c.month}",
+                       f"To {b.day}.{b.month}", f"{FI_LONG[b.weekday()]} {b.day},{b.month}"):
+            with self.subTest(missed=missed):
+                with self.assertRaises(H.ShowRowError) as e:
+                    self.rows(payload(head(a), "Klo 19.00 Pirjo -s-", missed,
+                                      "Klo 19.00 Koiramies -k7/4-"))
+                self.assertIn("no date heading", str(e.exception))
+
     def test_a_screening_line_with_no_heading_raises(self):
         with self.assertRaises(H.ShowRowError) as e:
             self.rows(payload("Klo 18.00 Kolme kovaa -k16/13"))
@@ -387,17 +402,36 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual({s["price"] for s in shows}, {"10€"})
         self.assertIn("0 failures", log)
 
-    def test_a_page_with_no_screening_fails_and_keeps_the_previous_file(self):
+    def test_a_page_with_no_screening_keeps_the_previous_file_without_failing(self):
         """The site publishes no sentence saying there are none, so zero rows may not read
         as a confirmed empty programme."""
         (run.OUT / "area-huvimylly-raahe.json").write_text(json.dumps(self.PREV))
         self.serve(payload("Tulossa  Lastenelokuva päivät", "29.5  ja 30.5"))
         code, log = self.main()
-        self.assertEqual(code, 1, log)
+        self.assertEqual(code, 0, log)
+        self.assertIn("no screenings:", log)
         self.assertIn("no evidence", log)
         self.assertNotIn("no programme at the moment", log)
         self.assertEqual(json.loads(
             (run.OUT / "area-huvimylly-raahe.json").read_text()), self.PREV)
+
+    def test_a_programme_the_parser_no_longer_reads_fails_the_site(self):
+        """Moved out of its `<li>` items, or `Klo` respelled, the programme read as no
+        screenings and the run stayed green (review 2026-11-22, M2)."""
+        a, b = self.soon(3), self.soon(4)
+        moved = json.dumps([{"id": 95, "content": {"rendered": (
+            f"<p>{head(a)}</p><p>Klo 14.00 Pirjo -s-</p>"
+            f"<p>{head(b)}</p><p>Klo 15.00 Lapin Sota -k16/13-</p>")}}])
+        respelled = payload(head(a), "Kello 14.00 Pirjo -s-", head(b), "Kello 15.00 Lapin Sota -k16/13-")
+        for label, body in (("out of the list", moved), ("Kello", respelled)):
+            with self.subTest(label):
+                (run.OUT / "area-huvimylly-raahe.json").write_text(json.dumps(self.PREV))
+                self.serve(body)
+                code, log = self.main()
+                self.assertEqual(code, 1, log)
+                self.assertIn("markup moved", log)
+                self.assertEqual(json.loads(
+                    (run.OUT / "area-huvimylly-raahe.json").read_text()), self.PREV)
 
     def test_a_refused_page_keeps_the_previous_file(self):
         (run.OUT / "area-huvimylly-raahe.json").write_text(json.dumps(self.PREV))
@@ -424,6 +458,26 @@ class RegistryTest(unittest.TestCase):
     def test_the_label_is_the_venue_name(self):
         self.assertEqual(SITE["venues"][0]["name"], registry.by_id("huvimylly")["label"])
         self.assertEqual(SITE["venues"][0]["city"], "Raahe")
+
+
+class HeadingCostTest(unittest.TestCase):
+    """A line built to make the heading pattern backtrack (review H1, 2026-11-22)."""
+
+    def test_a_crafted_line_is_refused_quickly(self):
+        """The old separator class took the letters a weekday word also takes, so each
+        repeat multiplied the splits. About 200 characters ran for minutes."""
+        line = "Keskiviikkona 25.11 " + "aaaaaaaaaaaa 1.1 " * 11 + "!"
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import huvimylly; "
+                "print(huvimylly.HEAD_LINE_RE.match(sys.argv[2]) is None)")
+        done = subprocess.run([sys.executable, "-c", code,
+                               str(_ctx.ROOT / "scripts" / "providers"), line],
+                              capture_output=True, text=True, timeout=10)
+        self.assertEqual(done.stdout.strip(), "True", done.stderr)
+
+    def test_the_heading_shapes_the_page_carries_still_match(self):
+        for shape in ('Keskiviikkona 25.11', 'Keskiviikkona 25.11 ja Torstaina 26.11', 'Perjantaina 5.12, Lauantaina 6.12.', 'Maanantaina 4.1 2027', '- Sunnuntaina 7.12'):
+            with self.subTest(shape=shape):
+                self.assertTrue(H.HEAD_LINE_RE.match(shape))
 
 
 if __name__ == "__main__":

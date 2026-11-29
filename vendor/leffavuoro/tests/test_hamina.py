@@ -31,7 +31,7 @@ import run
 
 SITE = H.SITES[0]
 TODAY = datetime.date(2026, 9, 18)          # a Friday
-PAGE_URL = "https://www.hamina.fi/asukkaalle/vapaa-aika/kulttuuri/kino-hamina/"
+PAGE_URL = "https://www.hamina.fi/hyvinvointi-vapaa-aika/kino-hamina/"
 POSTER = ('<img loading="lazy" width="768" height="1097" '
           'src="https://efeh4kjo5c9.exactdn.com/app/uploads/sites/2/2026/09/juliste.webp" />')
 LANDSCAPE = ('<img loading="lazy" width="1200" height="800" '
@@ -78,6 +78,35 @@ class RowsTest(unittest.TestCase):
         with self.assertRaises(H.ShowRowError):
             self.rows(page(block("A", ["Ma 20.9. Klo 17:00", "Ti 21.9. Klo 13:00"])))
 
+    def test_the_hand_correction_places_the_typoed_lines(self):
+        """The page of 2026-11-20 printed "Ke 2.11." and "To 3.11." for a film that opened
+        on 20.11.; the maintainer's correction places them on 2.12. and 3.12."""
+        shows, report = self.rows(page(block("Punaista lunta", [
+            "Pe 20.11. Klo 17:00", "Ke 2.11. Klo 19:45", "To 3.11. Klo 15:00 (Liput 8€)"])),
+            today=datetime.date(2026, 11, 20))
+        self.assertEqual([(s["start"], s["price"]) for s in shows],
+                         [("2026-11-20T17:00:00+02:00", "11€"),
+                          ("2026-12-02T19:45:00+02:00", "11€"),
+                          ("2026-12-03T15:00:00+02:00", "8€")])
+        self.assertEqual(len(report["corrected"]), 2)
+
+    def test_the_correction_is_for_that_film_alone(self):
+        with self.assertRaises(H.ShowRowError):
+            self.rows(page(block("Uusin painajainen perheessä", ["Ke 2.11. Klo 19:45"])),
+                      today=datetime.date(2026, 11, 20))
+
+    def test_a_fixed_page_needs_no_correction(self):
+        shows, report = self.rows(page(block("Punaista lunta", ["Ke 2.12. Klo 19:45"])),
+                                  today=datetime.date(2026, 11, 20))
+        self.assertEqual(([s["start"] for s in shows], report["corrected"]),
+                         (["2026-12-02T19:45:00+02:00"], []))
+
+    def test_a_date_without_its_last_dot_still_reads(self):
+        shows, _ = self.rows(page(block("Nälkäpeli", ["Ke 2.12. Klo 16:30", "To 3.12 Klo 17:00"])),
+                             today=datetime.date(2026, 11, 20))
+        self.assertEqual([s["start"] for s in shows],
+                         ["2026-12-02T16:30:00+02:00", "2026-12-03T17:00:00+02:00"])
+
     def test_a_line_outside_the_window_fails_the_site(self):
         with self.assertRaises(H.ShowRowError):
             self.rows(page(block("A", ["Ti 1.6. Klo 17:00", "Ke 2.6. Klo 13:00"])))
@@ -121,6 +150,22 @@ class RowsTest(unittest.TestCase):
             block("Hetki ennen valoa", ["Su 20.9. Klo 17:00", "Ke 23.9. Klo 13:00"])))
         self.assertEqual({s["title"] for s in shows}, {"Hetki ennen valoa"})
         self.assertEqual(report["no_dates"], ["Loppunut"])
+
+    def test_a_paragraph_per_screening_line_is_read(self):
+        """Read only from the second paragraph until the review of 2026-11-22 (M3)."""
+        one = block("A", ["Su 20.9. Klo 17:00"]).replace(
+            "<p>Su 20.9. Klo 17:00</p>",
+            "<p>Su 20.9. Klo 17:00</p><p>Ke 23.9. Klo 13:00</p><p>To 24.9. Klo 17:00</p>")
+        shows, report = self.rows(page(one))
+        self.assertEqual([s["start"][5:10] for s in shows], ["09-20", "09-23", "09-24"])
+        self.assertEqual(report["unread"], [])
+
+    def test_a_date_no_row_was_read_for_is_counted(self):
+        shows, report = self.rows(page(block("A", ["La 19.9. ja Su 20.9. Klo 15:00",
+                                                   "Su 20.9. 19:00", "Ke 23.9. Klo 13:00"])))
+        self.assertEqual([s["start"][5:16] for s in shows], ["09-20T15:00", "09-23T13:00"])
+        self.assertEqual(report["unread"], ["A: La 19.9. ja Su 20.9. Klo 15:00",
+                                            "A: Su 20.9. 19:00"])
 
     def test_the_portrait_poster_publishes_and_a_landscape_image_does_not(self):
         shows, _ = self.rows(page(
@@ -216,12 +261,13 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual([s["price"] for s in shows], ["11€", "8€"])
         self.assertIn("0 failures", log)
 
-    def test_a_page_with_no_screening_line_fails_and_keeps_the_previous_file(self):
+    def test_a_page_with_no_screening_line_keeps_the_previous_file_without_failing(self):
         """No emptied programme has been seen here, so zero rows may not read as one."""
         (run.OUT / "area-kinohamina-hamina.json").write_text(json.dumps(self.PREV))
         self.serve(page(block("Loppunut", ["Elokuva on poistunut ohjelmistosta"])))
         code, log = self.main()
-        self.assertEqual(code, 1, log)
+        self.assertEqual(code, 0, log)
+        self.assertIn("no screenings:", log)
         self.assertIn("no evidence of one", log)
         self.assertNotIn("no programme published", log)
         self.assertEqual(json.loads(

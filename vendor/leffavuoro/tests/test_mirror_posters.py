@@ -20,10 +20,13 @@ import io
 import json
 import os
 import pathlib
+import socket
 import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
+from urllib.parse import urlsplit
 
 import _ctx
 import mirror_posters
@@ -91,10 +94,76 @@ def pillow_hidden():
         sys.modules.update(cached)
 
 
+def too_large(sized):
+    """A body one byte past common.MAX_BODY, with or without a Content-Length, written in
+    chunks until the client stops reading."""
+    def answer(h):
+        h.close_connection = True
+        left = mirror_posters.common.MAX_BODY + 1
+        h.send_response(200)
+        h.send_header("Content-Type", "image/jpeg")
+        if sized:
+            h.send_header("Content-Length", str(left))
+        else:
+            h.send_header("Connection", "close")
+        h.end_headers()
+        chunk = b"\xff" * 65536
+        try:
+            while left > 0:
+                h.wfile.write(chunk[:left])
+                left -= len(chunk)
+        except OSError:
+            pass
+    return answer
+
+
+def status(code):
+    def answer(h):
+        h.close_connection = True
+        h.send_response(code)
+        h.send_header("Content-Length", "0")
+        h.end_headers()
+    return answer
+
+
+def stall(h):
+    """No answer before the client's timeout."""
+    h.close_connection = True
+    h.server.release.wait(5)
+
+
+def drop(h):
+    """The connection closes with no status line."""
+    h.close_connection = True
+
+
+def closed_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@contextlib.contextmanager
+def no_backoff(timeout=0.5):
+    """download()'s own two tries, with no sleep between them and a short socket timeout.
+    The failures still come from urllib against a real socket."""
+    real = mirror_posters.common.fetch
+
+    def fetch(url, **kw):
+        return real(url, **dict(kw, backoff=0, timeout=timeout))
+
+    with mock.patch.object(mirror_posters.common, "fetch", fetch):
+        yield
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
+        self.server.requests.append(self.path)
+        answer = self.server.answers.get(self.path)
+        if answer:
+            return answer(self)
         body = self.server.files.get(self.path)
         if body is None:
             self.send_response(404)
@@ -116,6 +185,8 @@ class MirrorTest(unittest.TestCase):
     def setUpClass(cls):
         cls.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         cls.srv.files = {}
+        cls.srv.answers = {}
+        cls.srv.requests = []
         cls.url = f"http://127.0.0.1:{cls.srv.server_address[1]}"
         cls.thread = threading.Thread(target=cls.srv.serve_forever, daemon=True)
         cls.thread.start()
@@ -129,6 +200,10 @@ class MirrorTest(unittest.TestCase):
 
     def setUp(self):
         self.srv.files.clear()
+        self.srv.answers.clear()
+        self.srv.requests.clear()
+        self.srv.release = threading.Event()
+        self.addCleanup(self.srv.release.set)
         self.tmp = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.tmp.name)
         (self.root / "data").mkdir()
@@ -197,6 +272,30 @@ class MirrorTest(unittest.TestCase):
         self.assertTrue(extra["films"]["A"]["img"].startswith("data/posters/"))
         self.assertIn("2 downloaded", " ".join(lines))
         self.assertIn("0 failed", " ".join(lines))
+
+    @unittest.skipUnless(not mirror_posters.pillow_problem(), "Pillow unusable")
+    def test_a_body_in_a_format_posters_never_come_in_is_refused(self):
+        """Review H2, 2026-11-22: any poster URL reached every decoder Pillow ships, BMP and
+        TIFF among them. A refused body keeps its remote reference like any failed one."""
+        from PIL import Image
+        names = {"a.bmp": "BMP", "b.tif": "TIFF", "c.jpg": "JPEG", "d.png": "PNG"}
+        for name, fmt in names.items():
+            buf = io.BytesIO()
+            Image.open(io.BytesIO(jpeg_bytes(400, 600))).save(buf, fmt)
+            self.srv.files[f"/{name}"] = buf.getvalue()
+        area = self.root / "data" / "area-x-y.json"
+        area.write_text(json.dumps({"generated": "2026-11-22T00:00:00+00:00", "dates": [],
+                                    "horizon": "", "shows": [
+            {"title": n, "img": f"{self.url}/{n}"} for n in names]}), encoding="utf-8")
+        rc, lines = self.run_main()
+        self.assertEqual(rc, mirror_posters.OK)
+        img = {s["title"]: s["img"]
+               for s in json.loads(area.read_text(encoding="utf-8"))["shows"]}
+        self.assertEqual(img["a.bmp"], f"{self.url}/a.bmp")
+        self.assertEqual(img["b.tif"], f"{self.url}/b.tif")
+        self.assertTrue(img["c.jpg"].startswith("data/posters/"))
+        self.assertTrue(img["d.png"].startswith("data/posters/"))
+        self.assertIn("2 failed", " ".join(lines))
 
     @unittest.skipUnless(not mirror_posters.pillow_problem(), "Pillow unusable")
     def test_an_event_picture_is_mirrored_wider_and_measured_and_a_poster_is_not(self):
@@ -376,6 +475,238 @@ class MirrorTest(unittest.TestCase):
                          "Pillow is no longer pinned by version and hash in the workflow")
         self.assertRegex(wf, r"pip install[^\n]*--require-hashes",
                          "Pillow is no longer installed with --require-hashes")
+
+    # -- 6. A picture past the body cap is dropped, a passing failure is not -------
+
+    @unittest.skipUnless(not mirror_posters.pillow_problem(), "Pillow unusable")
+    def test_a_picture_past_the_body_cap_is_dropped_from_every_row(self):
+        """On 2026-10-18 Bio Pallas published a 22,014,245-byte picture, and its remote
+        address stayed in the data and broke the off-origin invariant on main. Every
+        reference to such a picture is removed, because the host gives the same answer on
+        every run. One picture is refused on its Content-Length, and one sent with no
+        length is refused once the client has read past the cap."""
+        self.srv.files["/one.jpg"] = jpeg_bytes()
+        self.srv.answers["/big.jpg"] = too_large(sized=True)
+        self.srv.answers["/unsized.jpg"] = too_large(sized=False)
+        big, unsized, one = (f"{self.url}/{n}.jpg" for n in ("big", "unsized", "one"))
+        data = self.root / "data"
+        areas = {data / "area-fc-a.json": [("A", big), ("C", one)],
+                 data / "area-fc-b.json": [("B", unsized), ("A", big)]}
+        for path, rows in areas.items():
+            path.write_text(json.dumps(
+                {"generated": "2026-10-18T00:00:00+00:00", "dates": [], "horizon": "",
+                 "shows": [{"title": t, "start": "2026-10-25T13:00:00+03:00", "img": u}
+                           for t, u in rows]}), encoding="utf-8")
+        (data / "films-extra.json").write_text(json.dumps(
+            {"films": {"A": {"img": big, "tr": "abc"}, "B": {"img": unsized}}}),
+            encoding="utf-8")
+
+        rc, lines = self.run_main()
+
+        self.assertEqual(rc, mirror_posters.OK)
+        mirrored = f"data/posters/{mirror_posters.key_for(one)}.jpg"
+        self.assertEqual(
+            {p.name: [s["img"] for s in json.loads(p.read_text(encoding="utf-8"))["shows"]]
+             for p in areas},
+            {"area-fc-a.json": ["", mirrored], "area-fc-b.json": ["", ""]})
+        self.assertEqual(json.loads((data / "films-extra.json").read_text(encoding="utf-8")),
+                         {"films": {"A": {"tr": "abc"}, "B": {}}})
+        self.assertEqual([p.name for p in (data / "posters").iterdir()],
+                         [mirrored.rsplit("/", 1)[1]])
+        joined = " ".join(lines)
+        self.assertIn("0 failed, 2 too large", joined)
+        self.assertIn(f"too large {urlsplit(self.url).netloc} (2)", joined)
+        self.assertIn("1 references rewritten, 0 replaced by a TMDB poster and 5 dropped in 3 files",
+                      joined)
+
+    @unittest.skipUnless(not mirror_posters.pillow_problem(), "Pillow unusable")
+    def test_a_timeout_a_5xx_or_a_connection_error_keeps_the_remote_reference(self):
+        """The reference stays remote, because each of these can pass before the next run."""
+        self.srv.files["/one.jpg"] = jpeg_bytes()
+        good = f"{self.url}/one.jpg"
+        answers = {"timeout": ("/slow.jpg", stall), "500": ("/error.jpg", status(500)),
+                   "503": ("/busy.jpg", status(503)), "dropped": ("/drop.jpg", drop)}
+        urls = {name: f"{self.url}{path}" for name, (path, _) in answers.items()}
+        urls["refused"] = f"http://127.0.0.1:{closed_port()}/one.jpg"
+        for path, answer in answers.values():
+            self.srv.answers[path] = answer
+        for name, bad in urls.items():
+            with self.subTest(name):
+                self.write_data(bad, good)
+                with no_backoff():
+                    rc, lines = self.run_main()
+                self.assertEqual(rc, mirror_posters.OK)
+                self.assertEqual(self.img_of(self.area_a), bad)
+                extra = json.loads(self.extra.read_text(encoding="utf-8"))
+                self.assertEqual(extra["films"]["A"]["img"], bad)
+                self.assertTrue(self.img_of(self.area_b).startswith("data/posters/"))
+                joined = " ".join(lines)
+                self.assertIn("1 failed, 0 too large", joined)
+                self.assertIn("0 dropped", joined)
+
+    # -- 7. A refused film row shows its film's mirrored TMDB poster ----------------
+
+    def write_fallback_data(self):
+        """Six rows whose cinema pictures are all past the cap, over two venue files, and the
+        films-extra entries the TMDB pass leaves for them. -> (mirrored paths, TMDB URL of E)."""
+        mirrored = {n: f"data/posters/{n * 16}.jpg" for n in "acd"}
+        (self.root / "data" / "posters").mkdir()
+        for path in mirrored.values():
+            (self.root / path).write_bytes(jpeg_bytes(342, 513))
+        cinema = {n: f"{self.url}/cinema-{n}.jpg" for n in "abcde"}
+        for n in cinema:
+            self.srv.answers[f"/cinema-{n}.jpg"] = too_large(sized=True)
+        self.srv.files["/tmdb-e.jpg"] = jpeg_bytes()
+        tmdb_e = f"{self.url}/tmdb-e.jpg"
+        areas = {
+            "area-fc-a.json": [{"title": "A", "tmdbId": 101, "img": cinema["a"]},
+                               {"title": "A", "tmdbId": 101, "nonFilm": True,
+                                "img": cinema["a"]},
+                               {"title": "E", "tmdbId": 505, "img": cinema["e"]}],
+            "area-fc-b.json": [{"title": "B", "tmdbId": 202, "img": cinema["b"]},
+                               {"title": "C", "tmdbId": 303, "img": cinema["c"]},
+                               {"title": "D", "img": cinema["d"]}]}
+        for name, shows in areas.items():
+            (self.root / "data" / name).write_text(json.dumps(
+                {"generated": "2026-10-20T00:00:00+00:00", "dates": [], "horizon": "",
+                 "shows": shows}), encoding="utf-8")
+        (self.root / "data" / "films-extra.json").write_text(json.dumps({"films": {
+            "a": {"id": 101, "img": mirrored["a"]},
+            "b": {"id": 202, "img": f"data/posters/{'b' * 16}.jpg"},
+            "c": {"id": 999, "img": mirrored["c"]},
+            "d": {"img": mirrored["d"]},
+            "e": {"id": 505, "img": tmdb_e}}}), encoding="utf-8")
+        return mirrored, tmdb_e
+
+    def shows_of(self, name):
+        return json.loads((self.root / "data" / name).read_text(encoding="utf-8"))["shows"]
+
+    @unittest.skipUnless(not mirror_posters.pillow_problem(), "Pillow unusable")
+    def test_a_film_row_past_the_cap_shows_its_films_mirrored_tmdb_poster(self):
+        """The poster comes from the trusted match's films-extra entry, mirrored on an
+        earlier run or by this one, and no request is made for it."""
+        mirrored, tmdb_e = self.write_fallback_data()
+
+        rc, lines = self.run_main()
+
+        self.assertEqual(rc, mirror_posters.OK)
+        a, _, e = self.shows_of("area-fc-a.json")
+        self.assertEqual((a["img"], a.get("isrc")), (mirrored["a"], "tmdb"))
+        self.assertEqual((e["img"], e.get("isrc")),
+                         (f"data/posters/{mirror_posters.key_for(tmdb_e)}.jpg", "tmdb"))
+        self.assertEqual(sorted(self.srv.requests),
+                         sorted([f"/cinema-{n}.jpg" for n in "abcde"] + ["/tmdb-e.jpg"]))
+        self.assertIn("1 references rewritten, 2 replaced by a TMDB poster and 4 dropped in 3 "
+                      "files", " ".join(lines))
+
+    @unittest.skipUnless(not mirror_posters.pillow_problem(), "Pillow unusable")
+    def test_an_event_another_film_or_no_mirrored_poster_keeps_the_placeholder(self):
+        """An event, a film whose poster file is missing, an entry naming another film and an
+        entry with no trusted id leave the row with no picture."""
+        self.write_fallback_data()
+
+        self.run_main()
+
+        _, event, _ = self.shows_of("area-fc-a.json")
+        missing, other, untrusted = self.shows_of("area-fc-b.json")
+        for name, s in (("event", event), ("file missing", missing), ("other film", other),
+                        ("no trusted id", untrusted)):
+            with self.subTest(name):
+                self.assertEqual(s["img"], "")
+                self.assertNotIn("isrc", s)
+
+    @unittest.skipUnless(not mirror_posters.pillow_problem(), "Pillow unusable")
+    def test_the_run_prunes_and_says_how_much(self):
+        posters = self.root / "data" / "posters"
+        posters.mkdir()
+        (posters / "cccc000000000001.jpg").write_bytes(b"x" * 2048)
+        (posters / "cccc000000000002.jpg").write_bytes(b"x" * 2048)
+        (self.root / "data" / "posters-unreferenced.json").write_text(json.dumps(
+            {"cccc000000000001.jpg": "2026-01-01"}), encoding="utf-8")
+        self.srv.files["/one.jpg"] = jpeg_bytes()
+        self.write_data(f"{self.url}/one.jpg", f"{self.url}/one.jpg")
+        rc, lines = self.run_main()
+        self.assertEqual(rc, 0)
+        self.assertFalse((posters / "cccc000000000001.jpg").exists())
+        self.assertTrue((posters / "cccc000000000002.jpg").exists())
+        self.assertIn("[mirror] pruned 1 poster(s) unnamed for 30 days, 2 kB freed; "
+                      "1 unnamed and waiting", lines)
+
+    def test_no_area_file_prunes_nothing(self):
+        posters = self.root / "data" / "posters"
+        posters.mkdir()
+        (posters / "cccc000000000001.jpg").write_bytes(b"x")
+        (self.root / "data" / "posters-unreferenced.json").write_text(json.dumps(
+            {"cccc000000000001.jpg": "2026-01-01"}), encoding="utf-8")
+        with mock.patch.object(mirror_posters, "pillow_problem", lambda: ""):
+            rc, lines = self.run_main()
+        self.assertEqual(rc, 0)
+        self.assertTrue((posters / "cccc000000000001.jpg").exists())
+        self.assertTrue(any("prune skipped" in l for l in lines))
+
+
+class PruneTest(unittest.TestCase):
+    """A poster nothing names any more goes after GRACE_DAYS, and a title card never does
+    (review 2026-11-22, M9: 2,682 of 3,673 files unnamed, 100.5 MiB)."""
+
+    TODAY = __import__("datetime").date(2026, 11, 22)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = pathlib.Path(tmp.name)
+        self.dir = self.root / "data" / "posters"
+        self.dir.mkdir(parents=True)
+        self.state = self.root / "data" / "posters-unreferenced.json"
+        for name in ("aaaa000000000001.jpg", "aaaa000000000002.jpg",    # named
+                     "bbbb000000000001.jpg", "bbbb000000000002.jpg",    # not named
+                     "card-heureka-x.jpg"):
+            (self.dir / name).write_bytes(b"x" * 1000)
+        (self.root / "data" / "area-x.json").write_text(json.dumps(
+            {"shows": [{"img": "data/posters/aaaa000000000001.jpg"}]}), encoding="utf-8")
+        page = self.root / "teatteri" / "x" / "index.html"
+        page.parent.mkdir(parents=True)
+        page.write_text('<img src="/data/posters/aaaa000000000002.jpg">', encoding="utf-8")
+
+    def prune(self, days_later):
+        names = mirror_posters.referenced(self.root)
+        today = self.TODAY + __import__("datetime").timedelta(days=days_later)
+        return mirror_posters.prune(self.dir, names, self.state, today)
+
+    def on_disk(self):
+        return sorted(p.name for p in self.dir.iterdir())
+
+    def test_the_data_files_and_the_pages_both_name_posters(self):
+        self.assertEqual(mirror_posters.referenced(self.root),
+                         {"aaaa000000000001.jpg", "aaaa000000000002.jpg"})
+
+    def test_an_unnamed_poster_waits_out_the_grace_period_and_then_goes(self):
+        self.assertEqual(self.prune(0), (0, 0, 2))
+        self.assertEqual(json.loads(self.state.read_text(encoding="utf-8")),
+                         {"bbbb000000000001.jpg": "2026-11-22", "bbbb000000000002.jpg": "2026-11-22"})
+        self.assertEqual(self.prune(mirror_posters.GRACE_DAYS - 1), (0, 0, 2))
+        self.assertEqual(self.prune(mirror_posters.GRACE_DAYS), (2, 2000, 0))
+        self.assertEqual(self.on_disk(), ["aaaa000000000001.jpg", "aaaa000000000002.jpg",
+                                          "card-heureka-x.jpg"])
+        self.assertEqual(json.loads(self.state.read_text(encoding="utf-8")), {})
+
+    def test_a_poster_named_again_leaves_the_waiting_list(self):
+        self.prune(0)
+        (self.root / "data" / "area-y.json").write_text(
+            '{"img": "data/posters/bbbb000000000002.jpg"}', encoding="utf-8")
+        self.assertEqual(self.prune(1), (0, 0, 1))
+        self.assertEqual(self.prune(mirror_posters.GRACE_DAYS + 5), (1, 1000, 0))
+        self.assertIn("bbbb000000000002.jpg", self.on_disk())
+
+    def test_a_title_card_is_never_deleted_or_listed(self):
+        self.prune(0)
+        self.prune(365)
+        self.assertIn("card-heureka-x.jpg", self.on_disk())
+        self.assertNotIn("card-heureka-x.jpg", self.state.read_text(encoding="utf-8"))
+
+    def test_an_unreadable_state_starts_the_wait_again(self):
+        self.state.write_text("not json", encoding="utf-8")
+        self.assertEqual(self.prune(0), (0, 0, 2))
 
 
 if __name__ == "__main__":

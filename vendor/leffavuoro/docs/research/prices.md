@@ -94,7 +94,7 @@ raw was written to the repo.
 | Kino Manttu | `Kino Mantun liput: 11 € / 9 €` in the listing text | none, already fetched |
 | Kino Kuvakukko | a `/liput/` page | one request |
 | Bio-Kaari | a `/liput/` page, rules by film, day, length and 2D/3D | one request |
-| Bio Savoy | `Pris: 15 €`, a labelled field on each `/film/{slug}` page | one request per distinct film |
+| Bio Savoy | each screening's own row in the schedule on its `/film/{slug}` page, since 2026-10-29 | one request per distinct film |
 | Kino Kilta, Kino Laika | only behind the Kinola checkout | forbidden |
 | Cine Mäntsälä | a "Liput" content page in the app's own content API | one request per venue |
 | Julia, Kino Vaakuna | already read | — |
@@ -335,6 +335,7 @@ aside, it must agree with the drawn amount, and nothing is chosen by price or po
 description that states one price per person ("Liput 12,50€ / hlö") settles a scheme whose
 paid tickets all cost it, and a scheme of unknown tickets with no such statement stays
 unpriced. A statement whose sentence names a group of people, students or members for
-instance, settles nothing, and a price the ticket names establish stands beside it.
+instance, settles nothing. A price the ticket names establish stands beside a separate
+concession, and a drawn amount the description gives a group stays unpriced.
 Read 2026-10-16, 143 of 144 screenings were priced, and all 143 agreed with the film page or
 its `shows.json`. The findings are in [ticketing-platforms.md](ticketing-platforms.md).

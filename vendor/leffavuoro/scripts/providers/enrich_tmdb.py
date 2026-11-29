@@ -14,7 +14,7 @@ the cache. A weak candidate is kept in the cache for the log and the retry, and 
 of it reaches a show or films-extra.json; what an earlier run wrote from one is taken
 back. See `trusted()`.
 """
-import datetime, json, os, pathlib, re, sys, time, urllib.parse, urllib.request
+import datetime, json, os, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 import common
 import mirror_posters
@@ -83,8 +83,12 @@ from strands import EVENT_PREFIXES  # noqa: E402
 # 2026-09-24: Kino Aurora's "Unohdettu saari (EN dub)" drew no poster while the plain
 # title matched; a language code before `dub` names the dub, not the film.
 # 2026-10-13: Kino Ritz's "Kerro kaikille (suomeksi tekstitetty)" names the subtitles.
+# 2026-11-15: Bio Vuoksi's "Lapin sota (tekstitetty englanniksi)" names the subtitles too.
+# 2026-11-04: Tapio Joensuu's "Lapin sota (englanninkielinen tekstitys)" does the same, and
+# Finnkino's "Lapin sota (väliajalla)" names an intermission, at 14 cinemas.
 PAREN_NOISE = re.compile(
     r"\(\s*(?:(?:19|20)\d{2}|suomeksi(?:\s+puhuttu|\s+tekstitetty)?|englanniksi|p[åa]\s+svenska"
+    r"|(?:suomen|englannin|ruotsin)kielinen\s+tekstitys|tekstitetty\s+englanniksi|v[äa]liajalla"
     r"|puhumme\s+suomea!?|dubattu|(?:(?:en|eng|fi|sv)\s+)?dub\.?|orig\.?|re-?release"
     r"|uudelleenjulkaisu|uusi\s+kopio|live\s?action|liveaction|2d|3d|imax|4k"
     # A screening, not the film: Elokuvateatteri Star publishes its knitting screening as
@@ -95,9 +99,14 @@ PAREN_NOISE = re.compile(
     # "(Poistuu ohjelmistosta !)", names the film's last week (2026-09-27). Bio Grani's
     # "Hetki ennen valoa (viimeinen esitys)" names its last screening (2026-10-04); its page
     # gives Klaus Härö and 87 min, the plain title's 1015881.
-    r"|neulekino|poistuu\s+ohjelmistosta\s*!?|viimeinen\s+esitys)\s*\)", re.I)
+    # Kino Aurora's "The Rocky Horror Picture Show (Dress-Along)" is a costumed screening of the
+    # 1975 film (2026-10-18). Bio Grand's "Hamnet (matinea)" is a matinee screening (2026-10-19).
+    r"|neulekino|poistuu\s+ohjelmistosta\s*!?|viimeinen\s+esitys|dress-?\s?along|matinea)"
+    r"\s*\)", re.I)
+# 2026-10-19: Kino Piispanristi put the Swedish marker after a Pikkuli title with no brackets.
+# The TMDB pass found no match for it and matched the same cinema's SUOMEKSI row to 1403476.
 TRAIL_NOISE = re.compile(
-    r",?\s*\b(?:suomeksi|englanniksi|dubattu|or[i]?ginaali\s+äänillä)\b\s*$",
+    r",?\s*\b(?:suomeksi|englanniksi|dubattu|or[i]?ginaali\s+äänillä|p[\u00e5a]\s+svenska)\b\s*$",
     re.I)
 # Kinopirtti's "Unohdettu saari DUP." (2026-10-09), its abbreviation of "dubattu", drew no
 # match while the plain title matched 1465063. The dot is required and the word is last.
@@ -106,6 +115,10 @@ TRAIL_DUB = re.compile(r"\s+dup\.\s*$", re.I)
 # match while the plain title matched 1781923 at fourteen cinemas. The same claim as the
 # bracketed "(Puhumme suomea!)", after a dash and last on the line.
 TRAIL_SPEAK = re.compile(r"\s+[-\u2013]\s*puhumme\s+suomea!?\s*$", re.I)
+# Ihme Kompleksi's "George Michael: The Faith Tour - YKSITTÄISNÄYTÖS!" (2026-11-28), a
+# one-off screening, drew no match while the plain title matched 1649403. After a dash and
+# last on the line, like the marker above.
+TRAIL_SINGLE = re.compile(r"\s+[-\u2013]\s*yksitt[\u00e4a]isn[\u00e4a]yt[\u00f6o]s!?\s*$", re.I)
 
 # Two terminal version markers still reaching TMDB, measured 2026-09-20 in the committed
 # data. TMB publishes "Kojootti vs ACME Orginaali äänillä" with no brackets and with
@@ -117,6 +130,10 @@ TRAIL_SPEAK = re.compile(r"\s+[-\u2013]\s*puhumme\s+suomea!?\s*$", re.I)
 # out of real names. Kino Myyri lists its English version as "Ryhmä Hau: Dinoelokuva
 # (org)" (2026-10-05). It got no match while the plain title matched 1185806.
 TRAIL_VERSION = re.compile(r"\s*\(\s*(?:eng|sub|org)\s*\)\s*$", re.I)
+# Ritz Vaasa's "Shaun the Sheep: The Beast of Mossy Bottom [Eng Audio]" (2026-11-02) names
+# the English audio its event page states, 81 min like the plain title's 1477104, which
+# every other chain matched. Square brackets, that marker only, and last on the line.
+TRAIL_AUDIO = re.compile(r"\s*\[\s*eng(?:lish)?\s+audio\s*\]\s*$", re.I)
 
 # A calendar names events, not films. Tähti Kino's three rows on 2026-09-19 read
 # "Hetki ennen valoa -elokuvanäytös", "Presidentin kyyditys -elokuvan näytös" and
@@ -156,6 +173,8 @@ TRAIL_FORMAT = re.compile(r"(?<=\w)(?:\s+(?:2d|3d|imax|4k)\b)+\s*$", re.I)
 # "ohjaajavierailu", the director's visit, added 2026-10-03: Kino Aurora's "Ortotopologian
 # loputtomat alkeet (+ohjaajavierailu)" and "The Secret Reading Club of Kabul
 # (+ohjaajavierailu)", whose bare titles match 1753057 and 1635591 elsewhere.
+# "keskustelu" added 2026-11-04: Kino Aurora's "Naiskäsityöläinen: Elämä ehjäksi kutoen
+# (+keskustelu)" beside a plain title that matched. "+ paneelikeskustelu" is not covered.
 #
 # Each noun is named and the whole thing is anchored to the end, because "+" belongs to
 # real titles and a rule that ate everything after one would destroy them: "Romeo +
@@ -169,9 +188,13 @@ TRAIL_FORMAT = re.compile(r"(?<=\w)(?:\s+(?:2d|3d|imax|4k)\b)+\s*$", re.I)
 # "keskustelutilaisuus" is here although it closes nothing today: "Suomi radalla" has no
 # TMDB record either way, and leaving the noise on its search string would be wrong even
 # where the answer does not change.
+# 2026-11-20: Kino Tapiola's "Yön lapsi (tekijävierailu!)" brackets the visit with no "+".
+# 2026-11-28: Kino Aurora's "Minotaur (+alustus)", an introduction before the film, drew no
+# match while the plain title matched 848700 at seventeen cinemas.
 TRAIL_EVENT = re.compile(
-    r"\s*\(?\s*\+\s*(?:tekij[\u00e4a]vierailu|ohjaajavierailu|leffalukupiiri"
-    r"|keskustelutilaisuus)\s*\)?\s*$",
+    r"(?<!\s)\s*(?:\(\s*tekij[\u00e4a]vierailu\s*(?:!\s*)?\)\s*$|"
+    r"(?:\(\s*)?\+\s*(?:tekij[\u00e4a]vierailu|ohjaajavierailu|leffalukupiiri"
+    r"|keskustelutilaisuus|keskustelu|alustus)\s*(?:\)\s*)?$)",
     re.I)
 # The same visit as a bare last word, no "+": Kino Lumo's and Kino Piispanristi's "Pirjo i
 # Sverige TEKIJ\u00c4VIERAILULLA" (2026-09-29) drew an initials tile while every other
@@ -194,11 +217,31 @@ TRAIL_FESTIVAL = re.compile(r"\s*\(\s*taidekaupungin\s+elokuvajuhlat\s*\)\s*$", 
 # an edition ("Nirvana 'Nevermind' (35th Anniversary)"), a screening note -- is left
 # alone, and a strand added for either position covers both. The operator's exclamation
 # mark is matched with it: Kino Tapiola's "Matka Piemonteen (ennakkonäytös!)" (2026-09-28).
-PAREN_STRAND = re.compile(r"\(\s*([^()]{1,40}?)\s*!?\s*\)\s*$")
+PAREN_STRAND = re.compile(r"\(([^()]*)\)\s*$")
+
+
+def paren_strand(t):
+    """The trailing bracket's text without its spaces and one closing "!" -> (text, start).
+
+    None when it holds nothing or more than 40 characters. Trimmed in Python, because
+    spaces on both sides of a lazy group backtrack cubically on a long run of them."""
+    m = PAREN_STRAND.search(t)
+    if not m:
+        return None
+    inner = m.group(1).strip()
+    if len(inner) > 1 and inner.endswith("!"):
+        inner = inner[:-1].rstrip()
+    return (inner, m.start()) if 1 <= len(inner) <= 40 else None
 
 # Kannusali's "Elokuva: Flow. (K7)" (2026-10-13). Kept out of strands.EVENT_PREFIXES,
 # which run.py also splits off the published title.
 SEARCH_PREFIXES = ("elokuva",)
+# A screening's own banner before the title, with "!" and no colon. Elokuviin.info's Y-Kino
+# published "AIJJOOS-NÄYTÖS! Hetki ennen valoa", "ERIKOISNÄYTÖS! Lapin sota" and "HUI
+# KAUHAVA! Clayface" on 2026-11-01 beside the plain titles. Only these exact words.
+SHOUT_PREFIXES = ("aijjoos-n\u00e4yt\u00f6s!", "erikoisn\u00e4yt\u00f6s!", "hui kauhava!")
+# The same chain's "Lapin sota: VÄLIAIKA!", the screening with an interval. Last only.
+TRAIL_INTERVAL = re.compile(r"\s*:\s*v\u00e4liaika!?\s*$", re.I)
 TRAIL_RATING = re.compile(r"(?<=\S)\s*\(\s*(?:k\s*-?\s*(?:7|12|16|18)|s)\s*\)\s*$", re.I)
 
 
@@ -215,9 +258,14 @@ def clean(title):
         if low.startswith(pre + ":"):
             t = t[len(pre) + 1:].strip()
             break
-    m = PAREN_STRAND.search(t)
-    if m and m.group(1).lower() in EVENT_PREFIXES and t[:m.start()].strip():
-        t = t[:m.start()].strip()
+    for pre in SHOUT_PREFIXES:
+        if t.lower().startswith(pre) and t[len(pre):].strip():
+            t = t[len(pre):].strip()
+            break
+    t = TRAIL_INTERVAL.sub(" ", t)
+    m = paren_strand(t)
+    if m and m[0].lower() in EVENT_PREFIXES and t[:m[1]].strip():
+        t = t[:m[1]].strip()
     t = EVENT_NOUN.sub(" ", t)
     t = TRAIL_EVENT.sub(" ", t)
     t = TRAIL_VISIT.sub(" ", t)
@@ -226,6 +274,8 @@ def clean(title):
     t = TRAIL_FORMAT.sub(" ", t)
     t = TRAIL_DUB.sub(" ", t)
     t = TRAIL_SPEAK.sub(" ", t)
+    t = TRAIL_SINGLE.sub(" ", t)
+    t = TRAIL_AUDIO.sub(" ", t)
     t = TRAIL_NOISE.sub(" ", PAREN_NOISE.sub(" ", TRAIL_VERSION.sub(" ", t)))
     return re.sub(r"\s{2,}", " ", t).strip(" -–:,")
 
@@ -911,9 +961,13 @@ def reconsider(facts, cache, aliases, budget=None):
     return due[:budget], max(0, len(due) - budget)
 
 
+# common's redirect policy and http(s)-only handlers, without fetch's retries (IDEAS defers those).
+_OPENER = common.make_opener()
+
+
 def get(url, headers, timeout=25):
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _OPENER.open(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
@@ -1130,6 +1184,11 @@ def flush(cache, today):
 def main() -> int:
     token = os.environ.get("TMDB_TOKEN", "").strip()
     if not token:
+        # On the runner the secret is always set, so its absence is a rotated or deleted
+        # secret and the run goes red (review M8). A local run without one still skips.
+        if os.environ.get("GITHUB_ACTIONS"):
+            print("[enrich] no TMDB_TOKEN on the runner; the secret is missing")
+            return 1
         print("[enrich] no TMDB_TOKEN, skipping")
         return 0
     th = {"Authorization": f"Bearer {token}", "accept": "application/json", "user-agent": UA}
@@ -1180,7 +1239,7 @@ def main() -> int:
     # genre names in whichever language it is showing; ids on a show mean nothing without
     # it. Swedish joined on 2026-08-29 with the third UI language -- without it a Swedish
     # reader got the provider's own Finnish genre string, which is the gap English had.
-    names = {}
+    names, refused = {}, 0
     for lang, slot in (("fi-FI", "fi"), ("sv-SE", "sv"), ("en-US", "en")):
         try:
             g = get(f"https://api.themoviedb.org/3/genre/movie/list?language={lang}", th)
@@ -1189,7 +1248,12 @@ def main() -> int:
             names[slot].update({k: v for k, v in GENRE_FIX.get(slot, {}).items()
                                 if k in names[slot]})
         except Exception as e:
+            refused += isinstance(e, urllib.error.HTTPError) and e.code in (401, 403)
             print(f"[enrich] genre list {lang}: {e}")
+    if refused == 3:
+        # Every film request would be refused the same way, so nothing is attempted.
+        print("[enrich] TMDB refused the token on all three genre lists (401/403)")
+        return 1
     # fi and en are the bar, as before. Swedish is written when it arrives and omitted
     # when it does not: the client falls through to the provider's own genre string for a
     # language it has no map for, so a missing slot degrades to what that language showed

@@ -20,6 +20,7 @@ import urllib.error
 import _ctx
 import _no_sleep as no_sleep
 import engel as E
+from common import NoScreenings
 
 
 TODAY = datetime.date(2026, 9, 19)          # a Saturday
@@ -28,6 +29,14 @@ TODAY = datetime.date(2026, 9, 19)          # a Saturday
 def row(slug, when, clock, title):
     return (f'<a href="/elokuva/{slug}/"><span>{when}</span><span>klo {clock}</span>'
             f"<h3>{title}</h3>Osta liput</a>")
+
+
+def soon(days):
+    """A row date `days` from today. fetch_page reads the real clock, and the fixed 21.09.
+    and 22.09. leave the 30-day window on 2026-10-22."""
+    d = datetime.datetime.now(E.FI).date() + datetime.timedelta(days=days)
+    wd = ("Ma", "Ti", "Ke", "To", "Pe", "La", "Su")[d.weekday()]
+    return f"{wd} {d.day:02d}.{d.month:02d}."
 
 
 def parse(page, today=None):
@@ -116,10 +125,6 @@ class YearTest(unittest.TestCase):
                 self.assertEqual(got[:10], d.isoformat() if published else "")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FiveHundredTest(unittest.TestCase):
     """The site answering 500 while still serving the programme.
 
@@ -130,9 +135,11 @@ class FiveHundredTest(unittest.TestCase):
     three ways it can fail to.
     """
 
-    PAGE = ("<html><body>" + "x" * E.MIN_BYTES
-            + row("a", "Ma 21.09.", "18:00", "Alpha")
-            + row("b", "Ti 22.09.", "20:15", "Beta") + "</body></html>")
+    @property
+    def PAGE(self):
+        return ("<html><body>" + "x" * E.MIN_BYTES
+                + row("a", soon(1), "18:00", "Alpha")
+                + row("b", soon(2), "20:15", "Beta") + "</body></html>")
 
     def setUp(self):
         no_sleep.patch(self, E)                 # the 0.5 s pause before the error body
@@ -206,6 +213,19 @@ class FiveHundredTest(unittest.TestCase):
             E.fetch_page()
         self.assertIn("broken parse", str(cm.exception))
         self.assertIn("markers present", str(cm.exception))
+
+    def test_a_200_that_looks_right_and_parses_to_nothing_fails_the_site(self):
+        """A row respelled `kello 21.30` reads nothing. That is changed markup, which
+        fails on the 200 path the same as on the 500 one (review 2026-11-22, M2)."""
+        body = ("<html>" + "x" * E.MIN_BYTES
+                + row("a", soon(1), "18:00", "Alpha").replace("klo 18:00", "kello 18.00")
+                + row("b", soon(2), "20:15", "Beta").replace("klo 20:15", "kello 20.15")
+                + "</html>")
+        self.serve(body)
+        with self.assertRaises(RuntimeError) as cm, contextlib.redirect_stdout(io.StringIO()):
+            E.fetch_page()
+        self.assertNotIsInstance(cm.exception, NoScreenings)
+        self.assertIn("broken parse", str(cm.exception))
 
     def test_any_other_status_is_still_an_error(self):
         """The body is served on the second call, so a reader that tolerated the status
@@ -386,3 +406,7 @@ class DroppedConnectionSocketTest(unittest.TestCase):
             page = E.patient_get(url, tries=3, backoff=0, cache=False)
         self.assertIn("Osta liput", page)
         self.assertEqual(self.state["n"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

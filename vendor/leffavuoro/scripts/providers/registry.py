@@ -31,11 +31,24 @@ Fields:
           connection. Cinema Sheryl, Haapamäen Elokuvat and Elävienkuvien teatteri run
           local until a committed run log shows a runner can read them. Everything else
           runs on Actions
+  links   optional tuple of bare hostnames a published link (ticket link or trailer) may
+          point to besides `host` and the hosts the adapter's site entry names in `base`,
+          `site` and `reads`. Each one covers its subdomains. Declare it with `base` and
+          `reads` when adding a provider: run.py blanks a link to any other host and logs
+          it as `undeclared link host`, and tests/test_link_hosts.py fails on the
+          committed data until the host is declared or the link is gone
+  parked  optional ISO date. From that day neither half reads the provider. It is for a
+          site the repo's client cannot read from either half within the access rules.
+          Its venues and last data stay published, and its theatre pages say why they no
+          longer update. Removed the day a half reads the site again
+          (docs/research/ticketing-platforms.md, eTiketti)
 """
 
 PROVIDERS = [
+    # The Finnkino API's trailer links point at its distributor platform's CDN.
     dict(id="finnkino", label="Finnkino", host="finnkino.fi", accent="#E85218",
-         accentDark="#EC4C07", book="buy", module=None, where="local"),
+         accentDark="#EC4C07", book="buy", module=None, where="local",
+         links=("film-cdn.moviexchange.com",)),
     # Violet since 2026-09-21, not the blue it carried: Helsinki reached ten chains and
     # no palette clears 14.4 there with this one held at #1273D4. The joint solve moved
     # four accents and this is the only one outside Helsinki, 4.4 dE00 from its old
@@ -44,8 +57,9 @@ PROVIDERS = [
          accentDark="#8A28FF", book="buy", module="biorex", where="cloud"),
     dict(id="kinoset", label="Kinoset", host="kinoset.fi", accent="#0E9B63",
          accentDark="#0E9B63", book="reserve", module="nexxo", where="cloud"),
+    # Local since 2026-10-24, one of seven eTiketti hosts; see Leffabuumi below.
     dict(id="kotkanleffat", label="Kotkan Leffat", host="kotkanleffat.fi",
-         accent="#C42749", accentDark="#C42D4D", book="buy", module="etiketti", where="cloud"),
+         accent="#C42749", accentDark="#C42D4D", book="buy", module="etiketti", where="local"),
     # Teal, not the violet it launched with. Violet and BioRex's blue differ almost
     # entirely in the red-green channel a deuteranope does not have -- 3.9 dE00 apart,
     # in the one city where the two appear side by side. Riviera moved rather than
@@ -84,12 +98,24 @@ PROVIDERS = [
     # that already had a chain, and those three accents are the only ones the marker rule
     # constrains -- see the sweep entry in docs/archive/2026-09-providers.md. Every one
     # publishes a per-show booking link, so `buy`.
+    # Local since 2026-11-28 UTC with Kinotar 123: from 2026-11-25 Cloudflare refuses the
+    # runner on both www hosts, while common.fetch reads them from an ordinary connection.
+    # Parked for a day on a curl reading over HTTP/2 that the adapter's client does not share.
     dict(id="kinopirtti", label="Kinopirtti", host="kinopirtti.fi", accent="#8E44AD",
-         accentDark="#9349B1", book="buy", module="etiketti", where="cloud"),
+         accentDark="#9349B1", book="buy", module="etiketti", where="local"),
+    # Kino Kaustinen (2026-10-21), alone in Kaustinen and in no region, so no pair binds;
+    # 5.2:1 or better against every surface in both themes.
+    dict(id="kinokaustinen", label="Kino Kaustinen", host="kinokaustinen.fi",
+         accent="#A0522D", accentDark="#CD7F50", book="buy", module="etiketti",
+         where="cloud"),
+    # Local since 2026-10-24, with Kotkan Leffat, both Studio 123s, Kino 123, Ihme Kompleksi
+    # and Bio Grand: from the cloud run of 2026-10-22 23:20 UTC on, Cloudflare answered the
+    # runner 403 on all seven hosts while an ordinary connection got 200. Cloud-request
+    # blocking; the exact rule is unconfirmed.
     dict(id="leffabuumi", label="Leffabuumi", host="leffabuumi.fi", accent="#1F7A8C",
-         accentDark="#1F7A8C", book="buy", module="etiketti", where="cloud"),
+         accentDark="#1F7A8C", book="buy", module="etiketti", where="local"),
     dict(id="studio123jarvenpaa", label="Studio 123 Järvenpää", host="studiot123.com",
-         accent="#B0308F", accentDark="#B23691", book="buy", module="etiketti", where="cloud"),
+         accent="#B0308F", accentDark="#B23691", book="buy", module="etiketti", where="local"),
     # Kouvola is the one town this sweep puts two of its own chains in, so these two
     # accents are measured against each other and against nothing else -- and because
     # *both* are free, the pair is taken at the maximum the L* band allows rather than
@@ -99,19 +125,19 @@ PROVIDERS = [
     # outside Kouvola and the accent renders only inside a combined city view, so the
     # two are never on screen together.
     dict(id="studio123kouvola", label="Studio 123 Kouvola", host="studio123.fi",
-         accent="#2040F0", accentDark="#474FFF", book="buy", module="etiketti", where="cloud"),
+         accent="#2040F0", accentDark="#474FFF", book="buy", module="etiketti", where="local"),
     dict(id="kino123", label="Kino 123", host="kino123.fi", accent="#E07000",
-         accentDark="#E07000", book="buy", module="etiketti", where="cloud"),
+         accentDark="#E07000", book="buy", module="etiketti", where="local"),
     dict(id="ihmekompleksi", label="Ihme Kompleksi", host="ihmekompleksi.fi",
-         accent="#7A5CD0", accentDark="#7A5CD0", book="buy", module="etiketti", where="cloud"),
+         accent="#7A5CD0", accentDark="#7A5CD0", book="buy", module="etiketti", where="local"),
     dict(id="kinotar", label="Kinotar 123", host="jamsankinotar.fi", accent="#2E7D5B",
-         accentDark="#2E7D5B", book="buy", module="etiketti", where="cloud"),
+         accentDark="#2E7D5B", book="buy", module="etiketti", where="local"),
     dict(id="kinojuha", label="Kino Juha", host="kinojuha.fi", accent="#A6431F",
          accentDark="#A2533A", book="buy", module="etiketti", where="cloud"),
     # Vantaa already has Finnkino Flamingo, so this one is measured against Finnkino's
     # orange. Green is what it must not be: 13.6 dE00 under the harsher deutan model.
     dict(id="biogrand", label="Bio Grand", host="biogrand.fi", accent="#67338D",
-         accentDark="#EF64FF", book="buy", module="etiketti", where="cloud"),
+         accentDark="#EF64FF", book="buy", module="etiketti", where="local"),
     dict(id="biovuoksi", label="Bio Vuoksi", host="biovuoksi.fi", accent="#3E6FA8",
          accentDark="#3E6FA8", book="buy", module="etiketti", where="cloud"),
     # Lahti already has Finnkino Kuvapalatsi. Same constraint, same measurement.
@@ -160,8 +186,9 @@ PROVIDERS = [
          accentDark="#0F7B9C", book="reserve", module="nexxo", where="cloud"),
     dict(id="biosade", label="Bio Säde", host="kinohirvi.fi", accent="#8C3B7A",
          accentDark="#9D4C89", book="reserve", module="nexxo", where="cloud"),
+    # On eTiketti since 2026-10-30, with a ticket page per screening.
     dict(id="kinomarilyn", label="Kino Marilyn", host="kinomarilyn.fi", accent="#1A6E4A",
-         accentDark="#297833", book="reserve", module="nexxo", where="cloud"),
+         accentDark="#297833", book="buy", module="etiketti", where="cloud"),
     dict(id="kinoolympia", label="Kino Olympia", host="kino-olympia.fi", accent="#9C5518",
          accentDark="#9E571A", book="reserve", module="nexxo", where="cloud"),
     dict(id="jarvelankino", label="Järvelän Kino", host="jarvelankino.fi", accent="#7A6A1E",
@@ -172,6 +199,14 @@ PROVIDERS = [
     # pair 26.9 dE00 (vs Finnkino and Kino Aurora in Jyväskylä), L* 46.9.
     dict(id="kinometso", label="Kino Metso", host="kinoaurora.fi", accent="#227D63",
          accentDark="#227D63", book="reserve", module="nexxo", where="cloud"),
+    # Bio-Salo and Bio Stara, both read from biosalo.fi on locationids 1 and 2; the host
+    # credited is the one read, as with Bio Säde. Accents measured 2026-10-21: Bio-Salo
+    # against Kino Lumo in Salo, 25.1 dE00 light and 16.8 dark on the weakest model; Bio
+    # Stara is the only cinema in Paimio and in no region.
+    dict(id="biosalo", label="Bio-Salo", host="biosalo.fi", accent="#1F6FB2",
+         accentDark="#4A93D3", book="reserve", module="nexxo", where="cloud"),
+    dict(id="biostara", label="Bio Stara", host="biosalo.fi", accent="#B4462B",
+         accentDark="#D96A4E", book="reserve", module="nexxo", where="cloud"),
     # Cinema Niagara, Tampere (2026-09-02): the eTiketti host the sweep left behind,
     # because its screenings render in a second template that etiketti.py now reads.
     # Tampere becomes the sixth two-chain city, so the accent is measured against
@@ -363,20 +398,12 @@ PROVIDERS = [
     dict(id="kirkkonummi", label="Kino Kirkkonummi", host="kinokirkkonummi.fi",
          accent="#BB6688", accentDark="#BB6688", book="list", module="kirkkonummi", where="cloud"),
 
-    # Bio Savoy, Mariehamn (2026-09-15). Åland, which nothing here covered. The one source
-    # in this batch that infers nothing: every row carries a full ISO instant with its
-    # offset, so `common.resolve_year` is not used and must not be.
-    # **http only.** Port 443 is refused on both biosavoy.ax and www.biosavoy.ax, so every
-    # published URL is http. That is the verified destination rather than an oversight;
-    # inventing https would hand the reader a link that cannot connect, and `safeUrl()`
-    # accepts http. `book="door"`: bookings are by telephone only.
-    # Mariehamn is keyed under its own and only official name; see the module docstring for
-    # why the Finnish exonym would be the wrong key here.
-    # `site`: the address its own site answers at, linked by the status page and the stale
-    # notice; see FRONTEND_OPTIONAL.
+    # Bio Savoy, Mariehamn (2026-09-15). Åland, which nothing here covered. Read over https
+    # since its new site went live on 2026-10-28. `book="door"`: bookings are by telephone
+    # only. Mariehamn is keyed under its own and only official name; see the module docstring.
     dict(id="biosavoy", label="Bio Savoy", host="biosavoy.ax", accent="#7766FF",
          accentDark="#7766FF",
-         book="door", module="biosavoy", where="cloud", site="http://www.biosavoy.ax/"),
+         book="door", module="biosavoy", where="cloud"),
 
     # Cine Mäntsälä, Mäntsälä (2026-09-15). Separate from the `cine` entry above, which
     # is kiertue.cine.fi in Kerava and Sipoo: this is its own MyCloudCinema deployment on
@@ -406,8 +433,10 @@ PROVIDERS = [
     # sold-out row falls back to the film page it emits.
     # Kilta's accent is constrained by Finnkino in Turku and in Turun seutu; Laika's is
     # not, Karkkila holding no other provider and sitting in no REGIONS area.
+    # One event is sold through a Holvi web shop.
     dict(id="kinokilta", label="Kino Kilta", host="kinokilta.fi", accent="#1D6F8B",
-         accentDark="#15728F", book="buy", module="kinola", where="cloud"),
+         accentDark="#15728F", book="buy", module="kinola", where="cloud",
+         links=("holvi.com",)),
     dict(id="kinolaika", label="Kino Laika", host="kinolaika.fi", accent="#9A3412",
          accentDark="#B04927", book="buy", module="kinola", where="cloud"),
     # Vantaa's fourth chain and Pääkaupunkiseutu's thirteenth. Measured 2026-09-18 with
@@ -495,14 +524,15 @@ PROVIDERS = [
          accent="#2A5A9C", accentDark="#2467C6", book="door", module="lieksa", where="cloud"),
     # Navettakino, 2026-09-19. A cinema in a cowshed, weekends only and irregular, which
     # is why its adapter confirms an empty weekend instead of ageing the last one.
-    # `book="door"`: "Lippukassa avataan 30 minuuttia ennen ensimmäistä näytöstä."
+    # `book="reserve"` since 2026-11-01, when the new page gave each screening a "Varaa"
+    # link. Before that it was `door`.
     # Konnevesi holds no other chain and sits in no REGIONS area. Fitted to the row a
     # Keski-Suomi extension would create, where its neighbours are Kino Hirvi, Kino Metso,
     # Kino Aurora and Finnkino: 16.4 dE00 on the weakest model against that set. A purer
     # magenta measured 18.9 there and was passed over for this one at saturation 0.60,
     # which costs 2.5 dE00 against the set and nothing against the floor.
     dict(id="navettakino", label="Navettakino", host="navettakino.fi",
-         accent="#E35BBF", accentDark="#E45CC0", book="door", module="navetta", where="cloud"),
+         accent="#E35BBF", accentDark="#E45CC0", book="reserve", module="navetta", where="cloud"),
     # Pyhäsalmen VPK, 2026-09-19. A volunteer fire brigade's cinema, read through the My
     # Calendar plugin's public REST route. `book="door"`: tickets at the door, reservations
     # by telephone, and the plugin's own event pages carry permalinks this endpoint does
@@ -641,6 +671,48 @@ PROVIDERS = [
     # shares no view with it. L* 51.3, saturation 0.50.
     dict(id="matintupa", label="Elokuvateatteri Matin-Tupa", host="matin-tupa.fi",
          accent="#448855", accentDark="#448855", book="door", module="matintupa", where="cloud"),
+    # Kurikan Kino, Kurikka, 2026-10-21 (issue #8). Alone in Kurikka and in no region, so
+    # no pair binds; the shade is the one farthest from every existing accent, 9.2 dE00 on
+    # the weakest model light and 5.7 dark, 9.9:1 or better on the light surfaces.
+    dict(id="kurikankino", label="Kurikan Kino", host="kurikankino.com", accent="#73115F",
+         accentDark="#EB81DD", book="door", module="kurikankino", where="cloud"),
+    # Pajakkakino, Kuhmo, 2026-10-21 (issue #10). Alone in Kuhmo and in no region; teal, the
+    # family farthest from the set in both themes once Kurikan Kino's plum is counted, 4.8
+    # dE00 light and 7.3 dark on the weakest model from the nearest accent anywhere.
+    dict(id="pajakkakino", label="Pajakkakino", host="pajakkakino.fi", accent="#145E66",
+         accentDark="#66CCC9", book="door", module="pajakka", where="cloud"),
+    # KisaKino, Saarijärvi, 2026-10-21 (issue #9). Alone in Saarijärvi and in no region;
+    # ochre, the family farthest from the set in both themes once the two above are
+    # counted, 5.1 dE00 on the weakest model from the nearest accent in each theme.
+    dict(id="kisakino", label="KisaKino", host="kisakino.fi", accent="#664A0A",
+         accentDark="#E0A416", book="door", module="kisakino", where="cloud"),
+    # Bio Marlon, Kauhajoki, 2026-10-21 (issue #11). Alone in Kauhajoki and in no region.
+    # Kurikka is about 40 km away, so the shade is chosen to clear Kurikan Kino's should
+    # the two ever share an area: 28.1 dE00 light and 36.3 dark on the weakest model.
+    dict(id="biomarlon", label="Bio Marlon", host="biomarlon.fi", accent="#663B29",
+         accentDark="#F28D61", book="door", module="biomarlon", where="cloud"),
+    # Kino-Kuva, Teuva, 2026-10-21 (issue #12). Alone in Teuva and in no region. Teuva is
+    # 25 to 40 km from Kurikka and Kauhajoki, so the shade clears both should the three
+    # ever share an area: 26.0 dE00 light and 18.9 dark on the weakest model, the lower
+    # against Bio Marlon. No shade clears every South Ostrobothnia chain in both themes; the
+    # near ones, Matin-Tupa and Bio Marilyn, are 70 to 90 km off.
+    dict(id="kinokuva", label="Kino-Kuva", host="kinokuva.fi", accent="#4C997F",
+         accentDark="#5CB899", book="door", module="kinokuva", where="cloud"),
+    # Kino Tervakoski, Janakkala, 2026-10-24 (issue #14). Janakkala is in no region; it lies
+    # between Hämeenlinna and Riihimäki, so the shade clears their one chain, BioRex, should
+    # it join Hämeenlinnan seutu: 30.9 dE00 light and 34.7 dark on the weakest model.
+    dict(id="kinotervakoski", label="Kino Tervakoski", host="janakkala.fi", accent="#543147",
+         accentDark="#FFA9F4", book="door", module="tervakoski", where="cloud"),
+    # Cinema Levi Summit, Kittilä, 2026-10-24 (issue #13). Kittilä holds no other chain and
+    # no region, so no pair binds; the shade is the farthest from every existing accent in
+    # both themes, 7.4 dE00 on the weakest model, 5.7:1 or better on every surface.
+    dict(id="levisummit", label="Cinema Levi Summit", host="levisummit.fi", accent="#70173F",
+         accentDark="#F7688B", book="door", module="levisummit", where="cloud"),
+    # Virtain Pirtti, Virrat, 2026-10-24 (issue #15). Virrat is in no region; the nearest
+    # cinema towns are Mänttä and Haapamäki, so the shade clears Bio Säde and Haapamäen
+    # Elokuvat should they share an area: 30.9 dE00 light and 30.9 dark at the least.
+    dict(id="virtainpirtti", label="Virtain Pirtti", host="virtainpirtti.fi", accent="#004612",
+         accentDark="#8DBF9E", book="door", module="virtainpirtti", where="cloud"),
     # Kino Kuusamotalo, Kuusamo, 2026-09-20. 520 seats in the Oulankasali hall of the
     # town's culture house, run by its own operator on its own site. kuusamotalo.fi is
     # the culture house and only links here; its programme block is a Flockler embed and
@@ -684,11 +756,16 @@ PROVIDERS = [
     # the programme section, the mode Gilda already uses.
     dict(id="k13", label="Kino K13", host="ses.fi", accent="#003689",
          accentDark="#9CBDFF", book="list", module="k13", where="cloud"),
-    # Kino Helios is the Malmitalo hall's cinema strand, read from the culture house's own
-    # event calendar service. `book="buy"`: every row carries a lippu.fi ticket link.
-    # `Doc Helios` is a different strand of the same house and is filtered out by subtitle.
-    dict(id="helios", label="Kino Helios", host="malmitalo.fi", accent="#FE17EA",
-         accentDark="#FEA0C7", book="buy", module="helios", where="cloud"),
+    # The City of Helsinki's culture centres since 2026-10-24 (issue #16): Kino Helios at
+    # Malmitalo, HopeaCine at Malmitalo and Vuotalo, Kino Kuutamo at Kanneltalo, all three
+    # houses under one publisher in the City's Linked Events API. The id and the Malmitalo
+    # venue keep their names, and the accent its value: every venue is in Helsinki, so the
+    # grouping enters no view the provider was not already in. `book="buy"`: the paid rows
+    # carry a lippu.fi ticket link; Kuutamo's free rows link the house's event page.
+    # Some events sell through Lippu.fi, and Kanneltalo links its own event pages.
+    dict(id="helios", label="Helsingin kulttuurikeskukset", host="hel.fi", accent="#FE17EA",
+         accentDark="#FEA0C7", book="buy", module="helios", where="cloud",
+         links=("lippu.fi", "kanneltalo.fi")),
     # Added 2026-10-13. kinokonepaja.fi answered a non-residential fetcher that day.
     dict(id="kinokonepaja", label="Kino Konepaja", host="kinokonepaja.fi", accent="#4D3900",
          accentDark="#EDC200", book="buy", module="kinola", where="cloud"),
@@ -698,6 +775,12 @@ PROVIDERS = [
     # Added 2026-10-13. www.espoo.fi answered a non-residential fetcher that day.
     dict(id="kannusali", label="Kannusali", host="espoo.fi", accent="#00A192",
          accentDark="#81D7B6", book="list", module="kannusali", where="cloud"),
+    # Added 2026-11-01. elokuviin.info and www.kuvatahti.fi answered their schedule request
+    # to a non-residential fetcher that day.
+    dict(id="elokuviin", label="Elokuviin.info", host="elokuviin.info", accent="#0000CF",
+         accentDark="#87A2D8", book="buy", module="johku", where="cloud"),
+    dict(id="kuvatahti", label="Kuva-Tähti", host="www.kuvatahti.fi", accent="#003F63",
+         accentDark="#5A99BD", book="buy", module="johku", where="cloud"),
 ]
 
 FRONTEND_KEYS = ("id", "label", "host", "accent", "accentDark", "book")
@@ -706,7 +789,9 @@ FRONTEND_KEYS = ("id", "label", "host", "accent", "accentDark", "book")
 # CLAUDE.md (docs/research/adapter-http.md). Read 2026-10-04, biosavoy.ax refuses 443 and
 # moviecompanyalatalo.fi has no address record, so both links built from `host` failed.
 # `tests/test_registry_sites.py` holds every `site` to its adapter's `http://` base.
-FRONTEND_OPTIONAL = ("site",)
+# `parked` is published so the pages built from data/providers.json can say why a
+# programme stopped updating.
+FRONTEND_OPTIONAL = ("site", "parked")
 
 # Areas the picker offers beside the cities, generated into data/regions.json by
 # scripts/build_regions.py. Kept here rather than in index.html because that is the one

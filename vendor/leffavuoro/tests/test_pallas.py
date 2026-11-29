@@ -24,6 +24,7 @@ import tempfile
 import unittest
 
 import _ctx                                                # noqa: F401
+import common
 import pallas as P
 import registry
 from build_pages import LANG_RE as LANG_CONTRACT
@@ -67,8 +68,8 @@ def heading(d):
 
 
 def row(d, clock, title, meta="1h 40min -K12-", price="13€", poster=image(),
-        marker=None, link="TRAILER"):
-    paras = [title] + ([marker] if marker else []) + ([meta] if meta else [])
+        marker=None, link="TRAILER", notes=()):
+    paras = [title] + ([marker] if marker else []) + ([meta] if meta else []) + list(notes)
     prices = price if isinstance(price, (list, tuple)) else [price]
     return (poster + trailer(link) + rich(*paras)
             + rich(f"{FI_WD[d.weekday()]}/{SV_WD[d.weekday()]} {d.day}.{d.month}",
@@ -218,6 +219,95 @@ class RowsTest(unittest.TestCase):
         for code in ("FI-A", "SV-A"):
             self.assertRegex(code, LANG_CONTRACT, "the form the client and the pages read")
 
+    def test_the_naza_wordings_publish_english_subtitles_and_no_audio(self):
+        """Naza, 7.11 and 12.11, read 2026-11-02. Each wording alone settles it."""
+        fi, sv_en = "Tekstitys vain englanniksi", "Textning på engelska Subtitles only in English"
+        shows, report = self.rows(page(
+            heading(SAT),
+            row(SAT, "14.00", "Naza", meta="1h 20min -K7-", notes=(fi, sv_en)),
+            row(SAT, "16.00", "Naza", meta="1h 20min -K7-", notes=(fi,)),
+            row(SAT, "18.00", "Naza", meta="1h 20min -K7-", notes=(sv_en,)),
+            row(SAT, "20.00", "Naza", meta="1h 20min -K7-")))
+        self.assertEqual([s["lang"] for s in shows], ["EN-S", "EN-S", "EN-S", ""])
+        self.assertEqual(report["unread"], [])
+        self.assertRegex("EN-S", LANG_CONTRACT)
+
+    def test_an_audio_language_the_row_names_survives_beside_the_subtitles(self):
+        shows, _ = self.rows(page(
+            heading(SAT),
+            row(SAT, "18.00", "Naza", marker="SUOMEKSI",
+                notes=("Tekstitys vain englanniksi",)),
+            row(SAT, "20.00", "Naza", marker="PÅ SVENSKA",
+                notes=("Textning på engelska Subtitles only in English",))))
+        self.assertEqual([s["lang"] for s in shows], ["FI-A, EN-S", "SV-A, EN-S"])
+
+    def test_the_shaun_notes_and_other_subtitle_wordings_stay_unread(self):
+        """A joke about English, and English subtitles in words not on the list, publish
+        nothing and are named in the log."""
+        shaun = ("Puhumme lammasta ja vähän englantia",
+                 "Vi pratar fårskalliga och lite engelska", "We speak sheep and a little English")
+        shows, report = self.rows(page(
+            heading(SAT),
+            row(SAT, "14.00", "Shaun the Sheep: The Beast of Mossy Bottom",
+                meta="1h 21min -K7-", notes=shaun),
+            row(SAT, "19.00", "Naza", meta="1h 20min -K7-",
+                notes=("Tekstitys englanniksi", "Subtitles in English"))))
+        self.assertEqual([s["lang"] for s in shows], ["", ""])
+        self.assertEqual(report["unread"],
+                         [f"Shaun the Sheep: The Beast of Mossy Bottom, La/Lö 19.9 Klo 14.00: {n}"
+                          for n in shaun]
+                         + ["Naza, La/Lö 19.9 Klo 19.00: Tekstitys englanniksi",
+                            "Naza, La/Lö 19.9 Klo 19.00: Subtitles in English"])
+
+    def test_a_screening_type_on_the_list_publishes_in_method(self):
+        """The 5.11 row, read 2026-10-29. Notes about the evening are not published, and a
+        type not on the list publishes nothing."""
+        knit = ("Neulontanäytös", "Stikningvisning", "Puolivalot päällä", "Halvjus på",
+                "Martat tarjoavat glögiä", "Marttorna bjuder på glög")
+        shows, _ = self.rows(page(
+            heading(SAT),
+            row(SAT, "14.00", "Järki ja tunteet", meta="2h 12min -K7-", notes=knit),
+            row(SAT, "16.00", "Järki ja tunteet", meta="2h 12min -K7-"),
+            row(SAT, "18.00", "Järki ja tunteet", meta="2h 12min -K7-",
+                notes=("Stikningvisning",)),
+            row(SAT, "20.00", "Lentävä kuolema", notes=("FRUKOSTBIO/", "AAMUPALAELOKUVA"))))
+        self.assertEqual([s["method"] for s in shows],
+                         ["Neulontanäytös", "", "Neulontanäytös", ""])
+        self.assertEqual((shows[0]["len"], shows[0]["rating"], shows[0]["lang"]),
+                         ("132", "K-7", ""))
+        self.assertNotIn("Puolivalot", json.dumps(shows, ensure_ascii=False))
+
+    def test_every_line_a_row_does_not_read_is_named(self):
+        """The meta line, a language, a listed type and `NOT_READ` are read. Any other
+        line is named with its row."""
+        knit = ("Neulontanäytös", "Stikningvisning", "Puolivalot päällä", "Halvjus på",
+                "Martat tarjoavat glögiä", "Marttorna bjuder på glög")
+        _, report = self.rows(page(
+            heading(SAT),
+            row(SAT, "14.00", "Järki ja tunteet", meta="2h 12min -K7-", notes=knit),
+            row(SAT, "16.00", "Toy Story 5", marker="ORIGINAL version with subtitles FI/SV"),
+            row(SAT, "18.00", "Toy Story 5", marker="SUOMEKSI!"),
+            row(SAT, "20.00", "Lentävä kuolema", notes=("FRUKOSTBIO/", "AAMUPALAELOKUVA"))))
+        self.assertEqual(report["unread"],
+                         ["Lentävä kuolema, La/Lö 19.9 Klo 20.00: FRUKOSTBIO/",
+                          "Lentävä kuolema, La/Lö 19.9 Klo 20.00: AAMUPALAELOKUVA"])
+
+    def test_a_known_wording_is_quiet_only_word_for_word(self):
+        """`NOT_READ` matches exact lines only."""
+        _, report = self.rows(page(heading(SAT), row(
+            SAT, "17.00", "Järki ja tunteet",
+            notes=("Puolivalot päällä koko näytöksen ajan", "halvjus på"))))
+        self.assertEqual(report["unread"], ["Järki ja tunteet, La/Lö 19.9 Klo 17.00: "
+                                            "Puolivalot päällä koko näytöksen ajan"])
+
+    def test_a_line_after_the_clock_is_named_too(self):
+        html = page(heading(SAT), image() + rich("Myrskyn ikkuna", "1h 40min -K12-")
+                    + rich("La/Lö 19.9", "Klo 18.00", "Förhandsvisning") + rich("13€"))
+        shows, report = self.rows(html)
+        self.assertEqual(len(shows), 1)
+        self.assertEqual(report["unread"],
+                         ["Myrskyn ikkuna, La/Lö 19.9 Klo 18.00: Förhandsvisning"])
+
     def test_a_zero_width_space_never_reaches_the_title(self):
         """The site's editor leaves one on many titles. No reader sees it and it would key
         those rows apart from the same film at every other chain."""
@@ -266,6 +356,24 @@ class RowsTest(unittest.TestCase):
                     row(SAT, "20.00", "Resident Evil")))
                 self.assertEqual([s["title"] for s in shows], ["Resident Evil"])
 
+    def test_a_klo_line_that_does_not_read_is_named_as_a_row(self):
+        """Dropped with nothing in the log until the review of 2026-11-22 (M3)."""
+        for clock in ("18", "18.00 ja 20.30"):
+            with self.subTest(clock=clock):
+                shows, report = self.rows(page(heading(SAT), row(SAT, "15.00", "Myrskyn ikkuna"),
+                                               row(SAT, clock, "Resident Evil")))
+                self.assertEqual([s["title"] for s in shows], ["Myrskyn ikkuna"])
+                self.assertEqual(report["clock"], [f"Resident Evil, La/Lö 19.9 Klo {clock}"])
+
+    def test_klo_rows_and_none_read_fail_the_site(self):
+        from unittest import mock
+        html = page(heading(SAT), row(SAT, "18", "Resident Evil"))
+        with self.assertRaises(P.ShowRowError) as cm, \
+                mock.patch.object(P, "fetch", lambda url, **kw: html.encode("utf-8")), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            P.fetch_site(SITE, TODAY)
+        self.assertIn("row markup moved", str(cm.exception))
+
     def test_every_screening_links_to_the_page_because_there_is_no_ticket_url(self):
         shows, _ = self.rows(TWO)
         self.assertEqual({s["url"] for s in shows}, {PAGE_URL})
@@ -281,6 +389,33 @@ class RowsTest(unittest.TestCase):
         self.assertEqual(s["title"], "Myrskyn ikkuna")
         self.assertEqual(s["eventId"], "myrskyn ikkuna")
         self.assertNotIn("_syn", s)
+
+    def test_a_private_event_is_left_out_by_its_exact_title(self):
+        """Bio Pallas listed "Yksityistilaisuus" on 2026-10-19 for 25.10 at 13.00, with a price
+        block holding only the euro sign. The parser gives its picture to no other row."""
+        big = image("61d9eb_af6205bec6e348158be7dd1bb857df27~mv2.jpg", 4317, 6476)
+        shows, report = self.rows(page(
+            heading(SAT),
+            row(SAT, "13.00", "Yksityistilaisuus", meta="", price="\u20ac", poster=big),
+            row(SAT, "18.00", "Myrskyn ikkuna", poster=""),
+            row(SAT, "20.00", "YKSITYISTILAISUUS", meta="", price="\u20ac", poster=big)))
+        self.assertEqual([s["title"] for s in shows], ["Myrskyn ikkuna"])
+        self.assertEqual(shows[0]["img"], "")
+        self.assertEqual(report["left_out"], ["Yksityistilaisuus", "YKSITYISTILAISUUS"])
+
+    def test_only_the_exact_title_is_left_out(self):
+        shows, report = self.rows(page(heading(SAT),
+                                       row(SAT, "18.00", "Yksityistilaisuus 1985"),
+                                       row(SAT, "20.00", "Myrskyn ikkuna")))
+        self.assertEqual(len(shows), 2)
+        self.assertEqual(report["left_out"], [])
+
+    def test_a_day_holding_only_a_private_event_is_not_read_as_closed(self):
+        shows, report = self.rows(page(
+            heading(SAT), row(SAT, "13.00", "Yksityistilaisuus", meta="", price="\u20ac"),
+            heading(SUN), row(SUN, "15.00", "Myrskyn ikkuna")))
+        self.assertEqual([s["title"] for s in shows], ["Myrskyn ikkuna"])
+        self.assertEqual(report["closed"], [])
 
 
 class RunnerTest(unittest.TestCase):
@@ -331,18 +466,44 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual({s["price"] for s in shows}, {"12€", "13€"})
         self.assertIn("0 failures", log)
 
-    def test_a_programme_with_no_screening_fails_and_keeps_the_previous_file(self):
+    def test_a_programme_with_no_screening_keeps_the_previous_file_without_failing(self):
         """Six readings over fourteen months every one carried rows, and the site's own
         closure wording is per day and not standardised, so zero rows may not read as a
         confirmed empty programme."""
         (run.OUT / "area-pallas-karjaa.json").write_text(json.dumps(self.PREV))
         self.serve(page(rich("STÄNGT/KIINNI"), tail=()))
         code, log = self.main()
-        self.assertEqual(code, 1, log)
+        self.assertEqual(code, 0, log)
+        self.assertIn("no screenings:", log)
         self.assertIn("no evidence", log)
         self.assertNotIn("no programme at the moment", log)
         self.assertEqual(json.loads(
             (run.OUT / "area-pallas-karjaa.json").read_text()), self.PREV)
+
+    def test_a_private_event_is_left_out_and_named_in_the_log(self):
+        a = self.soon(1)
+        self.serve(page(heading(a),
+                        row(a, "13.00", "Yksityistilaisuus", meta="", price="\u20ac"),
+                        row(a, "18.00", "A")))
+        code, log = self.main()
+        self.assertEqual(code, 0, log)
+        shows = json.loads((run.OUT / "area-pallas-karjaa.json").read_text())["shows"]
+        self.assertEqual([s["title"] for s in shows], ["A"])
+        self.assertIn("1 row(s) the site names as no screening, left out: Yksityistilaisuus",
+                      log)
+
+    def test_an_unread_line_is_named_in_the_log_and_the_run_still_passes(self):
+        a = self.soon(1)
+        clock = f"{FI_WD[a.weekday()]}/{SV_WD[a.weekday()]} {a.day}.{a.month} Klo 18.00"
+        self.serve(page(heading(a), row(a, "18.00", "A", notes=("AAMUPALAELOKUVA",)),
+                        row(a, "20.00", "B")))
+        code, log = self.main()
+        self.assertEqual(code, 0, log)
+        item = f"A, {clock}: AAMUPALAELOKUVA"
+        self.assertIn(f"[biopallas] unread line {common.unread_id('line', item)}: {item}\n", log)
+        self.assertIn("[run] unread: 1 item(s) at 1 site(s): biopallas 1", log)
+        shows = json.loads((run.OUT / "area-pallas-karjaa.json").read_text())["shows"]
+        self.assertEqual([s["title"] for s in shows], ["A", "B"])
 
     def test_a_refused_page_keeps_the_previous_file(self):
         (run.OUT / "area-pallas-karjaa.json").write_text(json.dumps(self.PREV))

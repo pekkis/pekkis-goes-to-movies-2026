@@ -35,9 +35,11 @@ A fetch, schema or parse failure never reaches that loop: the site fails as a wh
 every file it owns is left as it was. `common.EmptyProgramme` is not a failure: every venue
 is published empty and pending, and the site is logged as `no programme published`. The provider file carries `status`, `stale`,
 `unverified`, `pending` and `oldest`; the health line ages on `oldest`, so a provider is
-as fresh as its weakest venue with data. A site where every venue came back empty fails
-the run, unless every one was confirmed empty, in which case the file is written with
-them all pending (Heureka: one venue, and a paused programme must clear old screenings).
+as fresh as its weakest venue with data. A site where every venue came back empty, unless
+every one was confirmed empty, is logged as `no screenings` and does not fail the run,
+by the maintainer's decision of 2026-11-02. Neither does an adapter raising
+`common.NoScreenings`. A site whose every venue was confirmed empty is written with them
+all pending (Heureka: one venue, and a paused programme must clear old screenings).
 
 Sites on different hosts are fetched at the same time, sites on the same host one after
 the other. Pacing inside an adapter's fetch_site is what a cinema experiences and is
@@ -161,8 +163,10 @@ def run_site(mod, site, now, order=0, claim=None):
     publish as well let a site whose adapter caught `HostBusy` write its files, `status: ok`
     included, before the refusal came back out of the context (2026-09-25).
     """
+    label = site.get("provider") or mod.__name__
     try:
-        with (claim if claim is not None else contextlib.nullcontext()):
+        with common.unread_scope(label), \
+                (claim if claim is not None else contextlib.nullcontext()):
             per_venue = mod.fetch_site(site)
     except common.EmptyProgramme:
         publish_empty(mod, site, now, order)
@@ -202,6 +206,10 @@ def publish_site(mod, site, per_venue, now, order=0, confirmed=False):
     # that drops a key or changes a type fails its site here, like a parse error, rather
     # than publishing a file the client reads by key.
     common.check_shows(per_venue, label, {v["id"] for v in site["venues"]})
+    # A link to a host neither the registry nor the site entry declares is blanked here,
+    # where every adapter's output passes, so a new provider needs no adapter change.
+    common.report_dropped_links(
+        label, common.drop_undeclared_links(per_venue, common.link_domains(label, site)))
     # A strand prefix belongs in `method`, not in the title: left there it fragments the
     # film, blocks the TMDB match and gives every film in the strand the same fallback
     # tile. Applied centrally so a new adapter gets it without knowing it exists.
@@ -371,6 +379,25 @@ def confirmed_empty_site(site, pending):
 # the same files and prints the same summary line.
 MAX_HOSTS = int(os.environ.get("KINO_MAX_HOSTS") or 8)
 
+# Hosts measured to sit behind one upstream, each mapped to one key so the grouping below
+# reads them one after the other. This is the run.py pool's map, which the local half
+# uses. The cloud pool keeps its own, `run_cloud.SHARED_UPSTREAMS`. An entry is a finding
+# with a source, never a guess.
+#
+# eTiketti's local hosts, 2026-11-28 UTC. Every one resolves to eTiketti's Cloudflare
+# front (customers.etiketti.app, proxy-fallback.etiketti.app, etiketti.app or Cloudflare
+# addresses) or to 37.27.133.175, and hosts of both kinds answered 429 with
+# `Server: cloudflare` and a CF-Ray on the same run. Read from an ordinary connection
+# eight hosts at a time, 9 of 14 sites failed on a 429 within 110 requests. Read one at a
+# time, 12 sites took 211 requests in 6 minutes with no 429. The cloud half's eTiketti
+# hosts are not listed, because the runner has not been refused that way.
+ETIKETTI_UPSTREAM = "etiketti.app"
+SHARED_UPSTREAMS = {h: ETIKETTI_UPSTREAM for h in (
+    "kotkanleffat.fi", "www.savonkinot.fi", "www.kinopirtti.fi", "www.leffabuumi.fi",
+    "studiot123.com", "studio123.fi", "ihmekompleksi.fi", "kino123.fi",
+    "www.jamsankinotar.fi", "biogrand.fi", "kino.joutsa.fi", "kiertue.cine.fi",
+    "lippu.elokuvateatteristar.fi", "haapamaenelokuvat.fi")}
+
 
 def host_of(site):
     """The host a site is read from. -> netloc, or "" when the adapter holds it.
@@ -443,6 +470,11 @@ def group_indices(host_sets):
     return [order[g] for g in at]
 
 
+def upstreams_of(site):
+    """`hosts_of` with the shared upstreams folded in. -> (key, ...). The grouping key."""
+    return tuple(SHARED_UPSTREAMS.get(h, h) for h in hosts_of(site))
+
+
 def host_groups(sites):
     """Sites grouped so that no two groups read a host in common.
 
@@ -456,7 +488,7 @@ def host_groups(sites):
     server at twice the rate its adapter paces for -- which is the courtesy the whole
     access story rests on. One thread per host is what keeps that pacing accurate.
     """
-    at = group_indices([hosts_of(s) for s in sites])
+    at = group_indices([upstreams_of(s) for s in sites])
     groups = {}
     for i, (site, g) in enumerate(zip(sites, at)):
         groups.setdefault(g, []).append((i, site))
@@ -748,6 +780,9 @@ class UnregisteredProvider(Exception):
 def sites_for(mod, half):
     """The sites in this module that belong to `half`, in SITES order.
 
+    A parked provider belongs to neither half. `all` still reads it, which is how to check
+    by hand whether its site answers again.
+
     A site whose provider has no registry entry was kept here until 2026-09-19, on the
     argument that tests/test_registry_sites.py is where a misconfiguration should be
     reported. It is, and it still is; what that left behind was the *consequence* when
@@ -769,7 +804,7 @@ def sites_for(mod, half):
         p = registry.by_id(pid)
         if p is None:
             orphans.append(pid or "<no provider id>")
-        elif p.get("where") == half:
+        elif p.get("where") == half and not p.get("parked"):
             out.append(site)
     if orphans:
         raise UnregisteredProvider(
@@ -813,6 +848,9 @@ class Tally:
         self.pendings = []      # (provider, [venue ids]) whose adapter confirmed no programme
         self.empty = []         # sites whose listing loaded and had no films on it
         self.skipped = []       # modules with no sites for this half, which is not a problem
+        self.unread = []        # (provider, distinct unread items)
+        self.noshow = []        # sites that parsed no screening; files kept or emptied
+        self.emptied = {}       # such a site -> venues published empty, nothing left ahead
 
     def unusable(self, name, error):
         """A module that could not be imported, or that has no SITES."""
@@ -828,12 +866,21 @@ class Tally:
 
     def site(self, mod, sites, label, result, error):
         """Record one site, printing the run's own line about it inside its own block."""
+        seen = common.take_unread(label)
+        if seen:
+            self.unread.append((label, seen))
         if isinstance(error, common.EmptyProgramme):
             # Not a failure, and deliberately still noisy: a cinema with nothing on
             # is a fact worth seeing in the committed log, and one that stays empty
             # for weeks is worth chasing even though no run went red over it.
             print(f"[{label}] no programme published: {error}")
             self.empty.append(label)
+            return
+        if isinstance(error, common.NoScreenings):
+            # Not a failure since 2026-11-02, by the maintainer's decision: the previous
+            # files stand and the closing line and check_runs.py name the site.
+            print(f"[{label}] no screenings: {error}")
+            self.noshow.append(label)
             return
         if error is not None:
             print(f"[{label}] FAILED: {error}", file=sys.stderr)
@@ -847,7 +894,13 @@ class Tally:
         if pending:
             self.pendings.append((label, pending))
         if not v and not confirmed_empty_site(site_of(mod, sites, label), pending):
-            self.failures += 1
+            # publish_site kept a file with days ahead and emptied one with none left.
+            print(f"[{label}] no screenings: every venue came back empty and nothing "
+                  f"confirms it; {len(stale)} venue file(s) kept, {len(unverified)} "
+                  f"published empty with no day left ahead")
+            self.noshow.append(label)
+            if unverified:
+                self.emptied[label] = len(unverified)
 
     def report(self, stats, throttle, hosts=()):
         """The closing lines, in the order a committed log carries them."""
@@ -900,6 +953,19 @@ class Tally:
                 print(f"[run] partial: {label} has {len(new_ids)} venue(s) that have "
                       f"never produced a showtime: {', '.join(new_ids)}")
 
+        if self.noshow:
+            names = [f"{n} ({self.emptied[n]} published empty)" if n in self.emptied else n
+                     for n in self.noshow]
+            print(f"[run] no screenings: {len(self.noshow)} site(s), previous files kept "
+                  f"or emptied: {', '.join(names)}")
+
+        # The items are named in each site's block. This line lists the sites and never
+        # changes the exit code.
+        if self.unread:
+            print(f"[run] unread: {sum(n for _, n in self.unread)} item(s) at "
+                  f"{len(self.unread)} site(s): "
+                  + ", ".join(f"{label} {n}" for label, n in self.unread))
+
         print(summary_line(self.names, self.venues, self.shows, self.partial,
                            self.pendings, self.empty, self.failures))
 
@@ -908,7 +974,7 @@ class Tally:
         say why is the case this whole check exists for. It stops being one only when every
         site said so itself -- an empty listing, every venue confirmed empty, or no sites on
         this half at all."""
-        return 1 if self.failures or (not self.venues and not self.empty
+        return 1 if self.failures or (not self.venues and not self.empty and not self.noshow
                                       and not self.pendings and not self.skipped) else 0
 
 

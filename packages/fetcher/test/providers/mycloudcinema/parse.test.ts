@@ -273,6 +273,8 @@ describe("field parsers", () => {
     ["Klingon", { kind: "unknown" }],
     ["Suomeksi ja ruotsiksi", { kind: "languages", languages: ["fi", "sv"] }],
     ["Ei", { kind: "none" }],
+    // Cine Mäntsälä (2026-11-24).
+    ["EN tekstitys", { kind: "languages", languages: ["en"] }],
   ])("parseSubtitles(%s)", (input, expected) => {
     expect(parseSubtitles(input)).toEqual(expected);
   });
@@ -337,6 +339,22 @@ describe("field parsers", () => {
       series: ["Leffa & Kaffe"],
       unmapped: [],
     });
+  });
+
+  it("reads a label with spaces around its dash, and format words after one (2026-11-24)", () => {
+    const mantsala = MYCLOUDCINEMA_SITES.find((x) => x.provider === "cinemantsala")!;
+    expect(parseTitleExtension("Leffa & Kaffe - näytös", mantsala.titleExtensions)).toMatchObject({
+      series: ["Leffa & Kaffe"],
+      unmapped: [],
+    });
+    expect(parseTitleExtension("Cine Matinea-näytös 3D", mantsala.titleExtensions)).toMatchObject({
+      series: ["Cine Matinea"],
+      unmapped: ["title_extension:3D"],
+    });
+  });
+
+  it("reads BioRex's ENG SUB as English subtitles (2026-11-24)", () => {
+    expect(parseTitleExtension("ENG SUB")).toMatchObject({ subtitles: "en", unmapped: [] });
   });
 
   it("reads a concert label as event cinema, with or without the exclamation mark", () => {

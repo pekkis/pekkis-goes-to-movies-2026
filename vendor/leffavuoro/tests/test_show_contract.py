@@ -54,6 +54,14 @@ import test_huvimylly as HV
 import test_alatalo as AL
 import test_elavienkuvien as EK
 import test_matintupa as MT
+import test_kurikankino as KUR
+import test_pajakka as PJ
+import test_kisakino as KIS
+import test_biomarlon as BM
+import test_kinokuva as KKV
+import test_tervakoski as TKS
+import test_levisummit as LVS
+import test_virtainpirtti as VPT
 import test_kuusamotalo as KU
 import test_kinohuovi as KH
 import test_localhub as LH
@@ -230,9 +238,9 @@ def sample_tmb():
 
 
 def sample_biosavoy():
-    """No `today`: this source publishes a full instant per row."""
+    """`today` pinned: the schedule prints day and month only."""
     site = BS.biosavoy.SITES[0]
-    return (mod("biosavoy").parse(BS.LISTING), site["provider"],
+    return (mod("biosavoy").parse(BS.LISTING, BS.TODAY), site["provider"],
             [v["id"] for v in site["venues"]])
 
 
@@ -444,22 +452,94 @@ def sample_matintupa():
     return (out, MT.SITE["provider"], [v["id"] for v in MT.SITE["venues"]])
 
 
+def sample_kurikankino():
+    """Two film cards, every time printed twice, beside a coming-soon card and the gift card
+    tile, so the deduplicated rows are exercised and the non-film cards yield none."""
+    out, _ = KUR.K.rows(KUR.SITE, KUR.LIVE)
+    return (out, KUR.SITE["provider"], [v["id"] for v in KUR.SITE["venues"]])
+
+
+def sample_pajakka():
+    """A film post whose rows take every shape, one whose reading circle must not become a
+    screening, and the event post that is not read at all."""
+    out, _ = PJ.P.rows(PJ.SITE, [PJ.LAPIN, PJ.VIRTAHEPO, PJ.EVENT], PJ.TODAY)
+    return (out, PJ.SITE["provider"], [v["id"] for v in PJ.SITE["venues"]])
+
+
+def sample_kisakino():
+    """Two film pages through fetch_site, one line with the wrong weekday, so the line that
+    must not exist is exercised beside the three that must."""
+    D24, D25, B = KIS.D24, KIS.D25, KIS.BASE
+    pages = {B + "/": KIS.front(("lapin-sota", "Lapin sota"), ("pikkuli", "Pikkuli")),
+             f"{B}/elokuvat/lapin-sota/": KIS.film(KIS.line(D24, "16:00"),
+                                                   KIS.line(D25, "16:00", wd="La")),
+             f"{B}/elokuvat/pikkuli/": KIS.film(KIS.line(D24, "18:00"), KIS.line(D25, "18:00"),
+                                                age="s")}
+    saved = KIS.K.get_text
+    KIS.K.get_text = lambda url, **kw: pages[url]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            out = KIS.K.fetch_site(KIS.SITE, sleep=0)[KIS.VENUE]
+    finally:
+        KIS.K.get_text = saved
+    return (out, KIS.SITE["provider"], [v["id"] for v in KIS.SITE["venues"]])
+
+
+def sample_biomarlon():
+    """Three film widgets beside the coming-soon and address widgets: a premiere with two
+    clocks, a private screening that must not exist, and a free screening."""
+    out, _ = BM.B.rows(BM.SITE, BM.LIVE, BM.TODAY)
+    return (out, BM.SITE["provider"], [v["id"] for v in BM.SITE["venues"]])
+
+
+def sample_kinokuva():
+    """Two films in the programme table, as ISO-8859-1 bytes, beside a film-shaped block
+    above it that must not be read: a premiere, a series heading, two clocks on one row and
+    an announced date with none."""
+    out, _ = KKV.K.rows(KKV.SITE, KKV.K.decode(KKV.LIVE), KKV.TODAY)
+    return (out, KKV.SITE["provider"], [v["id"] for v in KKV.SITE["venues"]])
+
+
+def sample_tervakoski():
+    """Four film slots over three days beside a private event with no film link, and a
+    clock inside a film section below the programme that is not a slot."""
+    out, _ = TKS.T.rows(TKS.SITE, TKS.LIVE, TKS.TODAY)
+    return (out, TKS.SITE["provider"], [v["id"] for v in TKS.SITE["venues"]])
+
+
+def sample_levisummit():
+    """Three screenings over two days with their cards, one linked by the English path,
+    beside one whose weekday is not its date's."""
+    out, _ = LVS.L.rows(LVS.SITE, LVS.LIVE)
+    return (out, LVS.SITE["provider"], [v["id"] for v in LVS.SITE["venues"]])
+
+
+def sample_virtainpirtti():
+    """Five screenings of three films, a dated footnote setting one screening's price and
+    subtitles, a note naming no date, and a stray paragraph above the content area."""
+    out, _ = VPT.V.rows(VPT.SITE, VPT.LIVE, VPT.TODAY)
+    return (out, VPT.SITE["provider"], [v["id"] for v in VPT.SITE["venues"]])
+
+
 def sample_k13():
-    """A festival block with two timed rows beside a dated entry with no clock, so the
-    row that must not exist is exercised beside the two that must."""
-    out, _ = K13.K.rows(K13.SITE, K13.page(K13.KINOKKA, K13.KINOKKA_BODY, K13.FESTIVAL,
-                                           K13.FREE, K13.ROW1, K13.ROW2), K13.TODAY)
+    """A festival block with two timed rows, a Kinokka evening its linked page times and
+    one with no linked page, so the row that must not exist is exercised beside the three
+    that must."""
+    page = K13.page(K13.KINOKKA, K13.KINOKKA_BODY, K13.kinokka("25.10.2026", "Joyland"),
+                    K13.FESTIVAL, K13.FREE, K13.ROW1, K13.ROW2)
+    linked = {K13.ORGANISER: K13.organiser(K13.Y2026, K13.JOYLAND)}
+    out, _ = K13.K.rows(K13.SITE, page, K13.TODAY, linked)
     return (out, K13.SITE["provider"], [v["id"] for v in K13.SITE["venues"]])
 
 
 def sample_helios():
-    """Two Kino Helios rows beside a Doc Helios one, so the strand that must not publish
-    is exercised beside the two that must."""
+    """Two Kino Helios rows and a HopeaCine one at Malmitalo beside a Yleisön suosikit row,
+    the strand that must not publish."""
     out, _ = HE.H.rows(HE.SITE, [
         HE.event(),
-        HE.event(subtitle="Doc Helios", title="Kappale kauneinta Suomea"),
-        HE.event(title="Myrskyn ikkuna (12)", start="2026-09-24T15:00",
-                 end="2026-09-24T17:00", master="792036"),
+        HE.event(name="HopeaCine: Presidentin kyyditys", id_="kulke:69509"),
+        HE.event(name="Yleisön suosikit: Sydäntalvi", id_="kulke:69510"),
+        HE.second(),
     ], HE.TODAY)
     return (out, HE.SITE["provider"], [v["id"] for v in HE.SITE["venues"]])
 
@@ -519,6 +599,12 @@ SAMPLES = {
     "pallas": sample_pallas, "huvimylly": sample_huvimylly,
     "alatalo": sample_alatalo, "elavienkuvien": sample_elavienkuvien,
     "matintupa": sample_matintupa, "kuusamotalo": sample_kuusamotalo,
+    "kurikankino": sample_kurikankino, "pajakka": sample_pajakka,
+    "kisakino": sample_kisakino, "biomarlon": sample_biomarlon,
+    "kinokuva": sample_kinokuva,
+    "tervakoski": sample_tervakoski,
+    "levisummit": sample_levisummit,
+    "virtainpirtti": sample_virtainpirtti,
     "kinohuovi": sample_kinohuovi, "localhub": sample_localhub,
     "k13": sample_k13, "helios": sample_helios, "kannusali": sample_kannusali,
 }

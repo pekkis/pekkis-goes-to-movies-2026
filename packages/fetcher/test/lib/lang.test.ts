@@ -15,6 +15,8 @@ it.each([
   ["Faroese", "fo"],
   ["bulgaria", "bg"],
   ["dari", "fa"],
+  ["serbia", "sr"],
+  ["albania", "sq"],
   // The genitive (Kino Myyri, 2026-10-30).
   ["saksan", "de"],
   ["Ruotsin", "sv"],

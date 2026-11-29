@@ -1,4 +1,5 @@
-"""The Johku storefront reader: seven cinemas, one front page each.
+"""The Johku storefront reader: seven cinemas with one front page each, and two chains that
+share a storefront and are read one venue schedule at a time.
 
 The fixtures are the front page as the storefronts sent it on 2026-10-09, cut to the
 smallest shape that still exercises a rule: the markup draws every programme block as a
@@ -35,6 +36,8 @@ import run
 
 
 MARILYN = next(s for s in J.SITES if s["provider"] == "biomarilyn")
+ELOKUVIIN = next(s for s in J.SITES if s["provider"] == "elokuviin")
+KUVATAHTI = next(s for s in J.SITES if s["provider"] == "kuvatahti")
 FORUM = next(s for s in J.SITES if s["provider"] == "bioforum")
 NOW = datetime.datetime(2026, 10, 9, 12, 0, tzinfo=J.FI)
 
@@ -782,21 +785,7 @@ class StatedPriceTest(unittest.TestCase):
                 ("Liput opiskelijoille 8,00€ / hlö.", "8", [("Opiskelijalippu 8 €", "8", "1")]),
                 ("Jäsenille liput 9,00€ / hlö.", "9", [("Teemailta", "9", "1")])):
             with self.subTest(text=text, tickets=tickets):
-                self.assertEqual(J.ordinary_price(amount, tickets, J.stated_admission(text)),
-                                 "")
-
-    def test_a_concession_beside_the_full_ticket_leaves_its_price_standing(self):
-        """The 13€/10€ case and a members' statement, each beside a ticket named as the full
-        ticket. 377b1f6f6 left them unpriced."""
-        tickets = [("Elokuvalippu 13 €", "13", "1"), ("Opiskelijalippu 10 €", "10", "")]
-        for text in ("Liput 13,00€ / hlö, opiskelijat ja eläkeläiset 10,00€.",
-                     "Liput 13,00€ / 10,00€ / hlö (opiskelijat ja eläkeläiset).",
-                     "Liput 13,00€ / hlö. Opiskelijoille liput 10,00€ / hlö."):
-            with self.subTest(text=text):
-                self.assertEqual(J.ordinary_price("13", tickets, J.stated_admission(text)),
-                                 "13€")
-        self.assertEqual(J.ordinary_price("9", [("Elokuvalippu 9 €", "9", "1")], J.stated_admission(
-            "Jäsenille liput 9,00€ / hlö.")), "9€")
+                self.assertEqual(priced(amount, tickets, text), "")
 
     def test_a_paid_ticket_named_for_a_group_of_people_settles_nothing(self):
         """The statement here is to everyone. A free ticket for a group beside the admission
@@ -808,6 +797,55 @@ class StatedPriceTest(unittest.TestCase):
                 self.assertEqual(J.ordinary_price("8", [(name, "8", "1")], "8"), "")
         free = [("Lapsi alle 3 v", "0", "")]
         self.assertEqual(J.ordinary_price("12.5", self.VAUVAKINO + free, "12.5"), "12.5€")
+
+
+def priced(amount, tickets, text):
+    """The price a screening gets from its tickets and its product's description `text`."""
+    return J.ordinary_price(amount, tickets, J.stated_admission(text), J.group_prices(text))
+
+
+class GroupPriceTest(unittest.TestCase):
+    """A separate concession leaves the full ticket priced, and a group's own price stays
+    blank beside a full-ticket name (maintainer, 2026-10-17)."""
+    FULL = [("Elokuvalippu 13 €", "13", "1"), ("Opiskelijalippu 10 €", "10", "")]
+    ONLY = [("Elokuvalippu 9 €", "9", "1")]
+
+    def test_a_separate_concession_leaves_the_full_ticket_priced(self):
+        for text in ("Liput 13,00€ / hlö, opiskelijat ja eläkeläiset 10,00€.",
+                     "Liput 13,00€ / 10,00€ / hlö (opiskelijat ja eläkeläiset).",
+                     "Liput 13,00€ / hlö. Opiskelijoille liput 10,00€ / hlö."):
+            with self.subTest(text=text):
+                self.assertEqual(priced("13", self.FULL, text), "13€")
+
+    def test_a_groups_own_price_beside_a_full_ticket_name_stays_blank(self):
+        self.assertEqual(priced("9", self.ONLY, "Jäsenille liput 9,00€ / hlö."), "")
+        self.assertEqual(priced("9", self.ONLY, ""), "9€")
+
+    def test_a_statement_for_everyone_at_the_same_price_opens_it(self):
+        self.assertEqual(priced("9", self.ONLY, "Liput kaikille 9,00€! Kerhon jäsenille liput "
+                                                "9,00€ / hlö."), "9€")
+
+    def test_a_free_entry_is_a_separate_price(self):
+        full = [("ELOKUVALIPPU 12,50 €", "12.5", "1")]
+        for text in ("Liput 12,50€ / hlö, alle 7-vuotiaat ilmaiseksi.",
+                     "Liput 12,50€ / hlö (lapset ilmaiseksi)."):
+            with self.subTest(text=text):
+                self.assertEqual(priced("12.5", full, text), "12.5€")
+        self.assertEqual(priced("12.5", full, "Liput 12,50€ / hlö (lapset)."), "")
+
+    def test_the_prices_a_description_gives_a_group(self):
+        for text, want in (
+                ("Jäsenille liput 9,00€ / hlö.", {"9"}),
+                ("Liput 13,00€ / hlö, opiskelijat ja eläkeläiset 10,00€.", {"10"}),
+                ("Liput 13,00€ / 10,00€ / hlö (opiskelijat ja eläkeläiset).", set()),
+                ("Liput 12,50€ / hlö, alle 7-vuotiaat ilmaiseksi.", {"0"}),
+                ("Liput 12,50€ / hlö (lapset ilmaiseksi).", set()),
+                ("Opiskelijat 8,00€. Liput 12,50€ / hlö.", set()),
+                ("Tervetuloa Seniorikinoon! Liput kaikille vain 9,00€!", set()),
+                ("Perhekinon liput 10,00€ / hlö.", set()),
+                ("Tervetuloa Kino Kulttuurimyllyn Vauvakinoon! Liput 12,50€ / hlö.", set())):
+            with self.subTest(text=text):
+                self.assertEqual(J.group_prices(text), set(map(J.Decimal, want)))
 
 
 class SchemeTicketsTest(unittest.TestCase):
@@ -960,9 +998,9 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([s["price"] for s in shows["biomarilyn-lapua"]], ["12.5€", ""])
 
     def test_a_statement_to_a_group_prices_nothing_and_blocks_nothing(self):
-        """Kino Kulttuurimylly's measured screenings are priced as before. A statement to
-        students or members prices nothing, and a concession beside the full ticket blocks
-        nothing."""
+        """Kino Kulttuurimylly's measured screenings are priced as before. The members' 9 €
+        stays blank on the scheme that prices Seniorikino at 9 €, and a separate concession
+        leaves the full ticket priced."""
         blocks = blocks_of(front((1, [
             entry("1", "Vauvakino: Pirjo i Sverige", "2026-10-09 12:45", product="608",
                   scheme="29", price="12.5", description="<p>Tervetuloa Kino "
@@ -980,7 +1018,7 @@ class ParseTest(unittest.TestCase):
                   "Kulttuurimylly!</p>"),
             entry("5", "Opiskelijailta", "2026-10-10 18:00", product="700", scheme="29",
                   price="12.5", description="<p>Liput opiskelijoille 12,50€ / hlö.</p>"),
-            entry("6", "Kerhoilta", "2026-10-11 18:00", product="701", scheme="41",
+            entry("6", "Kerhoilta", "2026-10-11 18:00", product="701", scheme="19",
                   price="9", description="<p>Jäsenille liput 9,00€ / hlö.</p>"),
             entry("7", "Lapin Sota", "2026-10-11 20:00", product="610", scheme="40",
                   price="13", description="<p>Liput 13,00€ / hlö, opiskelijat ja eläkeläiset "
@@ -988,7 +1026,6 @@ class ParseTest(unittest.TestCase):
         tickets = {"29": [("Vauvakino: 12,50 €", "12.5", "1")],
                    "15": [("ELOKUVALIPPU ALERYHMÄ 10 €", "10", "1")],
                    "19": [("ELOKUVALIPPU 9,00 €", "9", "1")],
-                   "41": [("Teemailta", "9", "1")],
                    "40": [("Elokuvalippu 13 €", "13", "1"), ("Opiskelijalippu 10 €", "10", "")]}
         shows, _ = J.parse(MARILYN, blocks, {}, NOW, tickets)
         self.assertEqual([(s["title"], s["price"]) for s in shows["biomarilyn-lapua"]],
@@ -1006,6 +1043,84 @@ class ParseTest(unittest.TestCase):
         self.assertEqual((s["eventId"], s["provider"], s["theatre"]),
                          ("1038", "biomarilyn", "Bio Marilyn"))
         self.assertEqual(s["original"], "Hetki ennen valoa")
+
+
+def pool_url(site, venue, day="2026-10-09"):
+    return (f"{site['base']}/api/{site['shop']}/fi_FI/showschedule.json?details=true"
+            f"&storefront=true&version=fi_FI&from={day}&category=2"
+            f"&resourcepool={venue['pool']}")
+
+
+class PoolTest(unittest.TestCase):
+    """Elokuviin.info and Kuva-Tähti, read as their venue pages read them on 2026-10-31."""
+
+    def test_every_pool_empty_is_no_screenings_and_not_an_empty_programme(self):
+        """A renumbered `resourcepool` answers `{"data": []}` too, so it publishes no venue
+        empty (review 2026-11-22, M5)."""
+        from unittest import mock
+        for site in (ELOKUVIIN, KUVATAHTI):
+            with self.subTest(site=site["provider"]), \
+                    mock.patch.object(J, "get", lambda url, **kw: json.dumps({"data": []})), \
+                    mock.patch.object(J.time, "sleep", lambda s: None):
+                # The module's own names: another test file reloads `common`.
+                with self.assertRaises(J.NoScreenings) as cm:
+                    J.fetch_site(site, sleep=0)
+                self.assertNotIsInstance(cm.exception, J.EmptyProgramme)
+
+    def test_each_hall_files_under_its_venue_with_its_hall_name(self):
+        blocks = [[entry("1", "Lapin sota", "2026-10-09 18:00", loc="Sun Kino (ÄHTÄRI)",
+                         host=ELOKUVIIN["base"])],
+                  [entry("2", "Clayface", "2026-10-09 18:30",
+                         loc="Kino Kyntäjä, sali 1 (ALAVUS)", product="2",
+                         host=ELOKUVIIN["base"]),
+                   entry("3", "Yön lapsi", "2026-10-10 18:30",
+                         loc="Kino Kyntäjä, sali 2 (ALAVUS)", product="3",
+                         host=ELOKUVIIN["base"])]]
+        listed, _ = J.rows(ELOKUVIIN, blocks, NOW)
+        self.assertEqual([(r["venue"], r["aud"]) for r in listed],
+                         [("elokuviin-ahtari", ""), ("elokuviin-alavus", "Sali 1"),
+                          ("elokuviin-alavus", "Sali 2")])
+        shows, _ = J.parse(ELOKUVIIN, blocks, {}, NOW)
+        self.assertEqual([s["aud"] for s in shows["elokuviin-alavus"]], ["Sali 1", "Sali 2"])
+
+    def test_a_hall_the_chain_does_not_list_fails_the_site(self):
+        blocks = [[entry("1", "X", "2026-10-09 18:00", loc="Kuva-Tähti (VEHMAA)",
+                         host=KUVATAHTI["base"])]]
+        with self.assertRaises(J.ListingRowError):
+            J.rows(KUVATAHTI, blocks, NOW)
+
+    def test_a_private_screening_is_left_out_and_counted(self):
+        titles = ("YKSITYISNÄYTÖS! Lapin sota", " yksityisnäytös!Lapin sota",
+                  "Yksityis näytös! Lapin sota", "ERIKOISNÄYTÖS! Lapin sota",
+                  "Lapin sota: YKSITYISNÄYTÖS!", "HUI KAUHAVA! Clayface")
+        blocks = [[entry(str(n), t, f"2026-10-{10 + n} 18:00", loc="Y-Kino (KAUHAVA)",
+                         host=ELOKUVIIN["base"], slug=f"f{n}")
+                   for n, t in enumerate(titles)]]
+        listed, report = J.rows(ELOKUVIIN, blocks, NOW)
+        self.assertEqual(report["private"], 3)
+        self.assertEqual([r["title"] for r in listed],
+                         ["ERIKOISNÄYTÖS! Lapin sota", "Lapin sota: YKSITYISNÄYTÖS!",
+                          "HUI KAUHAVA! Clayface"])
+
+    def test_with_no_description_in_the_schedule_the_film_page_states_the_price(self):
+        """Y-Kino's AIJJOOS screening, 2026-11-01: the venue schedule carries no description,
+        sells one "Elokuvalippu 8€", and the film page gives 8 € to pensioners only."""
+        def blocks():
+            return [[entry("1", "AIJJOOS-NÄYTÖS! Hetki ennen valoa", "2026-10-09 13:00",
+                           loc="Y-Kino (KAUHAVA)", host=ELOKUVIIN["base"], scheme="9",
+                           price="8", description=""),
+                     entry("2", "Lapin sota", "2026-10-09 18:00", product="2",
+                           loc="Y-Kino (KAUHAVA)", host=ELOKUVIIN["base"], scheme="9",
+                           price="8", description="")]]
+        tickets = {"9": [("Elokuvalippu 8€", "8", "1")]}
+        aijjoos = film(syn="Lippu on eläkeläisille tässä näytöksessä vain 8€. " + SYN_FI)
+        cases = (({"1038": aijjoos, "2": film()}, ["", "8€"]),
+                 ({"2": film()}, ["", "8€"]),
+                 ({"1038": film(), "2": film()}, ["8€", "8€"]))
+        for pages, prices in cases:
+            with self.subTest(pages=sorted(pages)):
+                shows, _ = J.parse(ELOKUVIIN, blocks(), pages, NOW, tickets)
+                self.assertEqual([s["price"] for s in shows["elokuviin-kauhava"]], prices)
 
 
 class RunnerTest(unittest.TestCase):
@@ -1055,6 +1170,13 @@ class RunnerTest(unittest.TestCase):
         pages = {}
         for site in J.SITES:
             base = site["base"]
+            if site.get("shop"):
+                for n, v in enumerate(site["venues"]):
+                    pages[pool_url(site, v)] = json.dumps(
+                        {"data": [] if n else self.entries(site, "A", "B")})
+                pages[base + "/fi_FI/a"] = film()
+                pages[base + "/fi_FI/b"] = film(syn=SYN_SV)
+                continue
             category = int(site.get("categories", ("1",))[0])
             pages[base + "/"] = front((category, self.entries(site, "A", "B")),
                                       shop=site["provider"])
@@ -1082,6 +1204,25 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual([s["title"] for s in shows], ["A", "B"], site["provider"])
             self.assertEqual({s["price"] for s in shows}, {""})
         self.assertIn("0 failures", log)
+
+    def test_a_shared_storefront_sends_one_schedule_request_per_venue(self):
+        self.serve(self.all_sites())
+        code, log = self.main()
+        self.assertEqual(code, 0, log)
+        for site in (ELOKUVIIN, KUVATAHTI):
+            sent = [u for u in self.calls if "/showschedule.json" in u and site["base"] in u]
+            self.assertEqual(sent, [pool_url(site, v) for v in site["venues"]])
+            self.assertFalse([u for u in self.calls if u == site["base"] + "/"])
+
+    def test_a_schedule_answer_with_no_data_list_keeps_the_previous_files(self):
+        venue = ELOKUVIIN["venues"][1]
+        prev = self.keep(ELOKUVIIN["venues"][0]["id"])
+        self.serve(self.all_sites(**{pool_url(ELOKUVIIN, venue): json.dumps({"error": 1})}))
+        code, log = self.main()
+        self.assertNotEqual(code, 0)
+        self.assertIn("holds no `data` list", log)
+        self.assertEqual(json.loads((run.OUT / f"area-elokuviin-ahtari.json").read_text()),
+                         prev)
 
     def marilyn(self, **kw):
         """Bio Marilyn's two blocks, a screening on each of two days."""
@@ -1143,7 +1284,7 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(code, 0, log)
         self.assertEqual([s["title"] for s in self.shows("biomarilyn-lapua")], ["A", "B"])
 
-    def test_entries_with_no_screening_still_to_come_fail_and_keep_the_file(self):
+    def test_entries_with_no_screening_still_to_come_keep_the_file_without_failing(self):
         """Coming-soon entries and a screening that has started are not an empty
         programme: the page still lists films."""
         prev = self.keep("vihdinkino-vihti")
@@ -1153,7 +1294,8 @@ class RunnerTest(unittest.TestCase):
         self.serve(self.all_sites(**{"https://vihdinkino.fi/": front(
             (1, [soon, started]), shop="vihdinkino")}))
         code, log = self.main()
-        self.assertEqual(code, 1, log)
+        self.assertEqual(code, 0, log)
+        self.assertIn("no screenings:", log)
         self.assertIn("2 schedule entries and none a timed screening still to come", log)
         self.assertEqual(json.loads((run.OUT / "area-vihdinkino-vihti.json").read_text()),
                          prev)
@@ -1213,6 +1355,23 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual([s["price"] for s in self.shows("biomarilyn-lapua")],
                          ["14€", "13€", "13€"])
         self.assertEqual([c for c in self.calls if "shows.json" in c], [self.shows_url("2")])
+
+    def test_a_groups_own_price_settles_no_scheme_in_the_log(self):
+        base = MARILYN["base"]
+        shows = {base + "/": front((1, [
+            entry("g1", "A", "2026-10-09 17:00", product="1", host=base, scheme="6", price="9",
+                  description="<p>Jäsenille liput 9,00€ / hlö.</p>"),
+            entry("g2", "B", "2026-10-09 19:00", product="2", host=base, scheme="30",
+                  price="13")]))}
+        shows.update({f"{base}/fi_FI/{s}": film() for s in "ab"})
+        self.serve(self.all_sites(**shows, **{
+            self.shows_url("1"): shows_json(("6", [("Elokuvalippu 9 €", "9", "1")])),
+            self.shows_url("2"): shows_json(("30", [("Elokuvalippu 13 €", "13", "1")]))}))
+        code, log = self.main()
+        self.assertEqual(code, 0, log)
+        self.assertEqual([s["price"] for s in self.shows("biomarilyn-lapua")], ["", "13€"])
+        self.assertIn("[biomarilyn] prices for 1 of 2 screening(s); 1 of 2 price scheme(s) "
+                      "read establish an ordinary ticket, from 2 shows.json read(s)", log)
 
     def test_a_scheme_one_answer_lacks_is_read_from_another_product(self):
         base = MARILYN["base"]
@@ -1303,9 +1462,9 @@ class RunnerTest(unittest.TestCase):
     def test_one_film_page_per_distinct_product(self):
         self.serve(self.all_sites())
         self.assertEqual(self.main()[0], 0)
-        films = [c for c in self.calls if "/fi_FI/" in c]
+        films = [c for c in self.calls if "/fi_FI/" in c and "/api/" not in c]
         self.assertEqual(sorted(films), sorted(set(films)))
-        self.assertEqual(len(films), 14)      # seven storefronts, two films each
+        self.assertEqual(len(films), 18)      # nine storefronts, two films each
 
     def with_mylly(self, categories):
         sites = J.SITES
@@ -1438,8 +1597,9 @@ class RegistryTest(unittest.TestCase):
 
     def test_the_venue_name_matches_the_chain_label(self):
         """`build_pages.label_of` concatenates the two when the venue name does not start
-        with the chain word, which put the town in the page slug twice."""
-        for site in J.SITES:
+        with the chain word, which put the town in the page slug twice. A shared storefront
+        names several cinemas, and its label stands in front of each as Leffabuumi's does."""
+        for site in (s for s in J.SITES if not s.get("shop")):
             with self.subTest(provider=site["provider"]):
                 label = registry.by_id(site["provider"])["label"]
                 self.assertTrue(site["venues"][0]["name"].startswith(label))
@@ -1457,8 +1617,9 @@ class RegistryTest(unittest.TestCase):
                           "https://bioforum.fi", "https://kinokulma.fi",
                           "https://www.kinohannikainen.net",
                           "https://kinovirta.johku.com",
-                          "https://kulttuurimylly.johku.com"])
-        self.assertEqual(len(run.host_groups(J.SITES)), 7)
+                          "https://kulttuurimylly.johku.com", "https://elokuviin.info",
+                          "https://www.kuvatahti.fi"])
+        self.assertEqual(len(run.host_groups(J.SITES)), 9)
 
     def test_kino_engel_and_kino_tapiola_stay_on_their_own_modules(self):
         """The widget is not the storefront; those two keep their own parsers."""

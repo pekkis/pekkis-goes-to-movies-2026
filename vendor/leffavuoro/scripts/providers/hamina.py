@@ -1,6 +1,7 @@
 """Kino Hamina, the town's own cinema on the municipal site. Stdlib only.
 
-One request. `hamina.fi/asukkaalle/vapaa-aika/kulttuuri/kino-hamina/` renders the whole
+One request. `hamina.fi/hyvinvointi-vapaa-aika/kino-hamina/` (moved there from
+`/asukkaalle/vapaa-aika/kulttuuri/kino-hamina/`, which redirects, by 2026-11-20) renders the whole
 programme, one `large-content-showcase` block per film:
 
     <div class="large-content-showcase columns ...">
@@ -16,7 +17,7 @@ programme, one `large-content-showcase` block per film:
 What shapes the parser:
 
 - **Two paragraphs, and they do different jobs.** The first is the film's labelled fields,
-  the second one line per screening. A block whose second paragraph holds no readable line
+  the rest one line per screening. A block whose later paragraphs hold no readable line
   is a film with nothing scheduled, which the page uses for a run that has ended, so it is
   counted and left out rather than failing the site.
 - **A screening line prints no year**, so the weekday selects it through
@@ -50,7 +51,8 @@ import re
 import sys
 from zoneinfo import ZoneInfo
 
-from common import check_shows, fetch, get_text, resolve_year, weekday_index
+from common import (NoScreenings, check_shows, fetch, get_text, resolve_year, unread_marks,
+                    weekday_index)
 from synmerge import norm
 
 FI = ZoneInfo("Europe/Helsinki")
@@ -58,7 +60,7 @@ FI = ZoneInfo("Europe/Helsinki")
 SITES = [
     {"provider": "kinohamina", "label": "Kino Hamina",
      "base": "https://www.hamina.fi",
-     "listing": "/asukkaalle/vapaa-aika/kulttuuri/kino-hamina/",
+     "listing": "/hyvinvointi-vapaa-aika/kino-hamina/",
      "venues": [{"id": "kinohamina-hamina", "name": "Kino Hamina",
                  "short": "Kino Hamina", "city": "Hamina"}]},
 ]
@@ -71,16 +73,26 @@ BLOCK_RE = re.compile(r'<div class="large-content-showcase columns.*?(?=<div cla
                       re.S)
 TITLE_RE = re.compile(r'class="large-content-showcase__title[^"]*"[^>]*>(.*?)</h3>', re.S | re.I)
 PARA_RE = re.compile(r"<p>(.*?)</p>", re.S | re.I)
-IMG_RE = re.compile(r'<img[^>]*?width="(\d+)"[^>]*?height="(\d+)"[^>]*?src="([^"]+)"', re.I)
+IMG_RE = re.compile(r'<img[^<>]*?width="(\d+)"[^<>]*?height="(\d+)"[^<>]*?src="([^"]+)"', re.I)
 # `To 24.9. Klo 13:00`, with an optional `| Liput 8€` for that showing alone, or
-# `(Liput 8€)` as the page wrote it on 2026-10-04.
-SHOW_RE = re.compile(r"(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.\s*klo\s*(\d{1,2})[:.](\d{2})"
+# `(Liput 8€)` as the page wrote it on 2026-10-04. `To 3.12 Klo 17:00`, without the last dot,
+# on 2026-11-20.
+SHOW_RE = re.compile(r"(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.?\s*klo\s*(\d{1,2})[:.](\d{2})"
                      r"(?:[^\n]*?[|(]\s*liput\s*([\d.,]+)\s*€)?", re.I)
 LABEL_RE = re.compile(r"^([A-Za-zÄÖÅäöå -]{3,20}):\s*(.+)$")
 # "1 t 27 min", and "1 h 42 min" on two films read 2026-10-04.
 MIN_RE = re.compile(r"(?:(\d{1,2})\s*[th]\s*)?(\d{1,3})\s*min", re.I)
 AMOUNT_RE = re.compile(r"^(\d{1,3}(?:[.,]\d{1,2})?)\s*€$")
 TAGS_RE = re.compile(r"<[^>]+>")
+
+# The maintainer's corrections of the page's own typos, (title, weekday, day, month) ->
+# (day, month). Applied only while the printed date contradicts its weekday, so an entry goes
+# quiet once the page is fixed. 2026-11-20: "Ke 2.11." and "To 3.11." under Punaista lunta,
+# which opened 20.11.; 2.12. is a Wednesday and 3.12. a Thursday.
+CORRECTIONS = {
+    ("Punaista lunta", "ke", 2, 11): (2, 12),
+    ("Punaista lunta", "to", 3, 11): (3, 12),
+}
 
 POSTER_MIN_RATIO = 1.2
 POSTER_MIN_WIDTH = 300
@@ -154,15 +166,19 @@ def rows(site, page, today=None):
     """-> ([show], report). One row per screening line the page prints."""
     today = today or datetime.datetime.now(FI).date()
     venue = site["venues"][0]
-    out, report = [], {"no_dates": [], "no_price": set()}
+    out, report = [], {"no_dates": [], "no_price": set(), "corrected": [], "unread": []}
     for n, block in enumerate(BLOCK_RE.findall(page)):
         title = _txt(TITLE_RE.search(block).group(1)) if TITLE_RE.search(block) else ""
         if not title:
             continue                  # the legend block above the films carries no title
         f = fields(block)
         paras = PARA_RE.findall(block)
-        lines = _txt(paras[1]) if len(paras) > 1 else ""
+        # Every paragraph after the fields: the page has also printed one per screening.
+        lines = "\n".join(_txt(p) for p in paras[1:])
         found = SHOW_RE.findall(lines)
+        for line in lines.split("\n"):
+            if unread_marks(line, len(SHOW_RE.findall(line))):
+                report["unread"].append(f"{title}: {line[:60]}")
         if not found:
             report["no_dates"].append(title)
             continue
@@ -172,6 +188,11 @@ def rows(site, page, today=None):
         version = (f.get("versio") or "").strip().upper()
         for wd, day, month, hh, mm, own in found:
             year = resolve_year(int(day), int(month), today, weekday_index(wd), WINDOW)
+            fix = CORRECTIONS.get((title, wd.lower(), int(day), int(month)))
+            if year is None and fix:
+                report["corrected"].append(f"{title} {wd} {day}.{month}. -> {fix[0]}.{fix[1]}.")
+                day, month = str(fix[0]), str(fix[1])
+                year = resolve_year(int(day), int(month), today, weekday_index(wd), WINDOW)
             if year is None:
                 raise ShowRowError(
                     f"{site['provider']}: {title!r} prints {wd} {day}.{month}. and no "
@@ -216,7 +237,7 @@ def fetch_site(site, today=None):
     url = site["base"].rstrip("/") + site["listing"]
     shows, report = rows(site, get(url), today)
     if not shows:
-        raise RuntimeError(
+        raise NoScreenings(
             f"{url}: no screening line on the page. No emptied programme has been seen "
             f"here, so there is no evidence of one to read this as, and the previous "
             f"files stand")
@@ -228,9 +249,15 @@ def fetch_site(site, today=None):
     if report["no_dates"]:
         print(f"[{pid}] {len(report['no_dates'])} film(s) with no screening line, left "
               f"out: {', '.join(report['no_dates'][:6])}")
+    if report["unread"]:
+        print(f"[{pid}] {len(report['unread'])} screening line(s) naming a date no row was "
+              f"read for, left out: {' | '.join(report['unread'][:5])}")
     if report["no_price"]:
         print(f"[{pid}] {len(report['no_price'])} film(s) whose Liput line settles no "
               f"amount: {', '.join(sorted(report['no_price'])[:6])}")
+    if report["corrected"]:
+        print(f"[{pid}] {len(report['corrected'])} date(s) corrected by hand: "
+              f"{'; '.join(report['corrected'])}")
     days = sorted({s["start"][:10] for s in shows})
     print(f"[{pid}] {venue['name']}: {len(shows)} showtimes, {len(days)} dates")
     return per_venue

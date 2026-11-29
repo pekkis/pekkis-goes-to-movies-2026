@@ -64,7 +64,7 @@ import time
 from zoneinfo import ZoneInfo
 
 import prices
-from common import capped, fetch, get_text
+from common import NoScreenings, capped, fetch, get_text
 from etiketti import lang_codes
 
 BASE = "https://kinoregina.fi"
@@ -87,7 +87,7 @@ SITES = [{"provider": "regina", "label": "Kino Regina", "base": BASE,
 # No EMPTY_VENUES_CONFIRMED here, on purpose: see the module docstring.
 
 BLOCK_RE = re.compile(r'<div class="movie pr col-12 ([a-z]*)">(.*?)(?=<div class="movie pr col-12 |$)', re.S)
-FILM_RE = re.compile(r'<a href="(?:https?://kinoregina\.fi)?/elokuva/(\d+)/?"[^>]*class="title[^"]*"[^>]*>(.*?)</a>', re.S | re.I)
+FILM_RE = re.compile(r'<a href="(?:https?://kinoregina\.fi)?/elokuva/(\d+)/?"[^<>]*class="title[^"]*"[^<>]*>(.*?)</a>', re.S | re.I)
 START_RE = re.compile(r'class="start">\s*(\d{2})-(\d{2})-(\d{4})\s+(\d{1,2}):(\d{2})\s*<', re.I)
 TICKET_RE = re.compile(r'href="(https://kauppa\.kavi\.fi/[^"]+)"', re.I)
 TAGS_RE = re.compile(r"<[^>]+>")
@@ -97,10 +97,13 @@ GRID_RE = re.compile(r'<div class="col-4 col-md-2"><b><span>(.*?)</span></b></di
                      r'<div class="col-8 col-md-4">(.*?)</div>', re.S | re.I)
 AGE_RE = re.compile(r'alt="Ikäraja:\s*(K\s*-?\s*\d+|S|T)"', re.I)
 KESTO_RE = re.compile(r"(\d+)\s*min", re.I)
-HEADING_RE = re.compile(r'id="main-content"[^>]*>.*?<h1>(.*?)</h1>', re.S | re.I)
+# A tempered span stops at the first marker, which is the only one a lazy span can settle
+# on, and cannot backtrack across the later ones (cubic on a page that repeats them).
+HEADING_RE = re.compile(r'id="main-content"[^<>]*>(?:(?!<h1>).)*<h1>(.*?)</h1>', re.S | re.I)
 YEAR_RE = re.compile(r"\(\s*((?:19|20)\d{2})\s*\)\s*$")
 ORIGINAL_RE = re.compile(r'<span class="original-name">(.*?)</span>', re.S | re.I)
-KUVAUS_RE = re.compile(r'<a name="kuvaus"></a>.*?<div class="col-12 single-movie-main-content-area">(.*?)</div>',
+_KUVAUS_DIV = r'<div class="col-12 single-movie-main-content-area">'
+KUVAUS_RE = re.compile(r'<a name="kuvaus"></a>(?:(?!' + _KUVAUS_DIV + r').)*' + _KUVAUS_DIV + r'(.*?)</div>',
                        re.S | re.I)
 PARA_RE = re.compile(r"<p\b[^>]*>(.*?)</p>", re.S | re.I)
 GAUGE_RE = re.compile(r"\b(8|16|35|70)\s*mm\b", re.I)
@@ -462,11 +465,12 @@ def fetch_schedule(today=None, get=None, sleep=1.0):
 # one per breakpoint). "Peruslippu" is the ordinary ticket; KAVI-klubilaisten lippu and
 # Lapsi are not. Probed 2026-09-13 on two screenings: 10,00 € both. The fetch, cache and
 # pacing are prices.py's; Regina runs on the local half, so the pages are read from there.
-TICKETS = "https://kauppa.kavi.fi/"
+# The per-screening page only: prices.py requests one segment under this and nothing else.
+TICKETS = "https://kauppa.kavi.fi/fi/events/pwdg/event_buybox/show/"
 ORDINARY = "peruslippu"
 PRICE_ROW_RE = re.compile(r'<div class="row[^"]*"[^>]*>(.*?)(?=<div class="row|</form>)', re.S)
 LABEL_RE = re.compile(r"<label\b[^>]*>(.*?)</label>", re.S)
-OFFER_RE = re.compile(r'itemprop="price"[^>]*>\s*([^<]+?)\s*<', re.S)
+OFFER_RE = re.compile(r'itemprop="price"[^>]*>([^<]+)<')
 AMOUNT_RE = re.compile(r"(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:\u20ac|EUR)", re.I)
 
 
@@ -497,7 +501,7 @@ def fetch_site(site=SITES[0], price_sleep=1.0, prices_path=None, now=None, today
     """
     shows = parse_schedule("".join(fetch_schedule(today)))
     if not shows:
-        raise RuntimeError("schedule answered twice with no screenings; nothing the site "
+        raise NoScreenings("schedule answered twice with no screenings; nothing the site "
                            "publishes can confirm an empty programme, so the previous "
                            "file is kept")
     enrich(shows)

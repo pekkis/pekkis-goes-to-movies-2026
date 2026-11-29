@@ -17,21 +17,27 @@ What shapes the parser, measured on the live page 2026-09-21:
   `RAKKAUTTA JA VIRTAHEPOJA 25.-28.9. PE, LA, SU ja MA klo 18.00` is four screenings, and
   the four weekdays are what proves the four days. A range expands only when the listed
   weekdays and the expanded dates agree one for one; a card where they disagree is counted
-  and left out rather than published on a guess.
+  and left out rather than published on a guess. A card that names several dates
+  (`1.11. SU klo 18.00 2.11. MA klo 15.00`, 2026-10-29) is split at each date, and each
+  date gets only the weekdays and times written after it. Dates joined only by `ja` or a
+  comma (`13.11. ja 15.11. PE ja SU klo 18.00`, 2026-11-05) are one clause, read like a
+  range: one weekday per date.
 - **No date carries a year.** `common.resolve_year` places each one from the weekday, so a
   page left up past its week selects a year the window then refuses.
-- **One `klo` applies to every date on the card.** A card carrying as many times as dates
-  pairs them in order; any other count settles nothing and the card is left out.
+- **One `klo` applies to every date of its clause.** A clause with as many times as dates
+  pairs them in order. One date with several times joined only by `ja` or a comma
+  (`3.11. TI klo 15.00 ja klo 18.00`, 2026-10-29) is a screening at each. Any other count,
+  or a time before the first date, leaves the whole card out.
 - **The price is published only when the ticket line is one bare amount.** `Liput 12€.` is
   that; anything further on the line states a condition this cannot settle.
 - **The runtime is the card's own `Kestoaika`**, written `n.1t30min.` and `n. 1t 40min.`.
   The cinema qualifies it as approximate and that is the figure it publishes; nothing here
   computes one.
-- **The poster is the card's `data-background-image`, and its shape cannot be checked from
-  the URL.** Duda's CDN names the file `-1920w.jpg` and serves a resized variant, 224x320
-  and 225x320 for the two live cards read on 2026-09-21, so both are portrait. This is the
-  one field here whose shape the parser cannot verify, unlike `matintupa.py` where the
-  resizer writes the dimensions into the filename.
+- **No poster is published from this site.** The card's `data-background-image` was a
+  portrait poster on 2026-09-21, and on 2026-11-01 YÖN LAPSI carried a landscape stock
+  photo (342x222 once mirrored). Duda's `-1920w.jpg` name gives no shape to check, so
+  `img` stays empty and the TMDB pass supplies the poster, the maintainer's decision of
+  2026-11-01.
 - **No rating is printed on a card**, so `rating` stays empty and the shared KAVI pass may
   supply one.
 
@@ -50,7 +56,7 @@ import sys
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from common import check_shows, get_text, resolve_year, weekday_index
+from common import NoScreenings, check_shows, get_text, resolve_year, unread, weekday_index
 
 FI = ZoneInfo("Europe/Helsinki")
 
@@ -72,13 +78,14 @@ TITLE_RE = re.compile(r'<div[^>]*\bclass="[^"]*\bpostTitle\b[^"]*"[^>]*>\s*<h3[^
                       r'<a[^>]+href="([^"]*)"[^>]*>(.*?)</a>', re.S | re.I)
 DESC_RE = re.compile(r'<div[^>]*\bclass="[^"]*\bpostDescription\b[^"]*"[^>]*>(.*?)</div>',
                      re.S | re.I)
-IMG_RE = re.compile(r'data-background-image="([^"]+)"', re.I)
 TIME_RE = re.compile(r'\bklo\s*(\d{1,2})[.:](\d{2})', re.I)
 # `25.-28.9.` and `21.9.`, the two forms the cards use. The times are blanked before this
 # runs, so `18.00` cannot be read as a day and a month.
 DATE_RE = re.compile(r'\b(\d{1,2})\.(?:\s*[-–]\s*(\d{1,2})\.)?(\d{1,2})\.')
+# What may stand between two times of one date: nothing but `ja` or a comma.
+TIME_JOIN_RE = re.compile(r"\s*(?:,|\bja\b)?\s*", re.I)
 WEEKDAY_RE = re.compile(r'\b(ma|ti|ke|to|pe|la|su)\b', re.I)
-KESTO_RE = re.compile(r'Kestoaika\s*n?\.?\s*(?:(\d{1,2})\s*(?:t|h)\s*)?(\d{1,3})\s*min',
+KESTO_RE = re.compile(r'Kestoaika\s*(?:n\.?\s*|\.\s*)?(?:(\d{1,2})\s*(?:t|h)\s*)?(\d{1,3})\s*min',
                       re.I)
 # One amount and nothing else after it. A comma or a dot separates the cents.
 PRICE_RE = re.compile(r'\bLiput\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*€\s*\.?\s*$', re.I)
@@ -131,22 +138,58 @@ def dates_of(body, today):
     otherwise, so the caller can count the card rather than guess at it.
     """
     weekdays = [w.lower() for w in WEEKDAY_RE.findall(body)]
-    m = DATE_RE.search(body)
-    if not m:
+    found = list(DATE_RE.finditer(body))
+    if not found:
         return [], "undated"
-    first, last, month = int(m.group(1)), int(m.group(2) or m.group(1)), int(m.group(3))
-    if not (1 <= month <= 12) or not (1 <= first <= 31) or last < first:
+    if len(found) > 1 and any(m.group(2) for m in found):
         return [], "unreadable"
-    days = list(range(first, last + 1))
+    days = []
+    for m in found:
+        first, last, month = int(m.group(1)), int(m.group(2) or m.group(1)), int(m.group(3))
+        if not (1 <= month <= 12) or not (1 <= first <= 31) or last < first:
+            return [], "unreadable"
+        days += [(day, month) for day in range(first, last + 1)]
     if weekdays and len(weekdays) != len(days):
         return [], "mismatch"
     out = []
-    for i, day in enumerate(days):
+    for i, (day, month) in enumerate(days):
         wd = weekday_index(weekdays[i]) if weekdays else None
         year = resolve_year(day, month, today, wd, WINDOW)
         if year is None:
             return [], "mismatch" if weekdays else "undated"
         out.append(datetime.date(year, month, day))
+    return out, ""
+
+
+def screenings_of(body, blanked, today):
+    """The card text, and the same text with its times blanked in place ->
+    ([(date, (hour, minute)), ...], reason)."""
+    found = list(DATE_RE.finditer(blanked))
+    # A date followed by nothing but `ja` or a comma before the next one shares its clause.
+    starts = [m.start() for i, m in enumerate(found)
+              if not i or not TIME_JOIN_RE.fullmatch(blanked[found[i - 1].end():m.start()])]
+    if len(starts) > 1:
+        if TIME_RE.search(body[:starts[0]]) or WEEKDAY_RE.search(blanked[:starts[0]]):
+            return [], "mismatch"
+        clauses = list(zip(starts, starts[1:] + [len(body)]))
+    else:
+        clauses = [(0, len(body))]
+    out = []
+    for a, b in clauses:
+        days, reason = dates_of(blanked[a:b], today)
+        if reason:
+            return [], reason
+        found = list(TIME_RE.finditer(body[a:b]))
+        times = [(int(m.group(1)), int(m.group(2))) for m in found]
+        if len(times) == 1:
+            times = times * len(days)
+        elif len(days) == 1 and times and all(
+                TIME_JOIN_RE.fullmatch(body[a:b][x.end():y.start()])
+                for x, y in zip(found, found[1:])):
+            days = days * len(times)
+        elif len(times) != len(days):
+            return [], "mismatch"
+        out += zip(days, times)
     return out, ""
 
 
@@ -156,36 +199,36 @@ def rows(site, page, today=None):
     venue, base = site["venues"][0], site["base"]
     out = []
     report = {"cards": 0, "undated": 0, "unreadable": 0, "mismatch": 0,
-              "no_price": 0, "no_weekday": 0}
+              "no_price": 0, "no_weekday": 0, "untitled": 0, "titles": {}, "unread": []}
+
+    def count(key, title):
+        report[key] += 1
+        report["titles"].setdefault(key, []).append(title)
+
     for card in CARD_RE.findall(page):
         t = TITLE_RE.search(card)
         d = DESC_RE.search(card)
-        if not t or not d:
-            continue
-        title = text(t.group(2))
-        if not title:
+        title = text(t.group(2)) if t else ""
+        if not title or not d:
+            report["untitled"] += 1
+            report["unread"].append(("row", text(card)))
             continue
         report["cards"] += 1
         body = text(d.group(1))
-        times = [(int(h), int(mi)) for h, mi in TIME_RE.findall(body)]
-        blanked = TIME_RE.sub(" ", body)
-        days, reason = dates_of(blanked, today)
+        blanked = TIME_RE.sub(lambda m: " " * len(m.group()), body)
+        screenings, reason = screenings_of(body, blanked, today)
         if reason:
-            report[reason] += 1
+            count(reason, title)
+            report["unread"].append(
+                ("date", body if body.startswith(title) else f"{title}: {body}"))
             continue
         if not WEEKDAY_RE.search(blanked):
-            report["no_weekday"] += 1
-        if len(times) == 1:
-            times = times * len(days)
-        elif len(times) != len(days):
-            report["mismatch"] += 1
-            continue
+            count("no_weekday", title)
         price = price_of(body)
         if not price:
-            report["no_price"] += 1
-        img = html_mod.unescape(IMG_RE.search(card).group(1)) if IMG_RE.search(card) else ""
+            count("no_price", title)
         url, length, key = absolute(t.group(1), base), minutes_of(body), slug_of(title)
-        for day, (hour, minute) in zip(days, times):
+        for day, (hour, minute) in screenings:
             out.append({
                 "eventId": key,
                 "title": title,
@@ -199,7 +242,7 @@ def rows(site, page, today=None):
                 "start": datetime.datetime(day.year, day.month, day.day, hour, minute,
                                            tzinfo=FI).isoformat(),
                 "url": url,
-                "img": img,
+                "img": "",
                 "lang": "",
                 "soldOut": False,
                 "price": price,
@@ -215,8 +258,10 @@ def fetch_site(site, today=None):
     pid, venue = site["provider"], site["venues"][0]
     url = site["base"].rstrip("/") + site["listing"]
     shows, report = rows(site, get_text(url), today)
+    for kind, item in report["unread"]:
+        unread(kind, item)
     if not shows:
-        raise RuntimeError(
+        raise (RuntimeError if report["mismatch"] or report["unreadable"] or report["untitled"] else NoScreenings)(
             f"{url}: no programme card with a screening. This site publishes no sentence "
             f"saying there are none, so there is no evidence of an empty programme to read "
             f"this as and the previous files stand")
@@ -229,9 +274,11 @@ def fetch_site(site, today=None):
                       ("unreadable", "card(s) whose date is out of range"),
                       ("mismatch", "card(s) whose dates, weekdays and times disagree"),
                       ("no_weekday", "card(s) stating no weekday to check the year against"),
-                      ("no_price", "card(s) whose ticket line settles no single amount")):
+                      ("no_price", "card(s) whose ticket line settles no single amount"),
+                      ("untitled", "card(s) with no title or no description, not read")):
         if report[key]:
-            print(f"[{pid}] {report[key]} {note}")
+            titles = report["titles"].get(key)
+            print(f"[{pid}] {report[key]} {note}" + (f": {', '.join(titles)}" if titles else ""))
     return per_venue
 
 
@@ -244,6 +291,5 @@ if __name__ == "__main__":
     else:
         shows = fetch_site(SITES[0])[SITES[0]["venues"][0]["id"]]
     for s in shows:
-        print(f"   {s['start'][:16]}  {s['title'][:34]:36} {s['price']:7} "
-              f"{s['len']:4} {s['img'][-30:]}")
+        print(f"   {s['start'][:16]}  {s['title'][:34]:36} {s['price']:7} {s['len']:4}")
     sys.exit(0)

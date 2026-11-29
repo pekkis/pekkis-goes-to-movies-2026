@@ -101,7 +101,8 @@ import re
 import sys
 from zoneinfo import ZoneInfo
 
-from common import check_shows, fetch, get_text, resolve_year, served, weekday_index
+from common import (NoScreenings, check_shows, date_like, fetch, get_text, resolve_year, served,
+                    unread_marks, weekday_index)
 from synmerge import norm
 
 FI = ZoneInfo("Europe/Helsinki")
@@ -143,8 +144,9 @@ TAGS_RE = re.compile(r"<[^>]+>")
 WEEKDAY_WORD = r"[A-Za-zÅÄÖåäö]{6,}"
 HEAD_ONE_RE = re.compile(rf"({WEEKDAY_WORD})\s+(\d{{1,2}})\.(\d{{1,2}})\.?(?:\s+(\d{{4}}))?")
 HEAD_LINE_RE = re.compile(rf"^[-\s]*(?:{WEEKDAY_WORD}\s+\d{{1,2}}\.\d{{1,2}}\.?"
-                          rf"(?:\s+\d{{4}})?[\s,ja]*)+$")
+                          rf"(?:\s+\d{{4}})?(?:[\s,]|\bja\b)*)+$")
 KLO_RE = re.compile(r"^klo\b", re.I)
+PART_SPLIT_RE = re.compile(r"<br\s*/?>|</(?:p|li|h[1-6]|div)\s*>", re.I)
 TIME_RE = re.compile(r"(\d{1,2})[.:](\d{2})\b")
 # The marker is anchored to the end of the line, which is where all twelve shapes in
 # the captures sit, and it has to open with a dash or with a `k` against the number.
@@ -153,15 +155,16 @@ TIME_RE = re.compile(r"(\d{1,2})[.:](\d{2})\b")
 # title as "Koiramie". A trailing dash is optional, because `-k 16/13` has none, and
 # the en dash is written as an escape because `-k12/9\u2013` is one of the shapes.
 RATING_RE = re.compile(
-    "\\s*[-\u2013]\\s*k?\\s*(\\d{1,2}|s)\\b\\s*(?:/\\s*[-\u2013]?\\s*\\d{1,2})?\\s*[-\u2013]?\\s*$"
-    "|\\s*\\bk\\s*(\\d{1,2})\\b\\s*(?:/\\s*[-\u2013]?\\s*\\d{1,2})?\\s*[-\u2013]?\\s*$", re.I)
+    "(?<!\\s)(?:\\s*[-\u2013]\\s*(?:k\\s*)?(\\d{1,2}|s)\\b"
+    "\\s*(?:/\\s*(?:[-\u2013]\\s*)?\\d{1,2}\\s*)?(?:[-\u2013]\\s*)?$"
+    "|\\s*\\bk\\s*(\\d{1,2})\\b\\s*(?:/\\s*(?:[-\u2013]\\s*)?\\d{1,2}\\s*)?(?:[-\u2013]\\s*)?$)", re.I)
 # The classes Finnish law has: S, 7, 12, 16 and 18 (kavi.fi/en/age-ratings, read
 # 2026-09-25). A typed code outside them is a typo, not a rating: Alatalo's "-k6/13" for
 # Lapin sota, which Elokuvateatteri Star lists as K-16, went out as K-6 and the shared
 # rating pass lent it to four chains. It closes the title and publishes no rating.
 KAVI_CODES = ("S", "7", "12", "16", "18")
 # `-k?` closes a title and states no rating, which is not the same as stating none.
-UNKNOWN_RATING_RE = re.compile("\\s*[-\u2013]\\s*k\\s*\\?\\s*[-\u2013]?\\s*$", re.I)
+UNKNOWN_RATING_RE = re.compile("(?<!\\s)\\s*[-\u2013]\\s*k\\s*\\?\\s*(?:[-\u2013]\\s*)?$", re.I)
 PRICE_RE = re.compile(r"liput\s+vain\s+(\d{1,3}(?:[.,]\d{1,2})?)\s*-?\s*€", re.I)
 
 
@@ -181,8 +184,8 @@ def _text(fragment):
     return re.sub(r"\s+", " ", s).strip()
 
 
-def items(payload):
-    """The programme's `<li>` texts, in order. -> [str].
+def content(payload):
+    """The page's rendered content. -> str.
 
     Raises when the route does not answer with the one page it is asked for, so a login
     wall or a moved slug fails rather than parsing to zero rows.
@@ -193,12 +196,27 @@ def items(payload):
         raise RuntimeError(f"the page route did not answer JSON ({served(payload)})") from e
     if not isinstance(doc, list) or not doc:
         raise RuntimeError(f"the page route answered no page ({served(payload)})")
-    body = ((doc[0].get("content") or {}).get("rendered")) or ""
+    return ((doc[0].get("content") or {}).get("rendered")) or ""
+
+
+def items(payload):
+    """The programme's `<li>` texts, in order. -> [str]. Raises as `content` does."""
+    body = content(payload)
     out = []
     for item in LI_RE.findall(body):
         blocks = BLOCK_RE.findall(item) if HEADING_TAG_RE.search(item) else []
         out += [_text(b) for _, b in blocks] if blocks else [_text(item)]
     return out
+
+
+def programme_like(body):
+    """Whether the content still names a date and a clock word somewhere. -> bool.
+
+    Read when no row came out: a programme moved out of its `<li>` items, or `Klo`
+    respelled `Kello`, reads as no screening at all, and that is changed markup."""
+    parts = [_text(p) for p in PART_SPLIT_RE.split(body or "")]
+    return (any(unread_marks(p) for p in parts)
+            and any(unread_marks(p, by="clock") for p in parts))
 
 
 def price_of(lines):
@@ -308,6 +326,8 @@ def rows(site, lines, today=None):
             continue
         if not KLO_RE.match(line):
             report["unread"] += 1
+            if date_like(line):
+                pending, fresh = [], True       # a heading this parser missed (review H3)
             continue
         if not pending:
             raise ShowRowError(f"{site['provider']}: {line[:60]!r} is a screening line "
@@ -370,9 +390,13 @@ def fetch_site(site, today=None):
     pid = site["provider"]
     venue = site["venues"][0]
     url = site["base"].rstrip("/") + site["listing"]
-    shows, report = rows(site, items(get(url)), today)
+    payload = get(url)
+    shows, report = rows(site, items(payload), today)
+    if not shows and programme_like(content(payload)):
+        raise RuntimeError(f"{url}: the page names a date and a clock and no screening line "
+                           f"was read, so the programme's markup moved")
     if not shows:
-        raise RuntimeError(
+        raise NoScreenings(
             f"{url}: no screening line in the page's own content. This site publishes no "
             f"sentence saying there are none, so there is no evidence of an empty "
             f"programme to read this as and the previous files stand")

@@ -25,6 +25,9 @@ const YEAR = /^(.+?)\s*\((\d{4})\)$/;
 /** A trailing "(K18)": the age limit. */
 const AGE = /^(.+?)\s*\((S|K-?\d{1,2})\)$/i;
 
+/** "Subtitles: No subtitles" (Ritz, 2026-11-26). */
+const NO_SUBTITLES = /^(no subtitles|ei tekstitystä)$/i;
+
 const ratingOf = (value: string) => finnishRating(value.toUpperCase().replace(/[\s-]/g, ""));
 
 const languages = (value: string, unmapped: string[], role: string): Lang[] | undefined => {
@@ -65,7 +68,9 @@ const factsOf = (description: string): Facts => {
     // Labelled, or a whole "|" segment: a prose line opening "S-ryhmä" is no rating.
     const age =
       line.match(/^ikäraja:?\s*(sallittu|S|K-?\d{1,2})\b/i) ?? line.match(/^(S|K-?\d{1,2})$/);
-    if (label) {
+    if (label && /^(subtitles|tekstitys)$/i.test(label[1]!) && NO_SUBTITLES.test(label[2]!)) {
+      facts.subtitles = { kind: "none" };
+    } else if (label) {
       const role = /^(language|kieli)$/i.test(label[1]!) ? "audio" : "subtitles";
       const codes = languages(label[2]!, facts.unmapped, role);
       if (codes && role === "audio") {

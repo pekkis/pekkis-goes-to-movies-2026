@@ -8,10 +8,10 @@ linted or formatted here.
 | --- | --- |
 | Source | https://github.com/pekkis/kino (our fork of [Shady-Dev/kino](https://github.com/Shady-Dev/kino)) |
 | Branch | `main` |
-| Commit | `5f7084135fceaf55d08e154d58f93802a1f4cc8c` |
-| Commit date | 2026-10-16T15:01:06Z |
+| Commit | `18079e18dd67aab691fbe4ae24392c6a7d6cd1fe` |
+| Commit date | 2026-11-29T06:22:32Z |
 | Commit message | Update cloud provider data |
-| Vendored on | 2026-10-16 |
+| Vendored on | 2026-11-29 |
 
 **Update:** run `pnpm vendor:leffavuoro --sync` (syncs the fork with upstream on GitHub, then copies)
 and commit the diff. The diff shows what changed upstream since the last copy. Without `--sync` the

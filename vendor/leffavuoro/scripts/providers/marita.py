@@ -70,7 +70,7 @@ import sys
 import time
 from zoneinfo import ZoneInfo
 
-from common import capped, check_shows, fetch, get_text, served
+from common import NoScreenings, capped, check_shows, fetch, get_text, served
 from etiketti import lang_codes
 from synmerge import norm
 
@@ -95,11 +95,11 @@ PRICE_RE = re.compile(r'movie-info-price">(.*?)</div>', re.S | re.I)
 LANG_RE = re.compile(r'movie-info-language">(.*?)</div>', re.S | re.I)
 DATE_RE = re.compile(r'movie-info-times-date">\s*(\d{1,2})\.(\d{1,2})\.(\d{4})', re.I)
 TIME_RE = re.compile(r'movie-info-times-time">\s*klo\s*(\d{1,2})[.:](\d{2})', re.I)
-AGE_RE = re.compile(r'<img[^>]*class="age-img"[^>]*labels/([^"/]+)\.png', re.I)
-IMG_RE = re.compile(r'<img[^>]*?width="(\d+)"[^>]*?height="(\d+)"[^>]*?src="([^"]+)"', re.I)
+AGE_RE = re.compile(r'<img[^<>]*class="age-img"[^<>]*labels/([^"/]+)\.png', re.I)
+IMG_RE = re.compile(r'<img[^<>]*?width="(\d+)"[^<>]*?height="(\d+)"[^<>]*?src="([^"]+)"', re.I)
 AMOUNT_RE = re.compile(r"^(\d{1,3}(?:[.,]\d{1,2})?)\s*€$")
-FACT_RE = re.compile(r'movies-info-title">\s*(.*?)\s*</div>\s*'
-                     r'<div[^>]*movies-info-text">\s*(.*?)\s*</div>', re.S | re.I)
+FACT_RE = re.compile(r'movies-info-title">(.*?)</div>\s*'
+                     r'<div[^>]*movies-info-text">(.*?)</div>', re.S | re.I)
 SYN_RE = re.compile(r"<h2>\s*Kuvaus\s*</h2>(.*?)<div", re.S | re.I)
 MIN_RE = re.compile(r"(?:(\d{1,2})\s*h\s*)?(\d{1,3})\s*min", re.I)
 TAGS_RE = re.compile(r"<[^>]+>")
@@ -297,7 +297,7 @@ def fetch_site(site):
             print(f"[{pid}] {venue['name']}: the programme module says 'Ei tulevia "
                   f"näytösaikoja', so the venue is confirmed empty")
             return {venue["id"]: []}
-        raise RuntimeError(
+        raise NoScreenings(
             f"{url}: no screening block, and the page does not say it has nothing on "
             f"({served(page)}). Treating it as a fetch or template failure rather than a "
             f"cinema between programmes, so the previous files stand")

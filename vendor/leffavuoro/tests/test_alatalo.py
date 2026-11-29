@@ -14,10 +14,12 @@ import datetime
 import io
 import json
 import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
 
-import _ctx                                                # noqa: F401
+import _ctx
 import alatalo as A
 import common
 import registry
@@ -289,9 +291,10 @@ class RowTest(unittest.TestCase):
         self.assertEqual(titles(out, "alatalo-kiuruvesi"), ["Kero se kaikille"])
 
     def test_a_leading_time_with_no_marker_is_not_a_row(self):
-        """A bare date carries no marker, which is what makes the rule above safe."""
+        """A bare date carries no marker, which is what makes the rule above safe. It sits
+        above the heading here: below one it would end that heading's date (review H3)."""
         d = soon(5)
-        out, rep = parse("Kiuruvesi Kiurusali", head(d), "12.10", "Klo 13.00 Pirjo -s-")
+        out, rep = parse("Kiuruvesi Kiurusali", "12.10", head(d), "Klo 13.00 Pirjo -s-")
         self.assertEqual(titles(out, "alatalo-kiuruvesi"), ["Pirjo"])
         self.assertEqual(rep["unplaceable"], 0)
 
@@ -369,6 +372,27 @@ class RowTest(unittest.TestCase):
             parse("Kemijärvi Kulttuurikeskus", head(d), "Klo 13.00 ?", "Klo 14.00 ?",
                   "Klo 15.00 Pirjo -s-")
         self.assertIn("template has moved", str(cm.exception))
+
+    def test_a_date_heading_this_parser_misses_ends_the_date_above(self):
+        """Review H3, 2026-11-22: the row under a heading the pattern rejects was published
+        on the date of the heading above it."""
+        a, b, c = soon(5), soon(6), soon(7)
+        for missed in (f"{FI_LONG[b.weekday()]} {b.day}.{b.month} \u2013 "
+                       f"{FI_LONG[c.weekday()]} {c.day}.{c.month}",
+                       f"To {b.day}.{b.month}", f"{FI_LONG[b.weekday()]} {b.day},{b.month}"):
+            with self.subTest(missed=missed):
+                out, rep = parse("Kiuruvesi Kiurusali", head(a), "Klo 19.00 Pirjo -s-", missed,
+                                 "Klo 19.00 Vonkka -k7/4-")
+                self.assertEqual(titles(out, "alatalo-kiuruvesi"), ["Pirjo"])
+                self.assertEqual(rep["unplaceable"], 1)
+
+    def test_an_amount_or_a_clock_between_heading_and_rows_keeps_the_date(self):
+        """Both read as a day and a month by digits alone, 7 May and 18 May."""
+        d = soon(5)
+        out, rep = parse("Kiuruvesi Kiurusali", head(d), "Lapset 7,5 \u20ac", "Ovet klo 18.05",
+                         "Klo 19.00 Pirjo -s-")
+        self.assertEqual([s["start"][:10] for s in out["alatalo-kiuruvesi"]], [d.isoformat()])
+        self.assertEqual(rep["unplaceable"], 0)
 
     def test_no_poster_is_published(self):
         d = soon(5)
@@ -629,6 +653,26 @@ class RegistryTest(unittest.TestCase):
         import huvimylly
         self.assertIs(A.RATING_RE, huvimylly.RATING_RE)
         self.assertIs(A.TIME_RE, huvimylly.TIME_RE)
+
+
+class HeadingCostTest(unittest.TestCase):
+    """A line built to make the heading pattern backtrack (review H1, 2026-11-22)."""
+
+    def test_a_crafted_line_is_refused_quickly(self):
+        """The old separator class took the letters a weekday word also takes, so each
+        repeat multiplied the splits. About 200 characters ran for minutes."""
+        line = "Keskiviikkona 25.11 " + "aaaaaaaaaaaa 1.1 " * 11 + "!"
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import alatalo; "
+                "print(alatalo.HEAD_LINE_RE.match(sys.argv[2]) is None)")
+        done = subprocess.run([sys.executable, "-c", code,
+                               str(_ctx.ROOT / "scripts" / "providers"), line],
+                              capture_output=True, text=True, timeout=10)
+        self.assertEqual(done.stdout.strip(), "True", done.stderr)
+
+    def test_the_heading_shapes_the_page_carries_still_match(self):
+        for shape in ('Keskiviikkona 25.11', 'Keskiviikkona 25.11 ja Torstaina 26.11', 'Perjantaina 5.12, Lauantaina 6.12.', 'Tiistaina 2.1.2027', 'Maanantaina 4.1 2027', '- Sunnuntaina 7.12 -'):
+            with self.subTest(shape=shape):
+                self.assertTrue(A.HEAD_LINE_RE.match(shape))
 
 
 if __name__ == "__main__":

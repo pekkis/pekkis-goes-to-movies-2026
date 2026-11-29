@@ -45,6 +45,22 @@ describe("parseTribe: Ritz Vaasa", () => {
     });
   });
 
+  it('reads "Subtitles: No subtitles" as none (2026-11-26)', () => {
+    const events = structuredClone(page("ritz").events);
+    const event = events.find((e) =>
+      String(e["description"]).includes("Subtitles: Finnish, English"),
+    )!;
+    event["description"] = String(event["description"]).replace(
+      "Subtitles: Finnish, English",
+      "Subtitles: No subtitles",
+    );
+    const parsed = parseTribe(snapshot([{ events, total_pages: 1 }]), RITZ);
+    expect(parsed.screenings.find((s) => s.sourceId === "10003757")).toMatchObject({
+      subtitles: { kind: "none" },
+      unmappedLabels: [],
+    });
+  });
+
   it('reads "English [Finnish]" titles: the Finnish title in brackets (2026-10-20)', () => {
     const ritz = page("ritz");
     const events = ritz.events.map((e) =>

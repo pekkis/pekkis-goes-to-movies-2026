@@ -215,8 +215,10 @@ class ArrayParsingTest(unittest.TestCase):
         h = heureka()
         with self.assertRaises(RuntimeError):
             h.parse_calendar("<html><body>Heureka</body></html>", TODAY)
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(RuntimeError) as cm:
             h.parse_calendar(script("eventCalendarData", "[\n  ]"), TODAY)
+        self.assertNotIsInstance(cm.exception, common.NoScreenings,
+                                 "an empty array means the section did not render")
 
 
 # ---------------------------------------------------------------- the expansion
@@ -286,10 +288,34 @@ class ExpansionTest(unittest.TestCase):
 
     def test_a_title_card_is_never_marked_as_tmdbs(self):
         """enrich_tmdb reclaims a poster it marked `isrc: "tmdb"` and leaves anything else
-        as the cinema's own. Marking a card would let a later TMDB candidate replace it."""
-        for show in self.shows:
-            with self.subTest(title=show["title"]):
-                self.assertNotIn("isrc", show)
+        as the cinema's own. Marking a card would let a later TMDB candidate replace it.
+
+        The mark is written by run.publish_site, never by the adapter, when a carried
+        poster fills an empty `img` (review L11, 2026-11-22). So the shows go through it,
+        with a previous file carrying a mirrored poster for both films: the card stays
+        unmarked, and the film with no card takes the carried poster and the mark."""
+        import copy
+        saved = run.OUT
+        self.addCleanup(setattr, run, "OUT", saved)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run.OUT = pathlib.Path(tmp.name)
+        vid = heureka().SITES[0]["venues"][0]["id"]
+        carried = "data/posters/0123456789abcdef.jpg"
+        (run.OUT / f"area-{vid}.json").write_text(json.dumps({"shows": [
+            {"title": s["title"], "start": s["start"], "img": carried} for s in self.shows]}))
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            run.publish_site(heureka(), heureka().SITES[0], {vid: copy.deepcopy(self.shows)},
+                             "2026-09-07T09:00:00+03:00")
+        out = json.loads((run.OUT / f"area-{vid}.json").read_text())["shows"]
+        card = [x for x in out if x["title"] == "Asteroid Quest"]
+        bare = [x for x in out if x["title"].startswith("Aavistus")]
+        self.assertTrue(card and bare)
+        for show in card:
+            self.assertEqual(show["img"], "data/posters/card-heureka-asteroid-quest.jpg")
+            self.assertNotIn("isrc", show)
+        for show in bare:
+            self.assertEqual((show["img"], show.get("isrc")), (carried, "tmdb"))
 
     def test_every_card_in_the_map_exists_and_is_a_portrait_image(self):
         """A mapping to a file that is not there publishes a broken image on every card.
@@ -348,6 +374,19 @@ class ExpansionTest(unittest.TestCase):
         h = heureka()
         self.assertEqual(h.parse_calendar(CALENDAR, PAUSED, days=7), ([], {}))
         self.assertTrue(h.EMPTY_VENUES_CONFIRMED)
+
+    def test_a_clock_in_another_shape_is_counted(self):
+        """Dropped with no count beside readable clocks until the review of 2026-11-22 (M3)."""
+        h = heureka()
+        odd = {d: ["11.00", "13.00 (EN)", "14:00-14:45"] for d in WEEK}
+        page = ("<html><body>" + script("eventCalendarData", "[\n" + event(
+            "Asteroid Quest", "Planetaarioelokuvat", odd) + "]") + "</body></html>")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            shows, _ = h.parse_calendar(page, TODAY, days=2)
+        self.assertEqual([s["start"][11:16] for s in shows], ["11:00", "11:00"])
+        self.assertIn("4 planetarium time(s) in the next 2 days in a shape this parser does "
+                      "not read, left out: 13.00 (EN), 14:00-14:45", out.getvalue())
 
     def test_no_item_in_the_planetarium_category_fails_rather_than_emptying(self):
         """A renamed category leaves the calendar full and the filter matching nothing."""
@@ -602,7 +641,10 @@ class AdmissionModeTest(unittest.TestCase):
                           else "included in the admission ticket", page)
             self.assertIn('href="https://www.heureka.fi/collections/liput"', page)
             self.assertNotIn("€", page.split("<h2", 1)[1])          # no price on any stub
-            self.assertNotIn("Suositus", page)                            # method tags are not ported
+            # The recommendation shows as a ticket tag, like the app's pill, and never as a rating.
+            body = page.split("<h2", 1)[1]
+            self.assertEqual(body.count("Suositus"), body.count("<span class=f>Suositus"))
+            self.assertNotIn('class="rating">Suositus', body)
         # The same template as any other theatre page: header, selector, CTA, day headings.
         for marker in ('class="langseg"', 'class="cta"', '<h2 class="day">', '<p class="intro">',
                        'class="stub"', '<ul class="times">'):

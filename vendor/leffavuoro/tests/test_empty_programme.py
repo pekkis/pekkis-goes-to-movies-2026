@@ -68,11 +68,11 @@ class EmptyProgrammeTest(unittest.TestCase):
         code = self.run_mod(Mod(common.EmptyProgramme("listing lists no films")))
         self.assertEqual(code, 0)
 
-    def test_a_listing_with_films_and_no_showtimes_still_fails(self):
-        """The case the rule exists for. An adapter that parsed a full listing into
-        nothing is broken, and must not be able to hide behind the same silence."""
+    def test_a_listing_with_films_and_no_showtimes_is_no_screenings_and_does_not_fail(self):
+        """The maintainer's decision of 2026-11-02: no screenings never fails the run, and
+        the site is named under `no screenings` for check_runs.py instead."""
         code = self.run_mod(Mod({"fc-a": []}))
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)
 
     def test_a_fetch_error_still_fails(self):
         code = self.run_mod(Mod(RuntimeError("connection reset")))
@@ -107,9 +107,10 @@ class EmptyProgrammeTest(unittest.TestCase):
         venues = json.loads((run.OUT / "venues-fakechain.json").read_text(encoding="utf-8"))
         self.assertEqual((venues["status"], venues["pending"]), ("ok", ["fc-a"]))
 
-    def test_a_confirming_module_that_reports_no_venue_still_fails(self):
+    def test_a_confirming_module_that_reports_no_venue_keeps_the_previous_file(self):
         """The flag is not enough on its own: an empty answer that names no venue is
-        unexplained, and stays a failure with the previous file untouched."""
+        unexplained, and the previous file stays untouched. Since 2026-11-02 it does not
+        fail the run."""
         (run.OUT).mkdir(exist_ok=True)
         # A day ahead of the real clock: a kept file whose every day has passed is
         # published empty, and this is about one still worth keeping.
@@ -120,7 +121,7 @@ class EmptyProgrammeTest(unittest.TestCase):
         (run.OUT / "area-fc-a.json").write_text(json.dumps(prev), encoding="utf-8")
         mod = Mod({})
         mod.EMPTY_VENUES_CONFIRMED = True
-        self.assertEqual(self.run_mod(mod), 1)
+        self.assertEqual(self.run_mod(mod), 0)
         self.assertEqual(json.loads((run.OUT / "area-fc-a.json").read_text(encoding="utf-8")), prev)
         doc = json.loads((run.OUT / "venues-fakechain.json").read_text(encoding="utf-8"))
         self.assertEqual((doc["status"], doc["stale"], doc["pending"]), ("partial", ["fc-a"], []))
@@ -192,12 +193,21 @@ class NexxoEmptyTest(unittest.TestCase):
             nexxo.fetch_site(self.SITE, sleep=0)
 
     def test_a_failed_request_is_a_failure_not_an_empty_programme(self):
-        """If a locationid never answered we do not know what the site holds, so this
-        must stay a plain empty result and fail the run the way it always did."""
+        """If no locationid answered we do not know what the site holds. An empty result
+        would be filed as no screenings since 2026-11-02, so the site fails and names
+        every location's error (2026-11-28)."""
         def boom(site, loc, **kw):
             raise RuntimeError("403")
         nexxo = self.patch(boom)
-        self.assertEqual(nexxo.fetch_site(self.SITE, sleep=0), {})
+        with self.assertRaises(RuntimeError) as cm:
+            nexxo.fetch_site(self.SITE, sleep=0)
+        self.assertIn("locationid 1: 403", str(cm.exception))
+        self.assertIn("locationid 2: 403", str(cm.exception))
+
+    def test_every_venue_failing_its_parse_fails_the_site_too(self):
+        nexxo = self.patch(lambda site, loc, **kw: {"shows": {"d": [{"movieId": "9"}]}})
+        with self.assertRaises(RuntimeError):
+            nexxo.fetch_site(self.SITE, sleep=0)
 
     def test_one_answering_and_one_failing_is_not_an_empty_programme(self):
         def half(site, loc, **kw):
@@ -407,6 +417,53 @@ class EtikettiThroughRunTest(unittest.TestCase):
         importlib.import_module = lambda n: mod if n == "fakemod" else realimp(n)
         self.addCleanup(lambda: setattr(importlib, "import_module", realimp))
         self.assertEqual(run.main(["fakemod", "--half", "all"]), 1)
+
+
+class NexxoRefusedOverHttpTest(unittest.TestCase):
+    """The 403 is urllib's to raise, so it comes from a real local server (2026-11-28:
+    kinoset.fi, kinohirvi.fi and kino-olympia.fi refused the runner on every location and
+    the run read `no screenings`, exit 0)."""
+
+    def setUp(self):
+        import http.server
+        import threading
+        import _no_sleep
+        import nexxo
+
+        class Refuse(http.server.BaseHTTPRequestHandler):
+            hits = []
+
+            def do_GET(self):
+                Refuse.hits.append(self.path)
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        self.Refuse = Refuse
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Refuse)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        saved = common.CACHE_DIR
+        common.CACHE_DIR = pathlib.Path(tmp.name)
+        self.addCleanup(setattr, common, "CACHE_DIR", saved)
+        _no_sleep.patch(self, common)
+        _no_sleep.patch(self, nexxo)
+        self.nexxo = nexxo
+        self.site = {**NexxoEmptyTest.SITE,
+                     "base": f"http://127.0.0.1:{srv.server_address[1]}"}
+
+    def test_a_site_refused_on_every_location_fails_with_the_http_error(self):
+        with self.assertRaises(RuntimeError) as cm:
+            self.nexxo.fetch_site(self.site, sleep=0)
+        self.assertIn("no venue answered", str(cm.exception))
+        self.assertIn("403", str(cm.exception))
+        self.assertEqual(sorted({h.split("locationid=")[1].split("&")[0]
+                                 for h in self.Refuse.hits}), ["1", "2"])
 
 
 if __name__ == "__main__":

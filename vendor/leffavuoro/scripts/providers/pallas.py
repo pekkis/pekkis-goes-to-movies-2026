@@ -34,7 +34,8 @@ What shapes the parser:
   its own block with no `Klo` beside it. Those are release dates, not screenings. Both
   halves are required, and neither is the block's heading, so renaming the heading cannot
   let them through and a date block that stops carrying a readable time is dropped rather
-  than published at midnight.
+  than published at midnight. When its line still opens with `Klo` (`Klo 18`, `Klo 18.00 ja
+  20.30`) it is named in the log as an unread row, and the site fails if no row reads.
 - **No date carries a year**, on the heading or on the row, on all six readings, so the
   weekday selects it through `common.resolve_year` and a line it cannot place raises. The
   weekday is bilingual and abbreviated, Finnish first: `La/Lö`, `Su/Sö`, `Ma/Må`, `Ti`,
@@ -51,6 +52,9 @@ What shapes the parser:
   `1h 40min -K12-` line, and dropping rows on a missing optional field loses real films the
   day the cinema forgets one. Its ticket link is not read and not published: `book="door"`
   puts every row on the programme page, and this repo does not call a booking endpoint.
+- **A row the site's own words name as a private event is left out** (`NOT_FILMS`), the
+  rule Iso-Hannu has carried since the maintainer's decision of 2026-10-13. Only the exact
+  titles listed are dropped, and they are counted in the log.
 - **The poster lives in an attribute, not in a `src`.** The `<img>` carries no `src` at
   all; `<wow-image data-image-info="...">` holds escaped JSON whose `imageData.uri` names
   the file on `static.wixstatic.com`, with its own width and height beside it. Those
@@ -63,7 +67,13 @@ What shapes the parser:
   `SUOMEKSI`, `PÅ SVENSKA`,
   `ORIGINAL version with subtitles FI/SV` and `Huom! Ilman suomenkielistä tekstitystä`
   across captures. The first two name the audio; the others describe subtitles or name two
-  languages at once and settle nothing, so they publish nothing.
+  languages at once and settle nothing, so they publish nothing. A subtitle language is
+  published only from the exact wordings in `SUBS`, beside whatever audio language the row
+  names, and never implies one.
+- **A screening type goes into `method` only from an exact list** (`KINDS`). The title
+  block's other lines are free text per event, and notes like `Puolivalot päällä` are not read.
+- **Every other line of a row is named in the log** through `common.unread`. `NOT_READ`
+  lists the wordings already reviewed and left out.
 - **Titles are published verbatim**, because the raw title is the key for `normTitle()`,
   `films-extra.json` and `tmdb-aliases.json`. The one thing removed is a zero-width space:
   the site's editor leaves a trailing U+200B on many titles, which no reader sees and
@@ -84,7 +94,7 @@ import re
 import sys
 from zoneinfo import ZoneInfo
 
-from common import check_shows, fetch, get_text, resolve_year, served, weekday_index
+from common import NoScreenings, check_shows, fetch, get_text, resolve_year, served, unread, weekday_index
 from synmerge import norm
 
 FI = ZoneInfo("Europe/Helsinki")
@@ -102,6 +112,10 @@ SITES = [
 # horizon and 120 days is headroom rather than a fit.
 WINDOW = (30, 120)
 
+# Exact row titles, compared without case, with the evidence for each. Read 2026-10-19:
+# "Yksityistilaisuus" on Sunday 25.10 at 13.00, with a price block holding only the euro sign.
+NOT_FILMS = {"yksityistilaisuus": "a private event, not a screening"}
+
 SCRIPT_RE = re.compile(r"<script.*?</script>", re.S | re.I)
 RICH_RE = re.compile(r'data-testid="richTextElement"[^>]*>(.*?)</div>', re.S | re.I)
 IMG_INFO_RE = re.compile(r'data-image-info="([^"]*)"')
@@ -114,9 +128,10 @@ TAGS_RE = re.compile(r"<[^>]+>")
 DATE_RE = re.compile(r"^([A-Za-zÅÄÖåäö]{2,3})(?:\s*/\s*[A-Za-zÅÄÖåäö]{2,4})?\s*"
                      r"(\d{1,2})\.(\d{1,2})\.?$")
 TIME_RE = re.compile(r"^klo\s*(\d{1,2})[.:](\d{2})$", re.I)
+KLO_RE = re.compile(r"^klo\b", re.I)
 # The day heading, which carries the weekday spelled out in both languages.
 HEADING_RE = re.compile(r"^[A-Za-zÅÄÖåäö]{3,}\s*/\s*[A-Za-zÅÄÖåäö]{3,}\s+(\d{1,2})\.(\d{1,2})\.?$")
-META_RE = re.compile(r"(?:(\d+)\s*h)?\s*(?:(\d+)\s*min)?\s*-\s*[Kk]?\s*([0-9]{1,2}|[Ss])\s*-")
+META_RE = re.compile(r"(?:(?<!\d)(\d+)\s*h\s*)?(?:(?<!\d)(\d+)\s*min\s*)?-\s*(?:[Kk]\s*)?([0-9]{1,2}|[Ss])\s*-")
 # A figure that is part of a price: one against a euro sign, or one joined to another by
 # a slash or a dash. Counting these is the whole rule, because what settles a row is
 # whether the block names one amount or several. `22/25€` names two and `12€ med
@@ -126,6 +141,23 @@ PRICE_PART = re.compile(r"(\d{1,3}(?:[.,]\d{1,2})?)(?=\s*(?:[/\u2013-]\s*\d|€)
 # `original ... FI/SV` names two, so neither is here. The value is the show contract's
 # `FI-A` form: a bare `fi` matched nothing the client or the pages read (2026-10-04).
 LANGS = {"suomeksi": "FI-A", "på svenska": "SV-A", "pa svenska": "SV-A"}
+# Subtitle statements naming one language, compared like `KINDS`. Read 2026-11-02 on Naza,
+# 7.11 and 12.11: both lines say the subtitles are in English only and name no audio.
+SUBS = {"tekstitys vain englanniksi": "EN-S",
+        "textning på engelska subtitles only in english": "EN-S"}
+# Read 2026-10-29 on Järki ja tunteet, 5.11 at 17.00. Either spelling, the Finnish label.
+KINDS = {"neulontanäytös": "Neulontanäytös", "stikningvisning": "Neulontanäytös"}
+# Row lines reviewed and left unpublished, compared like `KINDS`.
+NOT_READ = {
+    # Subtitle notes with no audio language, from the captures the language rule used.
+    "original version with subtitles fi/sv": "names two subtitle languages, no audio",
+    "huom! ilman suomenkielistä tekstitystä": "a subtitle note, no audio",
+    # The knitting screening of Järki ja tunteet, 5.11 at 17.00, read 2026-10-29.
+    "puolivalot päällä": "the hall lighting at the knitting screening",
+    "halvjus på": "the hall lighting at the knitting screening",
+    "martat tarjoavat glögiä": "a serving at the knitting screening",
+    "marttorna bjuder på glög": "a serving at the knitting screening",
+}
 
 MEDIA = "https://static.wixstatic.com/media/"
 POSTER_MIN_W = 300
@@ -208,12 +240,18 @@ def _meta(paragraphs):
 
 
 def _lang(paragraphs):
-    """An audio language the row names outright, or ""."""
-    for p in paragraphs:
-        got = LANGS.get(p.strip().lower().rstrip("!"))
-        if got:
-            return got
-    return ""
+    """The audio language the row names outright, then any subtitle language from `SUBS`,
+    in the show contract's `FI-A, EN-S` form, or ""."""
+    keys = [p.strip().lower().rstrip("!") for p in paragraphs]
+    audio = next((LANGS[k] for k in keys if k in LANGS), "")
+    subs = dict.fromkeys(SUBS[k] for k in keys if k in SUBS)
+    return ", ".join(([audio] if audio else []) + list(subs))
+
+
+def _method(paragraphs):
+    """The row's screening types from `KINDS`, joined as `method` is, or ""."""
+    kinds = (KINDS.get(p.strip().lower().rstrip("!")) for p in paragraphs)
+    return " · ".join(dict.fromkeys(k for k in kinds if k))
 
 
 # A paragraph naming a membership: `7€ F-Keks jäsenille` beside `10€` (2026-09-27).
@@ -239,7 +277,9 @@ def rows(site, page, today=None):
     venue = site["venues"][0]
     url = site["base"].rstrip("/") + site["listing"]
     stream = events(page)
-    out, report = [], {"closed": [], "no_price": [], "no_poster": []}
+    out = []
+    report = {"closed": [], "no_price": [], "no_poster": [], "left_out": [], "unread": [],
+              "clock": []}
     headings, dated = [], set()
     last_img = None
     for i, (kind, value) in enumerate(stream):
@@ -253,6 +293,10 @@ def rows(site, page, today=None):
         if len(value) < 2:
             continue
         dm, tm = DATE_RE.match(value[0]), TIME_RE.match(value[1])
+        if dm and not tm and KLO_RE.match(value[1]):
+            above = stream[i - 1][1][0] if i and stream[i - 1][0] == "text" and stream[i - 1][1] else ""
+            report["clock"].append(f"{above}, {value[0]} {value[1]}")   # its clock unread
+            continue
         if not dm or not tm:
             continue
         title_block = stream[i - 1][1] if i and stream[i - 1][0] == "text" else None
@@ -261,6 +305,11 @@ def rows(site, page, today=None):
                                f"{value[1]} has no title block before it")
         price_block = stream[i + 1][1] if i + 1 < len(stream) and stream[i + 1][0] == "text" else []
         title = title_block[0]
+        if title.casefold() in NOT_FILMS:
+            report["left_out"].append(title)
+            dated.add(f"{int(dm.group(2))}.{int(dm.group(3))}")
+            last_img = None
+            continue
         wd, day, month = dm.group(1), int(dm.group(2)), int(dm.group(3))
         year = resolve_year(day, month, today, weekday_index(wd), WINDOW)
         if year is None:
@@ -274,6 +323,11 @@ def rows(site, page, today=None):
         except ValueError as e:
             raise ShowRowError(f"{site['provider']}: {title!r} prints the impossible "
                                f"date {day}.{month}.{year} {tm.group(0)}") from e
+        for p in title_block[1:] + value[2:]:
+            key = p.strip().lower().rstrip("!")
+            if not (META_RE.search(p) or key in LANGS or key in SUBS or key in KINDS
+                    or key in NOT_READ):
+                report["unread"].append(f"{title}, {value[0]} {value[1]}: {p}")
         length, rating = _meta(title_block[1:])
         price = _price(price_block)
         img = _poster(last_img)
@@ -289,7 +343,7 @@ def rows(site, page, today=None):
             "len": length,
             "rating": rating,
             "genres": "",
-            "method": "",
+            "method": _method(title_block[1:]),
             "theatre": venue["name"],
             "aud": "",
             "start": start.isoformat(),
@@ -321,8 +375,15 @@ def fetch_site(site, today=None):
     url = site["base"].rstrip("/") + site["listing"]
     page = get(url)
     shows, report = rows(site, page, today)
+    for item in report["unread"]:
+        unread("line", item)
+    for item in report["clock"]:
+        unread("row", item)
+    if not shows and report["clock"]:
+        raise ShowRowError(f"{url}: {len(report['clock'])} screening row(s) and none with a "
+                           f"clock this parser reads, so the row markup moved")
     if not shows:
-        raise RuntimeError(
+        raise NoScreenings(
             f"{url}: no screening line on the programme page ({served(page)}). This site "
             f"has never been seen with an empty programme, only with a single day closed, "
             f"so there is no evidence of one to read this as and the previous files stand")
@@ -334,6 +395,9 @@ def fetch_site(site, today=None):
     if report["closed"]:
         print(f"[{pid}] {len(report['closed'])} day(s) the page heads but does not fill, "
               f"read as closed: {', '.join(report['closed'][:6])}")
+    if report["left_out"]:
+        print(f"[{pid}] {len(report['left_out'])} row(s) the site names as no screening, "
+              f"left out: {', '.join(sorted(set(report['left_out'])))}")
     if report["no_price"]:
         print(f"[{pid}] {len(report['no_price'])} row(s) whose price block settles no one "
               f"amount: {', '.join(sorted(set(report['no_price']))[:6])}")

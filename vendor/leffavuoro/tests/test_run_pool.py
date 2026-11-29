@@ -121,6 +121,7 @@ class PoolMod:
     syn = False
     shared = False        # True, or the providers that also publish one title in common
     chatty = False
+    unread = {}           # provider -> [(kind, context)] reported through common.unread
 
     def __init__(self, sites, **kw):
         self.SITES = sites
@@ -134,6 +135,8 @@ class PoolMod:
                 print(f"[{prov}] err {n}", file=sys.stderr)
             common.fetch(f"{site['base']}/{prov}/p{n}", cache=True)
             time.sleep(self.stagger.get(prov, 0.0))
+            for kind, text in self.unread.get(prov, ()):
+                common.unread(kind, f"{text} {n}")
         if prov in self.fail:
             raise RuntimeError("connection reset")
         if prov in self.empty:
@@ -221,6 +224,24 @@ class HostPacingTest(PoolTestCase):
         self.assertTrue(overlap(h.spans("shared_a") + h.spans("shared_b"),
                                 h.spans("alone")),
                         "unrelated hosts were still read one after the other")
+
+    def test_two_hosts_recorded_as_one_upstream_never_overlap(self):
+        """eTiketti's local hosts are many names in front of one rate limit (2026-11-28).
+        `run.SHARED_UPSTREAMS` folds them into one group on the local half as well."""
+        h = self.hosts(3)
+        saved = dict(run.SHARED_UPSTREAMS)
+        self.addCleanup(lambda: (run.SHARED_UPSTREAMS.clear(),
+                                 run.SHARED_UPSTREAMS.update(saved)))
+        netloc = lambda i: h.base(i).split("//", 1)[1]
+        run.SHARED_UPSTREAMS[netloc(1)] = netloc(0)
+        mod = PoolMod([site("front_a", h.base(0)),
+                       site("front_b", h.base(1)),
+                       site("alone", h.base(2))])
+        self.drain(mod)
+        self.assertFalse(overlap(h.spans("front_a"), h.spans("front_b")),
+                         "two hosts recorded as one upstream were read at the same time")
+        self.assertTrue(overlap(h.spans("front_a") + h.spans("front_b"), h.spans("alone")),
+                        "an unrelated host was serialised with them")
 
     def test_the_shared_host_is_still_read_in_sites_order(self):
         """A group is one thread, so its sites keep the order SITES gives them."""
@@ -359,23 +380,35 @@ class HostGroupsAgainstTheRealSitesTest(unittest.TestCase):
                 hosts = [run.host_of(s) for g in groups for _, s in g[:1]]
                 self.assertEqual(len(hosts), len(set(hosts)))
 
-    def test_the_two_nexxo_pairs_that_share_a_host_are_grouped(self):
+    def test_the_three_nexxo_pairs_that_share_a_host_are_grouped(self):
         """Measured 2026-09-01: eight sites, six hosts. kinoaurora.fi serves kinoaurora
-        and kinometso; kinohirvi.fi serves kinohirvi and biosade."""
+        and kinometso; kinohirvi.fi serves kinohirvi and biosade. From 2026-10-21 ten sites
+        and seven hosts: biosalo.fi serves biosalo and biostara. Six hosts from 2026-10-30,
+        when Kino Marilyn moved to eTiketti."""
         nexxo = importlib.import_module("nexxo")
         groups = run.host_groups(nexxo.SITES)
         together = {frozenset(s["provider"] for _, s in g) for g in groups}
         self.assertEqual(len(groups), 6)
         self.assertIn(frozenset({"kinoaurora", "kinometso"}), together)
         self.assertIn(frozenset({"kinohirvi", "biosade"}), together)
+        self.assertIn(frozenset({"biosalo", "biostara"}), together)
 
     def test_every_etiketti_site_is_its_own_host(self):
-        """The property the pool size is argued from: no eTiketti site shares a host
-        with another, so the module's sites are all read concurrently. Asserted as
-        one group per site rather than against a number, which went stale twice as
-        the sweep grew."""
+        """No eTiketti site names another's host. Asserted as one host per site rather
+        than against a number, which went stale twice as the sweep grew."""
         etiketti = importlib.import_module("etiketti")
-        self.assertEqual(len(run.host_groups(etiketti.SITES)), len(etiketti.SITES))
+        hosts = [run.hosts_of(s) for s in etiketti.SITES]
+        self.assertEqual(len(set(hosts)), len(etiketti.SITES))
+
+    def test_only_the_recorded_upstream_joins_etiketti_sites(self):
+        """Since 2026-11-28 the hosts in run.SHARED_UPSTREAMS form one group and every
+        other eTiketti site keeps its own, so the cloud half still reads them at once."""
+        etiketti = importlib.import_module("etiketti")
+        shared = [s for s in etiketti.SITES
+                  if all(h in run.SHARED_UPSTREAMS for h in run.hosts_of(s))]
+        self.assertGreaterEqual(len(shared), 10)
+        self.assertEqual(len(run.host_groups(etiketti.SITES)),
+                         len(etiketti.SITES) - len(shared) + 1)
 
 
 # --- the counters are the committed log's evidence -----------------------------------
@@ -573,6 +606,52 @@ class FailureAccountingTest(PoolTestCase):
                       requests=1, fail=("p1",))
         _, text = self.main(mod)
         self.assertIn("1 failures", text)
+
+
+class UnreadTest(PoolTestCase):
+    """Unread items land in their own site's block, and the run lists the sites with any.
+    Exit codes do not change."""
+
+    def unread_mod(self, h, **kw):
+        # p0 is the slowest, and its items are recorded while the others run.
+        return PoolMod([site(f"p{i}", h.base(i)) for i in range(4)], requests=3,
+                       unread={"p0": [("line", "p0 line")], "p2": [("date", "p2 date")]},
+                       stagger={"p0": 0.03, "p1": 0.02, "p2": 0.01, "p3": 0.0}, **kw)
+
+    def test_each_site_s_items_land_in_its_own_block(self):
+        h = self.hosts(4, delay=0)
+        _, text = self.drain(self.unread_mod(h, chatty=True))
+        lines = [l for l in text.splitlines() if l.startswith("[p")]
+        for prov, kind in (("p0", "line"), ("p2", "date")):
+            mine = [i for i, l in enumerate(lines) if l.startswith(f"[{prov}]")]
+            block = lines[mine[0]:mine[-1] + 1]
+            items = [f"{prov} {kind} {n}" for n in range(3)]
+            self.assertEqual([l for l in block if " unread " in l],
+                             [f"[{prov}] unread {kind} {common.unread_id(kind, i)}: {i}"
+                              for i in items])
+        self.assertEqual([l for l in lines if l.startswith(("[p1]", "[p3]")) and "unread" in l],
+                         [])
+
+    def test_the_run_names_the_sites_with_items_and_still_passes(self):
+        h = self.hosts(4, delay=0)
+        code, text = self.main(self.unread_mod(h))
+        self.assertEqual(code, 0)
+        self.assertIn("[run] unread: 6 item(s) at 2 site(s): p0 3, p2 3", text)
+        self.assertIn("0 failures", text)
+
+    def test_a_failing_site_names_what_it_saw_and_still_fails(self):
+        h = self.hosts(4, delay=0)
+        code, text = self.main(self.unread_mod(h, fail=("p2",)))
+        self.assertEqual(code, 1)
+        self.assertIn(f"[p2] unread date {common.unread_id('date', 'p2 date 2')}: p2 date 2",
+                      text)
+        self.assertIn("[p2] FAILED: connection reset", text)
+        self.assertIn("1 failures", text)
+
+    def test_a_run_with_nothing_unread_prints_no_unread_line(self):
+        h = self.hosts(2, delay=0)
+        _, text = self.main(PoolMod([site(f"p{i}", h.base(i)) for i in range(2)], requests=1))
+        self.assertNotIn("unread", text)
 
 
 # --- films-extra.json is one file for the whole run ----------------------------------

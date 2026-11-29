@@ -118,6 +118,12 @@ jobs:
       - name: The client's JavaScript parses
         run: python3 scripts/check_inline_js.py
 
+      # Every served page carries a Content-Security-Policy listing its inline scripts by
+      # hash. An inline script added or edited without `check_csp.py --sync` would stop
+      # running in the browser, so it fails here first, on every HTML file the site serves.
+      - name: Every page's policy matches its inline scripts
+        run: python3 scripts/check_csp.py
+
       # A push touching DESIGN.md or tests/test_design_contract.py must change IDEAS.md in
       # the same push. The script owns the range: `github.event.before` is not always a
       # commit the checkout can see (a force-pushed branch, a created ref), and an inline
@@ -167,11 +173,25 @@ jobs:
           fi
           echo "regenerated clean"
 
-      # Pinned exactly: the runner installs it fresh every run. Five poster tests skip
+      # Pinned exactly and by hash: the runner installs it fresh every run, and this job
+      # runs on main pushes, whose cache scope the write-token fetch job restores from
+      # (review L3, 2026-11-22). The hashes are biorex.yml's. Five poster tests skip
       # without it, and the next step fails on a skip.
       - name: Install Pillow
         if: needs.verified.outputs.skip != 'true'
-        run: python3 -m pip install --quiet --disable-pip-version-check pillow==12.3.0
+        run: |
+          cat > "$RUNNER_TEMP/pillow.txt" <<'REQ'
+          pillow==13.0.0 \
+              --hash=sha256:a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c \
+              --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca \
+              --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582 \
+              --hash=sha256:e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d \
+              --hash=sha256:6bce6a29c3898191f4c9998e4d4e8f69790caeabde46e54da4bc235ce5bde683 \
+              --hash=sha256:8f36aa77f74b14a2103622b196402c71330e4e7cf4122ee45c854e9a01e0eecf \
+              --hash=sha256:ffea6b2986a797c84b6d1d27d4f43e0b83c73fc16281a930891cd237cf0d08fe
+          REQ
+          python3 -m pip install --quiet --disable-pip-version-check --require-hashes \
+            --only-binary :all: -r "$RUNNER_TEMP/pillow.txt"
 
       # Fail on skipped tests: every dependency is installed on the runner on purpose, so
       # a skip means one is missing and coverage shrank. node is the other dependency;
@@ -249,7 +269,9 @@ jobs:
   browser:
     needs: verified
     if: ${{ !cancelled() && needs.verified.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.62.0's WebKit needs libicu 74 and libxml2.so.2, which
+    # ubuntu-latest lost when it moved to 26.04 (failed to launch, 2026-10-29).
+    runs-on: ubuntu-24.04
     # Longest run 2026-09-17 to 09-24: 3.8 min, WebKit. A hung job stops here rather than
     # at the 360-minute default.
     timeout-minutes: 15
@@ -261,8 +283,31 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
+      # Pinned by hash with its whole dependency tree, which --require-hashes demands, for
+      # the same reason as Pillow above. PyPI's hashes for the x86_64 manylinux wheels,
+      # greenlet for CPython 3.10 to 3.15; a bump re-reads each from
+      # https://pypi.org/pypi/<name>/<version>/json.
       - name: Install Playwright
-        run: python3 -m pip install --quiet --disable-pip-version-check playwright==1.62.0
+        run: |
+          cat > "$RUNNER_TEMP/playwright.txt" <<'REQ'
+          playwright==1.62.0 \
+              --hash=sha256:ba33bae6a13b3d9d354c751cb618af357d20fe1d57767cbcce52079bbef17ad3
+          pyee==13.0.1 \
+              --hash=sha256:af2f8fede4171ef667dfded53f96e2ed0d6e6bd7ee3bb46437f77e3b57689228
+          typing-extensions==4.16.0 \
+              --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+          greenlet==3.5.6 \
+              --hash=sha256:eed88b64a5e5da72d6a71cdc5aaeefaa5ced9b748f8d19f89800b339961dad39 \
+              --hash=sha256:1c20ea32a73d17b9b60e3371240e17b0068120c98a5ec01a224a7dd8c89733ba \
+              --hash=sha256:975736b002ed080d124cf81a79cb7e05cb26d6b3f5c7a7b651c0fcce70353aa1 \
+              --hash=sha256:f98e8215e172f567ce80eeaed9107fb4d32b6c44f26983d9b8334658136a205a \
+              --hash=sha256:9a09d59bef1db94f384b5bcc2d523694d338f3df6b757aeeaf7baca5d0c0be88 \
+              --hash=sha256:460e70b033aba8ed47e2ac9b5d0d2157b05a34fbfa30a241400aef4118902cdc \
+              --hash=sha256:ccadce0130fd813ec86ebfe969a6c58b42acc1d0fe55a47525375b740e07b605 \
+              --hash=sha256:311018b46472fb26ee85870847fb89eb64cc8aaddb617400789d87076f7cfeec
+          REQ
+          python3 -m pip install --quiet --disable-pip-version-check --require-hashes \
+            --only-binary :all: -r "$RUNNER_TEMP/playwright.txt"
 
       # actions/cache v6.1.0, the pin biorex.yml already carries. Keyed on the Playwright
       # version and the engine: the pin decides which build is downloaded, and the two
@@ -270,7 +315,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ matrix.engine }}-1.62.0
+          key: playwright-${{ matrix.engine }}-1.62.0-ubuntu-24.04
 
       - name: Install Playwright's ${{ matrix.engine }}
         run: python3 -m playwright install --with-deps ${{ matrix.engine }}

@@ -15,6 +15,7 @@ import json
 import os
 import pathlib
 import re
+import sys
 import threading
 import time
 import typing
@@ -154,6 +155,27 @@ def served(page, limit=70):
             else f"{len(page)} B served{note}")
 
 
+# The title of the page shared hosts served the runner from 2026-09-18 to 2026-10-19 in place
+# of the page it asked for. Evidence in docs/research/runner-challenges.md.
+BOT_CHECK_TITLE = "One moment, please..."
+
+
+class BotCheck(RuntimeError):
+    """The host served its bot-check page. It fails the site like any other error."""
+
+
+def bot_check(page, url):
+    """Raise BotCheck when `page` is a host's bot-check page, else return None.
+
+    Adapters call it only where their guard has already found its marker missing. It changes
+    what the log says and never whether the site fails.
+    """
+    m = _TITLE_RE.search(page or "")
+    if m and " ".join(html_mod.unescape(m.group(1)).split()) == BOT_CHECK_TITLE:
+        raise BotCheck(f"{url}: the host served a bot-check page in place of the programme "
+                       f"({served(page)})")
+
+
 def _scope():
     return getattr(_scopes, "name", None)
 
@@ -195,6 +217,7 @@ def reset_accounting():
         _hosts_all.clear()
         _host_refused.clear()
         _diag_seen.clear()
+        _unread_counts.clear()
     with _host_cv:
         _host_owner.clear()
         _host_cv.notify_all()
@@ -211,6 +234,85 @@ def hosts_attempted(scope=None):
     with _lock:
         return set(_hosts_all if scope is None else (_scope_hosts.get(scope) or ()))
 
+
+
+# What an adapter saw on its source and did not place (2026-10-29). Each item is named in
+# its site's block of the run log, and check_runs.py marks it new or carried. Nothing here
+# changes a failure or an exit code.
+UNREAD_KINDS = ("line", "date", "place", "row")
+UNREAD_WIDTH = 200          # characters the log shows of one item
+UNREAD_SHOWN = 20           # items printed per site
+_unread = threading.local()
+_unread_counts = {}         # label -> distinct items, read by run.Tally
+
+
+def unread(kind, context):
+    """Record one thing on the source that this adapter did not place.
+
+    `kind` is `line` (a free-text line of unknown role), `date` (a date clause that cannot
+    be placed), `place` (a location no venue claims) or `row` (a row, card or block left
+    out). `context` is the source text with the film or date that locates it. Outside a
+    site's scope the item goes to stderr.
+    """
+    if kind not in UNREAD_KINDS:
+        raise ValueError(f"unread kind {kind!r} is not one of {UNREAD_KINDS}")
+    text = re.sub(r"\s+", " ", re.sub("[\u200b\ufeff]", "", str(context or ""))).strip()
+    box = getattr(_unread, "box", None)
+    if box is None:
+        print(f"[unread] {kind} {unread_id(kind, text)}: {_unread_short(text)}",
+              file=sys.stderr)
+        return
+    box[(kind, text)] = box.get((kind, text), 0) + 1
+
+
+def unread_id(kind, text):
+    """12 hex digits of SHA-256 over the kind and the whole context.
+
+    The log cuts the text at UNREAD_WIDTH, and check_runs.py tells items apart by this.
+    Python's hash() changes per process and cannot match across runs.
+    """
+    return hashlib.sha256(f"{kind}\n{text}".encode("utf-8")).hexdigest()[:12]
+
+
+def _unread_short(text):
+    return text if len(text) <= UNREAD_WIDTH else text[:UNREAD_WIDTH - 3].rstrip() + "..."
+
+
+def unread_lines(label, box):
+    """One site's items as log lines, at most UNREAD_SHOWN of them. -> [str]."""
+    items = sorted(box.items(), key=lambda kv: UNREAD_KINDS.index(kv[0][0]))
+    lines = [f"[{label}] unread {kind} {unread_id(kind, text)}: {_unread_short(text)}"
+             + (f" (x{n})" if n > 1 else "") for (kind, text), n in items[:UNREAD_SHOWN]]
+    rest = items[UNREAD_SHOWN:]
+    if rest:
+        by = {}
+        for (kind, _), _n in rest:
+            by[kind] = by.get(kind, 0) + 1
+        lines.append(f"[{label}] unread: {len(rest)} more item(s) not shown ("
+                     + ", ".join(f"{k} {n}" for k, n in by.items()) + ")")
+    return lines
+
+
+@contextlib.contextmanager
+def unread_scope(label):
+    """Collect one site's items on this thread and print them when the scope ends, also
+    when the fetch raised."""
+    prev = getattr(_unread, "box", None)
+    box = _unread.box = {}
+    try:
+        yield box
+    finally:
+        _unread.box = prev
+        for line in unread_lines(label, box):
+            print(line)
+        with _lock:
+            _unread_counts[label] = len(box)
+
+
+def take_unread(label):
+    """The number of distinct items the site's last scope recorded. Read once. -> int."""
+    with _lock:
+        return _unread_counts.pop(label, 0)
 
 # One site at a time per host, whatever URL led there.
 #
@@ -486,18 +588,79 @@ def check_shows(per_venue, label, venue_ids=()):
                 raise RuntimeError(f"{label}: venue {vid}: start {s['start']!r} is not ISO "
                                    f"8601 with an offset (title {s['title']!r})")
             if s["url"]:
-                u = urllib.parse.urlsplit(s["url"])
-                if u.scheme not in ("http", "https") or not u.netloc:
+                if not web_url(s["url"]):
                     raise RuntimeError(f"{label}: venue {vid}: url {s['url']!r} is not an "
                                        f"absolute http(s) URL (title {s['title']!r})")
+
+
+def web_url(url) -> bool:
+    """Whether `url` is an absolute http(s) URL with a host. The one scheme test for a
+    link or picture address that reaches a published file or a generated page."""
+    if not isinstance(url, str):
+        return False
+    u = urllib.parse.urlsplit(url)
+    return u.scheme in ("http", "https") and bool(u.netloc)
+
+
+# The show fields that carry a link a reader follows, with the domains each also accepts
+# beyond the provider's own. `tr` is normally the TMDB pass's YouTube link, built from a
+# video key, and an adapter has no other trailer host to publish. `movieUrl` is not here
+# because `synmerge.strip_helpers` removes it before any file is written.
+LINK_FIELDS = {"url": (), "tr": ("youtube.com",)}
+
+
+def link_domains(provider, site=None):
+    """The domains a provider's published links may point to. -> set of lowercase hosts.
+
+    The registry's `host` and `links`, plus the hosts the site entry already names in
+    `base`, `site` and `reads`. A leading `www.` is dropped, and `link_allowed` accepts a
+    domain and its subdomains."""
+    import registry
+    p = registry.by_id(provider) or {}
+    hosts = [p.get("host"), *p.get("links", ())]
+    if site:
+        hosts += [urllib.parse.urlsplit(site[k]).hostname for k in ("base", "site")
+                  if site.get(k)]
+        hosts += list(site.get("reads") or ())
+    return {h.lower().removeprefix("www.") for h in hosts if h}
+
+
+def link_allowed(url, domains) -> bool:
+    """Whether `url`'s host is one of `domains` or a subdomain of one. `evilhel.fi` and
+    `hel.fi.evil.example` are neither, for `hel.fi`."""
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    return bool(host) and any(host == d or host.endswith("." + d) for d in domains)
+
+
+def drop_undeclared_links(per_venue, domains):
+    """Blank every link in `per_venue` whose host `domains` does not cover.
+
+    -> {host: links dropped}. The row stays and is drawn without a link. A compromised
+    cinema site can otherwise publish a ticket link to any host and this site serves it."""
+    dropped = {}
+    for shows in per_venue.values():
+        for s in shows:
+            for field, extra in LINK_FIELDS.items():
+                url = s.get(field)
+                if url and isinstance(url, str) and not link_allowed(url, domains | set(extra)):
+                    host = (urllib.parse.urlsplit(url).hostname or url[:40]).lower()
+                    dropped[host] = dropped.get(host, 0) + 1
+                    s[field] = ""
+    return dropped
+
+
+def report_dropped_links(label, dropped):
+    """One log line per host, the shape `check_runs.py` lists. Never fails the site."""
+    for host, n in sorted(dropped.items()):
+        print(f"[{label}] undeclared link host {host}: {n} link(s) dropped", file=sys.stderr)
 
 
 class EmptyProgramme(Exception):
     """An adapter reached a site, read its listing, and there were no films on it.
 
-    A whole site parsing zero showtimes fails the run, and that has to stay true: it is
-    the only thing that catches a parse which broke silently and would otherwise leave
-    old data ageing with no signal. But some cinemas genuinely publish nothing for a
+    A whole site parsing zero showtimes keeps its previous files and is named under `no
+    screenings` (`NoScreenings` below), which is what catches a parse that broke silently.
+    Until 2026-11-02 it failed the run. But some cinemas genuinely publish nothing for a
     week. Eight sites here are a single small venue -- K-Kino runs 3 showtimes, Kino
     Saimaa 2 -- so "empty" stopped being hypothetical the day the eTiketti sweep landed.
 
@@ -505,20 +668,34 @@ class EmptyProgramme(Exception):
     Raise this only on **positive evidence that the upstream said it has nothing on** --
     an empty-state element the template renders in place of its films, a payload that
     answered in the expected schema with an empty collection. A listing that still lists
-    films while the parse yields no showtimes is the broken case and must keep failing,
-    and an unreachable listing raises its own error long before this.
+    films while the parse yields no showtimes is the broken case and raises
+    `NoScreenings`, and an unreachable listing raises its own error long before this.
 
     **"My parser found nothing" is not that evidence**, and reading it as such is the
     trap this class creates. Zero matches proves only that one regex or one key lookup
     came back empty, which is exactly what a markup or schema change upstream produces --
-    while the page is still full of films. Inferring emptiness from it converts a parser
-    regression into a soft ageing signal: exit 0, stale data preserved, nothing red, and
-    the first symptom hours later on the health line. Every adapter raising this must
-    therefore check something it did *not* use to find the films.
+    while the page is still full of films. Inferring emptiness from it publishes every
+    venue empty and clears screenings the cinema still lists, where `NoScreenings` would
+    have kept them. Every adapter raising this must therefore check something it did *not*
+    use to find the films.
 
     Nothing is muted by configuration on purpose: a per-site "allow empty" flag would
     switch the check off permanently for the one site most likely to need it, which is
     the hole this is meant to avoid rather than open.
+    """
+
+
+class NoScreenings(RuntimeError):
+    """An adapter read its listing and parsed no screening, with no evidence of an empty
+    programme.
+
+    The maintainer decided on 2026-11-02 that this does not fail the run, because a failed
+    run raises an alert. The site's previous files stand, its health line ages on them, and
+    the run log names the site under `no screenings`, which `check_runs.py` reports as new
+    or carried without failing. Raise it only for a valid read with nothing in it. A fetch
+    error, a bot check, an unrelated page, changed markup, listed films or rows the parser
+    cannot read, and screenings that cannot be published still fail the site with a plain
+    error, whatever the row count.
     """
 
 
@@ -714,23 +891,43 @@ class DowngradeRefused(RuntimeError):
 
 
 class NoDowngradeRedirect(urllib.request.HTTPRedirectHandler):
-    """urllib's redirect handling, less the downgrade. Everything else is followed as
-    before, an upgrade and a plain-HTTP host's own redirects included."""
+    """urllib's redirect handling, less the downgrade. From https only https is followed,
+    and from http only http and https: urllib's own handler also follows `ftp:`. Upgrades
+    and a plain-HTTP host's own redirects are followed as before."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if (req.full_url.lower().startswith("https:")
-                and newurl.lower().startswith("http:")):
+        frm = urllib.parse.urlsplit(req.full_url).scheme.lower()
+        to = urllib.parse.urlsplit(newurl).scheme.lower()
+        allowed = ("https",) if frm == "https" else ("http", "https")
+        if to not in allowed:
             fp.close()
-            raise DowngradeRefused(f"{req.full_url}: refused a {code} redirect from https "
-                                   f"to http ({newurl}); the programme is not read over "
-                                   f"cleartext")
+            raise DowngradeRefused(f"{req.full_url}: refused a {code} redirect from {frm} "
+                                   f"to {to or 'no scheme'} ({newurl}); the programme is "
+                                   f"read over http(s) only, and never over cleartext "
+                                   f"once it was asked for over TLS")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+# What every opener holds: build_opener's defaults less FTPHandler, FileHandler and
+# DataHandler, since nothing here reads anything but http(s).
+_BASE_HANDLERS = (urllib.request.ProxyHandler, urllib.request.UnknownHandler,
+                  urllib.request.HTTPHandler, urllib.request.HTTPSHandler,
+                  urllib.request.HTTPDefaultErrorHandler, NoDowngradeRedirect,
+                  urllib.request.HTTPErrorProcessor)
+
+
 def make_opener(*handlers):
-    """An opener that refuses the downgrade, with `handlers` added: what an adapter with
-    its own session (BioRex's cookie jar) builds instead of `urllib.request.build_opener`."""
-    return urllib.request.build_opener(NoDowngradeRedirect, *handlers)
+    """An opener that refuses the downgrade and opens http(s) only, with `handlers` added:
+    what an adapter with its own session (BioRex's cookie jar) builds. A handler that
+    subclasses a base one replaces it, as in `urllib.request.build_opener`."""
+    extra = [h() if isinstance(h, type) else h for h in handlers]
+    op = urllib.request.OpenerDirector()
+    for base in _BASE_HANDLERS:
+        if not any(isinstance(h, base) for h in extra):
+            op.add_handler(base())
+    for h in extra:
+        op.add_handler(h)
+    return op
 
 
 # What `fetch` opens with when the caller passes no opener of its own.
@@ -1172,6 +1369,51 @@ def resolve_year(day, month, today, weekday=None, window=DEFAULT_WINDOW):
             return None          # selected, then refused; never replaced by another year
     return year
 
+
+
+# A day and a month as a programme types them: `25.11`, `26,11`, or `7.12024` with the year
+# run on. Numbers are read whole, so `9,50 €` is an amount and `19.30` no month.
+_DATE_LIKE_RE = re.compile(r"(?<![\d.,])(\d{1,2})[.,](\d+)(?!\d)(?!\s*(?:€|eur))", re.I)
+_CLOCK_BEFORE_RE = re.compile(r"\bklo?\.?\s*$", re.I)
+
+
+# A clock word and its hour: `klo 18`, `Kl 19.00`, `kello 17`.
+_CLOCK_WORD_RE = re.compile(r"\b(?:klo|kello|kl)\b\.?\s*\d{1,2}", re.I)
+
+
+def _dates(text):
+    """Each day and month in a line, read as `date_like` reads them."""
+    text = text or ""
+    for m in _DATE_LIKE_RE.finditer(text):
+        if _CLOCK_BEFORE_RE.search(text[:m.start()]):
+            continue
+        tail = m.group(2)
+        month = int(tail) if len(tail) <= 2 else (
+            int(tail[:2]) if 1 <= int(tail[:2]) <= 12 else int(tail[:1]))
+        if 1 <= int(m.group(1)) <= 31 and 1 <= month <= 12:
+            yield m
+
+
+def date_like(text):
+    """Whether a line names a day and a month, however its heading was typed. -> bool.
+
+    An adapter that carries a date heading down to the rows under it uses this on a line
+    its heading pattern rejected: such a line is a heading it missed, and the date above no
+    longer holds for what follows (review H3, 2026-11-22). A clock after `klo` is not one.
+    """
+    return next(_dates(text), None) is not None
+
+
+def unread_marks(text, read=0, by="date"):
+    """How many screenings a line names beyond the `read` rows taken from it. -> int.
+
+    A mark is a day and a month as `date_like` reads them, or with `by="clock"` a clock word
+    and its hour. An adapter counts what is left over and prints the count, so a row in a
+    shape its pattern misses is never dropped with every counter at zero (review M3,
+    2026-11-22). Every adapter that reads screening lines counts them through this.
+    """
+    marks = len(_CLOCK_WORD_RE.findall(text or "")) if by == "clock" else sum(1 for _ in _dates(text))
+    return max(0, marks - read)
 
 # The languages a synopsis slot may be written for; `synmerge.LANGS` is the same list.
 SYN_LANGS = ("fi", "sv", "en")

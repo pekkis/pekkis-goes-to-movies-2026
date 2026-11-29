@@ -10,6 +10,7 @@ that. Manttu's section is deliberately dated before the others: it publishes eve
 weekend and its schedule is routinely already past, which is correct output and not
 staleness to repair.
 """
+import contextlib
 import datetime
 import io
 import unittest
@@ -115,6 +116,18 @@ class TwoVenuesTest(unittest.TestCase):
         self.assertIn("13:00", times)      # "Klo 13:"
         self.assertIn("17:30", times)      # "Klo 17.30:"
 
+    def test_a_clock_with_no_colon_is_counted(self):
+        """Dropped with no count until the review of 2026-11-22 (M3)."""
+        html = page(kuopio_days=[day("Tiistai 15.9.", row("13", "Elokuva A"),
+                                     "Klo 17.30 Elokuva B", "Klo 19 Elokuva C")],
+                    nilsia_days=[day("Lauantai 19.9.", row("17", "Elokuva D"))])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            per = kuvakukko.parse(html, today=TODAY)
+        self.assertEqual([s["title"] for s in per["kk-kuopio"]], ["Elokuva A"])
+        self.assertIn("2 screening line(s) in a shape this parser does not read, skipped: "
+                      "Kuvakukko 15.9., Kuvakukko 15.9.", out.getvalue())
+
     def test_a_manttu_weekend_that_has_already_passed_stays_in_the_past(self):
         """It publishes every other weekend, so a past schedule is the normal state. The
         weekday places it; nothing shifts a year to make it look current."""
@@ -193,6 +206,7 @@ class EmptyAndBrokenTest(unittest.TestCase):
         with self.assertRaises(RuntimeError) as cm:
             kuvakukko.parse(page(), today=TODAY)
         self.assertNotIsInstance(cm.exception, common.EmptyProgramme)
+        self.assertIsInstance(cm.exception, common.NoScreenings)
 
     def test_days_listed_under_both_headings_and_no_row_read_fails_the_site(self):
         """Every day and film still on the page, the colon after each time gone: the
@@ -200,6 +214,7 @@ class EmptyAndBrokenTest(unittest.TestCase):
         with self.assertRaises(RuntimeError) as cm:
             kuvakukko.parse(LISTING_PAGE.replace(": <a", " <a"), today=TODAY)
         self.assertNotIsInstance(cm.exception, common.EmptyProgramme)
+        self.assertNotIsInstance(cm.exception, common.NoScreenings)
 
     def test_a_cinema_whose_heading_is_not_read_is_not_published_empty(self):
         """Kuopio parses and Manttu's heading no longer says `esitysaikataulu`, so its
@@ -447,10 +462,6 @@ class SiteTest(unittest.TestCase):
         self.assertTrue(kuvakukko.EMPTY_VENUES_CONFIRMED)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class EmptyAnchorTest(unittest.TestCase):
     """Nilsiä's 9.10. row read 2026-10-04 opens with an empty anchor before the titled one,
     and the row was dropped with nothing in the log."""
@@ -619,3 +630,7 @@ class EnrichTest(unittest.TestCase):
 def common_norm(title):
     import synmerge
     return synmerge.norm(title)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -7,7 +7,9 @@ server-rendered and fetchable, so this parses the public pages:
   /elokuvat/{id}/{slug}     -> every screening for that film, with room, price,
                                free seats and a booking link
 
-Two screening templates render those pages. Kotka's (nineteen of the twenty hosts) prints
+Three screening templates render those pages; Leffabuumi's `show-row` items (2026-11-14)
+print the time in `show-time` and the town and room in `show-city` and `show-screen`. Kotka's
+(nineteen of the twenty hosts) prints
 "KE 2.9. klo 20.00", "TRIO 123 | SALI 2", "Lippu 15,00€" and "Vapaat paikat 27/35";
 Cinema Niagara's (2026-09-02) prints the time in a `time` div, the price in `show-price`,
 "Paikkoja vapaana: 126/127", per-screening tags in `movie-specs`, no place line, and its
@@ -50,7 +52,7 @@ import datetime, html as html_mod, json, re, time
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from common import EmptyProgramme, budget_or_raise, fetch, syn_language
+from common import EmptyProgramme, budget_or_raise, fetch, syn_language, unread
 from synmerge import is_note
 
 FI = ZoneInfo("Europe/Helsinki")
@@ -67,7 +69,7 @@ EMPTY_VENUES_CONFIRMED = True
 # names the town without identifying the venue. Any attributes on the anchor, because one
 # that gains a class would otherwise stop identifying anything with no other symptom;
 # no host carried one on 2026-09-14, so this buys nothing today and costs nothing either.
-VENUE_LINK_RE = re.compile(r'<a[^>]*href="/teatterit/[^"]+"[^>]*>([^<]*)</a>', re.I)
+VENUE_LINK_RE = re.compile(r'<a[^<>]*href="/teatterit/[^"]+"[^<>]*>([^<]*)</a>', re.I)
 
 SITES = [
     {"provider": "kotkanleffat", "base": "https://kotkanleffat.fi", "label": "Kotkan Leffat",
@@ -113,7 +115,9 @@ SITES = [
     # The 2026-08-30 sweep. Fourteen more hosts serving this same listing, verified
     # against it rather than against the etiketti.app signature in their HTML. Most are
     # one cinema on one host, so `match` is the place name the screening block prints.
-    {"provider": "kinopirtti", "base": "https://kinopirtti.fi", "label": "Kinopirtti",
+    # Both apexes answer the listing with a redirect to www or a 404 (2026-11-28 UTC), so the
+    # www host the listing is served from is the one read, for Kinotar 123 below as well.
+    {"provider": "kinopirtti", "base": "https://www.kinopirtti.fi", "label": "Kinopirtti",
      "venues": [
          {"id": "kp-kemi", "match": "kinopirtti", "name": "Kinopirtti",
           "short": "Kinopirtti", "city": "Kemi"},
@@ -121,7 +125,8 @@ SITES = [
     # The one host here that is three cinemas in two towns, and the one that prints the
     # *town* as the place and the cinema as the room ("MIKKELI | KINOLINNA | SALI 2").
     # `match` runs against place and room joined, so the cinema name still selects.
-    {"provider": "leffabuumi", "base": "https://leffabuumi.fi", "label": "Leffabuumi",
+    # The apex has redirected to www since 2026-11-14, so www is the host read.
+    {"provider": "leffabuumi", "base": "https://www.leffabuumi.fi", "label": "Leffabuumi",
      "venues": [
          {"id": "lb-kinolinna", "match": "kinolinna", "name": "Kinolinna",
           "short": "Kinolinna", "city": "Mikkeli"},
@@ -158,7 +163,7 @@ SITES = [
          {"id": "k3-kouvola", "match": "kino 123", "name": "Kino 123",
           "short": "Kino 123", "city": "Kouvola"},
      ]},
-    {"provider": "kinotar", "base": "https://jamsankinotar.fi", "label": "Kinotar 123",
+    {"provider": "kinotar", "base": "https://www.jamsankinotar.fi", "label": "Kinotar 123",
      "venues": [
          {"id": "kt-jamsa", "match": "kinotar", "name": "Kinotar 123",
           "short": "Kinotar 123", "city": "Jämsä"},
@@ -225,7 +230,8 @@ SITES = [
      ]},
     # Cinema Niagara, Tampere (2026-09-02): the host the sweep left behind, because its
     # screenings render in the second template. It prints no place line at all, so
-    # `match` runs against the item's place class -- "tampere" -- which is what the
+    # `match` runs against the item's place -- "tampere" -- read from its
+    # `data-locations` since 2026-10-21 and from its class before, which is what the
     # fallback in parse_movie exists for. arthousecinemaniagara.fi redirects here.
     {"provider": "niagara", "base": "https://cinemaniagara.fi", "label": "Cinema Niagara",
      "screening_pages": ("/", "/erikoisnaytokset"),
@@ -243,6 +249,17 @@ SITES = [
          {"id": "star-oulu", "match": "star", "name": "Elokuvateatteri Star",
           "short": "Elokuvateatteri Star", "city": "Oulu"},
      ]},
+    # Kino Kaustinen (issue #17), listing films from 2026-10-21 after publishing none since
+    # 2026-09-15: Kotka's template with the place line "KINO KAUSTINEN", three films and
+    # five screenings that day, each with a price and a /salikartta ticket link. `posters`
+    # False publishes none of the site's own, so a poster comes only from a trusted TMDB
+    # match (maintainer, 2026-10-21).
+    {"provider": "kinokaustinen", "base": "https://kinokaustinen.fi",
+     "label": "Kino Kaustinen", "posters": False,
+     "venues": [
+         {"id": "ka-kaustinen", "match": "kino kaustinen", "name": "Kino Kaustinen",
+          "short": "Kino Kaustinen", "city": "Kaustinen"},
+     ]},
     # Moved from Johku 2026-09-29: the site now serves this listing, Kotka's template with
     # the place line "HAAPAMÄEN ELOKUVAT". Read that day, five screenings, each with a
     # price, a language, a runtime and a /salikartta ticket link. The venue id is Johku's.
@@ -251,6 +268,13 @@ SITES = [
      "venues": [
          {"id": "haapamaki-haapamaki", "match": "haapamäen elokuvat",
           "name": "Haapamäen Elokuvat", "short": "Haapamäen Elokuvat", "city": "Haapamäki"},
+     ]},
+    # Moved from Nexxo when its endpoint began answering 404, read 2026-10-30. The place line
+    # reads "KINO MARILYN | SALI". The venue id is Nexxo's.
+    {"provider": "kinomarilyn", "base": "https://www.kinomarilyn.fi", "label": "Kino Marilyn",
+     "venues": [
+         {"id": "ma-loviisa", "match": "kino marilyn", "name": "Kino Marilyn",
+          "short": "Kino Marilyn", "city": "Loviisa"},
      ]},
 ]
 
@@ -282,11 +306,18 @@ ITEM_RE = re.compile(r'<div\s+class="(item(?:\s[^"]*)?)"([^>]*)>(.*?)'
                      r'(?=<div\s+class="item[\s"]|</div>\s*</div>\s*</div>|\Z)', re.S)
 ITEM_DATE_RE = re.compile(r"\bdate-(\d{1,2})\.(\d{1,2})\.(\d{4})\b")
 DATA_DATES_RE = re.compile(r'\bdata-dates="([^"]*)"')
+# Niagara (2026-10-21) moved to the data-dates item and its place class to this attribute.
+DATA_LOCATIONS_RE = re.compile(r'\bdata-locations="([^"]*)"')
 DATE_RE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")
 # Kotka: "KE 2.9. klo 20.00". Niagara: <div class="time"><span>16.15</span>.
-TIME_RE = re.compile(r'(?:klo\s*|class="time"[^>]*>\s*(?:<span[^>]*>\s*)?)(\d{1,2})[.:](\d{2})')
+# Leffabuumi (2026-11-14): <span class="show-time">19.30</span>.
+TIME_RE = re.compile(r'(?:klo\s*|class="(?:show-)?time"[^>]*>\s*(?:<span[^>]*>\s*)?)'
+                     r'(\d{1,2})[.:](\d{2})')
 # Trio 123 screenings read "TRIO 123 | SALI 1"; Kinopalatsi has no room at all.
-PLACE_RE = re.compile(r"<p>\s*([^<|]+?)\s*(?:\|\s*([^<]+?)\s*)?<br", re.S)
+PLACE_RE = re.compile(r"<p>([^<|]+)(?:\|([^<]+))?<br")
+# Leffabuumi (2026-11-14): `show-city` "Mikkeli" and `show-screen` "Kinolinna | VIP".
+SHOW_CITY_RE = re.compile(r'<span class="show-city"[^>]*>([^<]*)</span>')
+SHOW_SCREEN_RE = re.compile(r'<span class="show-screen"[^>]*>([^<]*)</span>')
 # Kotka: "Lippu 15,00€". Niagara: <div class="show-price"> 13,00€. Per screening on both;
 # eleven of Niagara's films carried two or three different prices on 2026-09-02.
 PRICE_RE = re.compile(r'(?:Lippu\s*|class="show-price"[^>]*>\s*)([\d,\.]+)')
@@ -308,16 +339,23 @@ def _price(raw):
 # Kotka: "Vapaat paikat 27/35". Niagara: "Paikkoja vapaana: 126/127". Read only to derive
 # soldOut; the counts themselves are not published (docs/archive/2026-09-pipeline.md,
 # "Cinema Niagara, Tampere").
-SEATS_RE = re.compile(r"(?:Vapaat paikat|Paikkoja vapaana):?\s*(\d+)\s*/\s*(\d+)")
+# Leffabuumi (2026-11-14): `Vapaana&nbsp;</span>23/31`.
+SEATS_RE = re.compile(r"(?:Vapaat paikat|Paikkoja vapaana|Vapaana(?:&nbsp;|\s|<[^>]+>)*)"
+                      r":?\s*(\d+)\s*/\s*(\d+)")
 BOOK_RE = re.compile(r'href="(/salikartta\?id=\d+)"')
 # Per-screening labels: Niagara's "Seniorikino" and "Q&amp;A", Kotka's "Erikoisnäytös".
 TAG_RE = re.compile(r'<span class="tag"[^>]*>(.*?)</span>', re.S)
-AGE_RE = re.compile(r"ikarajat/fi-(\d+|s)\.svg", re.I)
+# Kino Juha's "Päivänäytös 12€" (2026-11-03). The amount is dropped: `price` carries it.
+TAG_AMOUNT_RE = re.compile(r"\s*\d{1,3}(?:[.,]\d{1,2})?\s*\u20ac\s*$")
+# All ages is `fi-sallittu.svg` on 20 of the 22 hosts read 2026-10-22. None printed `fi-s.svg`.
+AGE_RE = re.compile(r"ikarajat/fi-(\d+|s|sallittu)\.svg", re.I)
 # Kotka: `Kesto:</span> 1 h 46 min`. Niagara: `Kesto </span> 1 h 48 min`, no colon.
 DUR_RE = re.compile(r"Kesto:?\s*</span>\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*min)?", re.I)
 LANGV_RE = re.compile(r"Kieli:?\s*</span>\s*([^<]+)", re.I)
 SUBS_RE = re.compile(r"Tekstitys:?\s*</span>\s*([^<]+)", re.I)
 POSTER_RE = re.compile(r'<img class="poster-img" src="([^"]+)"')
+# Star's film 2718 printed `/images/poster_placeholder.webp` (2026-11-03): no poster.
+POSTER_PLACEHOLDER_RE = re.compile(r"/poster_placeholder\.\w+$", re.I)
 GENRES_RE = re.compile(r'<span class="movie-genre">([^<]+)</span>')
 # Niagara lists its genres under a detail label that literally reads "genre".
 GENRES2_RE = re.compile(r'<span class="label">\s*genre\s*</span>\s*([^<]+)', re.I)
@@ -361,7 +399,8 @@ LANG_NAMES = {
     "ukraina": "UK", "arabia": "AR", "japani": "JA", "kiina": "ZH", "korea": "KO",
     "hindi": "HI", "turkki": "TR", "georgia": "KA", "tamili": "TA", "liettua": "LT",
     "malajalam": "ML", "persia": "FA", "heprea": "HE", "pa\u0161tu": "PS", "kreikka": "EL",
-    "nepali": "NE", "romania": "RO", "jiddi\u0161": "YI",
+    "nepali": "NE", "romania": "RO", "jiddi\u0161": "YI", "telugu": "TE",
+    "indonesia": "ID",
 }
 LANG_WORD_RE = re.compile(r"[a-zåäö]+")
 
@@ -389,6 +428,7 @@ EN_NAMES = {
     "chinese": "ZH", "korean": "KO", "hindi": "HI", "turkish": "TR", "georgian": "KA",
     "tamil": "TA", "lithuanian": "LT", "malayalam": "ML", "persian": "FA", "hebrew": "HE",
     "pashto": "PS", "greek": "EL", "nepali": "NE", "romanian": "RO", "yiddish": "YI",
+    "telugu": "TE", "indonesian": "ID",
 }
 STRICT_SPLIT_RE = re.compile(r"\s*(?:,|/|\bja\b|\band\b)\s*", re.I)
 
@@ -524,6 +564,17 @@ def _place_class(cls):
                     if t != "item" and not t.startswith(("date-", "name-")))
 
 
+def _place_attr(attrs):
+    """`data-locations="[&quot;tampere&quot;]"` -> "tampere". A list of any other length
+    names no one place and gives ""."""
+    m = DATA_LOCATIONS_RE.search(attrs)
+    try:
+        places = json.loads(html_mod.unescape(m.group(1))) if m else []
+    except ValueError:
+        places = []
+    return places[0] if len(places) == 1 and isinstance(places[0], str) else ""
+
+
 def house_facts_cut(paras):
     """The paragraphs before K-Kino's facts block. Its six film pages, read 2026-10-04, end
     the description with a "Tiedot" heading, "Kesto: ...", "Ikäraja: ...", then ticket
@@ -548,13 +599,14 @@ def parse_movie(page, site, movie_url):
     rating = ""
     if age:
         a = age.group(1).lower()
-        rating = "S" if a == "s" else f"K-{a}"
+        rating = "S" if a in ("s", "sallittu") else f"K-{a}"
     dur = DUR_RE.search(page)
     minutes = ""
     if dur and (dur.group(1) or dur.group(2)):
         minutes = str(int(dur.group(1) or 0) * 60 + int(dur.group(2) or 0))
     poster = POSTER_RE.search(page)
-    img = poster.group(1).split("?")[0] if poster else ""
+    img = poster.group(1).split("?")[0] if poster and site.get("posters", True) else ""
+    img = "" if POSTER_PLACEHOLDER_RE.search(img) else img
     lang = _lang(page, no_subs=site["provider"] not in NO_SUBS_UNREAD)
     genre_hits = GENRES_RE.findall(page)
     if not genre_hits:
@@ -568,7 +620,7 @@ def parse_movie(page, site, movie_url):
     paras = [t for t in house_facts_cut(paras) if not is_note(t)]
     syn = AGE_BOILER_RE.sub("", " ".join(paras))
 
-    out, skipped = [], 0
+    out, skipped, missed = [], 0, []    # missed: (unread kind, source context)
     for m in ITEM_RE.finditer(page):
         cls, attrs, block = m.group(1), m.group(2), m.group(3)
         dm = ITEM_DATE_RE.search(cls)
@@ -579,24 +631,35 @@ def parse_movie(page, site, movie_url):
                 continue                     # no date: not a screening
             if len(dates) != 1:
                 skipped += 1
+                missed.append(("date",
+                               f"{title}: data-dates {html_mod.unescape(listed.group(1))}"))
                 continue
             dm = DATE_RE.search(html_mod.unescape(listed.group(1)))
         d, mo, y = int(dm.group(1)), int(dm.group(2)), int(dm.group(3))
         tm = TIME_RE.search(block)
         if not tm:
             skipped += 1
+            missed.append(("row", f"{title} {d}.{mo}.{y}: {_txt(block)}"))
             continue
         place = PLACE_RE.search(block)
-        # Niagara prints no place line; its item carries the place as a class instead
-        # ("item tampere date-..."), and `match` runs against that.
-        theatre = _txt(place.group(1)) if place else _place_class(cls)
-        room = _txt(place.group(2)) if (place and place.group(2)) else ""
+        # Niagara prints no place line; its item carries the place in `data-locations`
+        # (2026-10-21) or, before that, as a class ("item tampere date-..."), and `match`
+        # runs against that.
+        city, screen = SHOW_CITY_RE.search(block), SHOW_SCREEN_RE.search(block)
+        if not place and screen:
+            theatre, room = _txt(city.group(1)) if city else _place_attr(attrs), _txt(screen.group(1))
+        else:
+            theatre = _txt(place.group(1)) if place else (_place_attr(attrs) or _place_class(cls))
+            room = _txt(place.group(2)) if (place and place.group(2)) else ""
+        declared = DATA_LOCATIONS_RE.search(attrs) if not theatre else None
         price = PRICE_RE.search(block)
         seats = SEATS_RE.search(block)
         book = BOOK_RE.search(block)
-        tags = [_txt(t) for t in TAG_RE.findall(block)]
+        tags = [TAG_AMOUNT_RE.sub("", _txt(t)) for t in TAG_RE.findall(block)]
         out.append({
             "theatre_raw": theatre, "aud": room,
+            "unplaced": (f"data-locations {html_mod.unescape(declared.group(1))}"
+                         if declared else ""),
             "start": datetime.datetime(y, mo, d, int(tm.group(1)), int(tm.group(2)),
                                        tzinfo=FI).isoformat(),
             "price": _price(price.group(1)) if price else "",
@@ -614,7 +677,7 @@ def parse_movie(page, site, movie_url):
     return out, {"title": strip_version_suffix(title, stated), "rating": rating,
                  "len": minutes, "img": img,
                  "lang": lang, "genres": genres, "syn": syn, "paras": paras,
-                 "skipped": skipped}
+                 "skipped": skipped, "unread": missed}
 
 
 def _film_container(listing):
@@ -778,11 +841,13 @@ def fetch_site(site, sleep=1.2):
 
     per_venue = {v["id"]: [] for v in site["venues"]}
     seen_shows = set()
-    unclaimed = {}        # place text -> rows, named in the log below
+    unclaimed = {}        # place text -> titles of its rows, named in the log below
     # Emptiness is confirmed only for a read with nothing unexplained: every film page
     # fetched and producing rows, every screening row taken by a registered venue. Any
     # miss clears it.
     complete = True
+    unreadable = []       # film pages whose screening blocks all lacked a readable time
+    itemless = []         # film pages with no screening block at all
     for path, mid in budget_or_raise(movies, site['provider']):
         try:
             page = get(site["base"] + path)
@@ -795,7 +860,10 @@ def fetch_site(site, sleep=1.2):
                                f"its screenings are on that page, so no venue of this "
                                f"site publishes a partial schedule") from e
         rows, meta = parse_movie(page, site, path)
+        for kind, item in meta["unread"]:
+            unread(kind, item)
         if rows and not meta["title"]:
+            unread("row", f"movie {mid} {path}: {len(rows)} row(s) and no title")
             # The H1 moved: every row of this film would go out titled "?". Dropped and
             # counted, and the read confirms no venue empty, so a site whose every film
             # went this way has no live venue and fails.
@@ -815,6 +883,10 @@ def fetch_site(site, sleep=1.2):
                   f"({meta['skipped']} block(s) without a readable time); "
                   f"no venue of this site can be called empty")
             complete = False
+            (unreadable if meta["skipped"] else itemless).append(mid)
+        elif meta["skipped"]:
+            print(f"[{site['provider']}] movie {mid} ({meta['title']}): {meta['skipped']} "
+                  f"screening block(s) with no single date or no readable time, not published")
         for r in rows:
             # One public screening, one show, whatever the markup repeats. The ticket id
             # is the key. A row without one is keyed on the film, its start, the place
@@ -837,7 +909,9 @@ def fetch_site(site, sleep=1.2):
                 # cinema withholds every empty confirmation on the site, and the venue
                 # reads "not updated" again. It keeps its real data while it does.
                 complete = False
-                unclaimed[r["theatre_raw"]] = unclaimed.get(r["theatre_raw"], 0) + 1
+                unclaimed.setdefault(r["theatre_raw"] or r["unplaced"], []).append(meta["title"])
+                unread("place", f"{r['theatre_raw'] or r['unplaced'] or '(none)'}: "
+                                f"{meta['title']}")
                 continue
             # Recorded only once a registered venue took the row, so a malformed copy
             # that matched nothing cannot suppress the valid copy that follows it.
@@ -871,8 +945,19 @@ def fetch_site(site, sleep=1.2):
     # goes on reading "not updated" and nothing says which place did it.
     if unclaimed:
         print(f"[{site['provider']}] no registered venue claims "
-              + ", ".join(f"{p!r} ({n} row(s))" for p, n in sorted(unclaimed.items()))
+              + ", ".join(f"{p!r} ({len(t)} row(s): {', '.join(dict.fromkeys(t))})"
+                          for p, t in sorted(unclaimed.items()))
               + "; no venue of this site is confirmed empty on this read")
+    # Screenings exist and none could be read: the template moved, which fails the site
+    # rather than passing as an empty programme (Leffabuumi, 2026-11-14). Listed films whose
+    # pages carry no screening block at all are unread listed films, which fail too.
+    if unreadable and not any(per_venue.values()):
+        raise RuntimeError(f"{site['provider']}: {len(unreadable)} film page(s) list screening "
+                           f"blocks and none has a readable time; the template moved")
+    if itemless and not any(per_venue.values()):
+        raise RuntimeError(f"{site['provider']}: the listing names {len(movies)} film(s) and "
+                           f"{len(itemless)} film page(s) carry no screening block; listed "
+                           f"films that read as nothing are a moved template")
     for k in per_venue:
         per_venue[k].sort(key=lambda s: s["start"])
     # A venue with rows is reported. A venue without rows is reported, empty, only when
