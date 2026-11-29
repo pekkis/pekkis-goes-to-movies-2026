@@ -26,6 +26,10 @@ it.each([
   ["JP", "ja"],
   ["DK", "da"],
   ["IW", "he"],
+  // Korea's code, though "kr" is also Kanuri's: BioRex's "Hope" (2026-11-29).
+  ["KR", "ko"],
+  // Indonesian's withdrawn code: Kino Aurora's The Act of Killing (2026-11-29).
+  ["in", "id"],
   ["xx", undefined],
   ["ov", undefined],
 ])("normalizeLang(%s) = %s", (input, expected) => {
