@@ -7,7 +7,7 @@ import { GILDA_SITES } from "../../src/providers/gilda/sites.ts";
 import { JOHKU_SITES } from "../../src/providers/johku/sites.ts";
 import { KINOLA_SITES } from "../../src/providers/kinola/sites.ts";
 import { NEXXO_SITES, NexxoSite } from "../../src/providers/nexxo/sites.ts";
-import { ADAPTERS, selectAdapters } from "../../src/providers/registry.ts";
+import { ADAPTERS, pausedReason, selectAdapters } from "../../src/providers/registry.ts";
 import { defineSites } from "../../src/providers/sites.ts";
 import { loadFixture } from "../fixtures.ts";
 
@@ -90,10 +90,7 @@ describe("site configs", () => {
     ]);
   });
 
-  it("selects every eTiketti site by platform", () => {
-    expect(selectAdapters(["etiketti"])?.map((a) => a.id)).toEqual(
-      ETIKETTI_SITES.map((s) => s.provider),
-    );
+  it("keeps every eTiketti site configured while the platform is paused (2026-11-30)", () => {
     expect(ETIKETTI_SITES).toHaveLength(23);
   });
 
@@ -130,5 +127,15 @@ describe("restrictToVenues", () => {
   it("matches source ids too, and is a no-op without a filter", () => {
     expect(restrictToVenues(batch, ["2:petajavesi"]).venues).toHaveLength(1);
     expect(restrictToVenues(batch, undefined)).toBe(batch);
+  });
+});
+
+describe("paused platforms (2026-11-30)", () => {
+  it("does not pull eTiketti, whose owner asked us not to read its pages, and says why", () => {
+    expect(ADAPTERS.filter((a) => a.platform === "etiketti")).toEqual([]);
+    expect(selectAdapters(["etiketti"])).toBeUndefined();
+    expect(pausedReason(["savonkinot"])).toMatch(/eTiketti/);
+    expect(pausedReason(["etiketti"])).toMatch(/eTiketti/);
+    expect(pausedReason(["finnkino"])).toBeUndefined();
   });
 });

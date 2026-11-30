@@ -787,7 +787,20 @@ const reginaAdapter = (site: ReginaSite): Adapter => ({
   },
 });
 
-export const ADAPTERS: Adapter[] = [
+/**
+ * Platforms whose owner asked us not to read their pages: not pulled, their code and site
+ * config kept for when an agreed source replaces the pages. Provider and venue ids stay, so
+ * the history continues from where it stopped. Their last screenings are left as they are.
+ */
+export const PAUSED_PLATFORMS: Partial<Record<Adapter["platform"], string>> = {
+  etiketti:
+    "eTiketti asked on 2026-11-30 that its pages not be read automatically; it offers an API " +
+    "by written agreement, which is being discussed.",
+};
+
+const isPaused = (a: Adapter) => Object.hasOwn(PAUSED_PLATFORMS, a.platform);
+
+const ALL_ADAPTERS: Adapter[] = [
   ...MYCLOUDCINEMA_SITES.map(myCloudCinemaAdapter),
   ...GILDA_SITES.map(gildaAdapter),
   ...TMB_SITES.map(tmbAdapter),
@@ -852,6 +865,16 @@ export const ADAPTERS: Adapter[] = [
   ...KINOLA_SITES.map(kinolaAdapter),
   ...JOHKU_SITES.map(johkuAdapter),
 ];
+
+/** The adapters a pull runs: every one but the paused platforms'. */
+export const ADAPTERS: Adapter[] = ALL_ADAPTERS.filter((a) => !isPaused(a));
+
+/** Why a `--provider` value names a paused adapter or platform; undefined when none does. */
+export const pausedReason = (names: readonly string[]): string | undefined =>
+  ALL_ADAPTERS.filter(isPaused)
+    .filter((a) => names.includes(a.id) || names.includes(a.platform))
+    .map((a) => PAUSED_PLATFORMS[a.platform])
+    .find(Boolean);
 
 /** Resolves `--provider` values: an adapter id (`kinoaurora`) or a platform (`nexxo`). */
 export const selectAdapters = (names: string[] | undefined): Adapter[] | undefined => {

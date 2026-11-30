@@ -1033,6 +1033,8 @@ Set up on 2026-10-10. Code: `packages/fetcher/src/ratings/omdb.ts`, run by `pnpm
 
 ## eTiketti (server-rendered HTML)
 
+**Paused since 2026-11-30 [V].** From 2026-11-25 eTiketti's Cloudflare refused all automated traffic (13 of our 23 sites; the challenge keys on the client's TLS handshake, measured 2026-11-29). Asked, eTiketti answered that scraping is not the way to read its systems and that it offers an API under a written agreement (purpose, attribution, purchase links to the cinemas), and asked us not to get around the block. We do not, and since 2026-11-30 none of its sites is read, not even those Cloudflare still let through: the platform is in `PAUSED_PLATFORMS` in the registry, and `pnpm pull --provider etiketti` says why. The code, the site config and the provider and venue ids are kept, so an agreed API can replace `fetch.ts` (and `parse.ts` as needed) and the history continues. The screenings already ingested are left as they are and pass with their dates.
+
 Profiled on 2026-10-10 against all 21 sites (listing + 2 film pages each). **Kino Marilyn** (Loviisa) joined on 2026-10-25, moved from Nexxo: its Nexxo API answered 404 and the front page ran on eTiketti [V]. The same provider id and venue slug keep the venue's history. Adapter: `packages/fetcher/src/providers/etiketti/`, sites in `sites.ts`. Origin: Leffavuoro's `scripts/providers/etiketti.py`, re-verified.
 
 ### Pages [V]
