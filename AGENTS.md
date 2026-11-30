@@ -17,7 +17,7 @@ It is part of the user-centered design course at JAMK. License: **AGPL-3.0-or-la
 
 - **Data:** 167 venues in 119 cities from 108 providers on fifty source types:
   - one chain: Finnkino (Vista OCAPI), and Vista's open public web services (Korjaamo Kino, Riviera Kallio and Punavuori, Bio-Kaari);
-  - six multi-site platforms: MyCloudCinema (BioRex, Cine Mäntsälä, and Gilda through its own WordPress facade), Nexxo, eTiketti, Kinola, Johku, and The Events Calendar for WordPress (Ritz Vaasa, Tähti Kino Muhos);
+  - six multi-site platforms: MyCloudCinema (BioRex, Cine Mäntsälä, and Gilda through its own WordPress facade), Nexxo, eTiketti (**paused** since 2026-11-30: its owner asked that its pages not be read, and offers an API by written agreement, being discussed; 23 providers, code and ids kept, `PAUSED_PLATFORMS` in the registry), Kinola, Johku, and The Events Calendar for WordPress (Ritz Vaasa, Tähti Kino Muhos);
   - the open Linked Events APIs of Helsinki and Espoo (Kino Helios in Malmitalo, Kino Kuutamo and HopeaCine in Kanneltalo and Vuotalo, Kannusali);
   - the My Calendar WordPress plugin's REST route (Pyhäsalmen VPK);
   - a town's Localhub event calendar (Kino Akustiikka, Ylivieska);

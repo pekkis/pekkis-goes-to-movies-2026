@@ -18,7 +18,7 @@ import { resolveSeries } from "../series/registry.ts";
 import { paintFor } from "../lib/paint.ts";
 import { batchReport, failureReport, progressReport, summaryReport, tookReport } from "./report.ts";
 import PQueue from "p-queue";
-import { ADAPTERS, selectAdapters, type Adapter } from "../providers/registry.ts";
+import { ADAPTERS, pausedReason, selectAdapters, type Adapter } from "../providers/registry.ts";
 
 // Each stream is coloured only when it is a terminal.
 const paintOut = paintFor(process.stdout);
@@ -61,6 +61,11 @@ if (values.help) {
 const env = loadEnv();
 requireTmdbKey(env);
 
+const paused = values.provider && pausedReason(values.provider);
+if (paused) {
+  console.error(`Paused: ${paused}`);
+  process.exit(1);
+}
 const selected = selectAdapters(values.provider);
 const from = values.from ?? helsinkiToday();
 const days = Number(values.days);
