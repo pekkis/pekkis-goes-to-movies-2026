@@ -10,12 +10,8 @@
     "./geo": "./src/geo.ts",
     "./time": "./src/time.ts"
   },
-  "scripts": {
-    "typecheck": "tsc",
-    "test": "vitest run"
-  },
   "dependencies": {
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=26"
