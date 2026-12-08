@@ -72,4 +72,15 @@ describe("parseKinoVisio", () => {
     expect(result.warnings.map((w) => w.code)).toEqual(["invalid-row"]);
     expect(isIncomplete(result)).toBe(true);
   });
+
+  it('skips a day\'s "Ei esityksiä" (no shows) without a warning (2026-12-08)', () => {
+    const html = HTML.replace(
+      "</body>",
+      "<p><strong>MAANANTAI 2.11.</strong><br />Ei esityksiä</p></body>",
+    );
+    expect(html).not.toBe(HTML);
+    const result = parseKinoVisio(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    expect(result.screenings).toHaveLength(batch.screenings.length);
+  });
 });

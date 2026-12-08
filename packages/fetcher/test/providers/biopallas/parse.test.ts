@@ -114,4 +114,19 @@ describe("parseBioPallas", () => {
     expect(listing?.runtimeMinutes).toBeUndefined();
     expect(result.screenings.flatMap((s) => s.unmappedLabels)).toEqual([]);
   });
+
+  it("reads an original-language print with its subtitles (2026-12-07)", () => {
+    const html = HTML.replace(
+      "<p>1h 52min -K12-</p>",
+      "<p>1h 52min -K12-</p><p>Original language with subtitles FI/SV</p>",
+    );
+    const result = parseBioPallas(snapshot({ html }), SITE);
+    expect(
+      result.screenings.find((s) => s.sourceId === "kerro-kaikille-202610131400"),
+    ).toMatchObject({
+      dubbed: false,
+      subtitles: { kind: "languages", languages: ["fi", "sv"] },
+      unmappedLabels: [],
+    });
+  });
 });

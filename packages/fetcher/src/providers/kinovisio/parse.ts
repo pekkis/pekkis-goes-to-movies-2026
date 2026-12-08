@@ -34,6 +34,8 @@ const WEEKDAYS = [
 const DAY = new RegExp(`^(${WEEKDAYS.join("|")})\\s+(\\d{1,2})\\.(\\d{1,2})\\.?$`, "i");
 /** "18:00 Late Lammas-elokuva: hämäräpuuhissa (7) – ensi-ilta!" */
 const ROW = /^(\d{1,2})[:.](\d{2})\s+(.+)$/;
+/** A day without shows: "Ei esityksiä" (2026-12-08). */
+const NO_SHOWS = /^ei (?:esityksiä|näytöksiä)\.?$/i;
 /** The title, the age limit in parentheses, then notes. */
 const FILM = /^(.+?)\s*\((S|K?-?\d{1,2})\)\s*(.*)$/i;
 /** Stands in for <br> while the paragraph's text is read. */
@@ -82,7 +84,7 @@ export const parseKinoVisio = (raw: KinoVisioRawSnapshot, site: KinoVisioSite): 
     // The weekday is the only check on the year we infer.
     const fits =
       date && WEEKDAYS[Temporal.PlainDate.from(date).dayOfWeek - 1] === d[1]!.toLowerCase();
-    for (const line of lines) {
+    for (const line of lines.filter((l) => !NO_SHOWS.test(l))) {
       const row = line.match(ROW);
       const start =
         row &&

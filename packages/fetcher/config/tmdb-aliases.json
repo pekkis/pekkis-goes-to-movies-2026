@@ -1163,5 +1163,65 @@
     "tmdb": 1578318,
     "title": "JOULUPUKIN SALAINEN PAJA",
     "note": "Julenissens verksted (2026), NO; Kaarre states 82 min against 72-75 elsewhere, linked at about 30 other cinemas."
+  },
+  "kinoregina:film:1655668": {
+    "tmdb": 1563565,
+    "title": "PÄIVIEN LUMO",
+    "note": "Päivien lumo (2025, Karin Pennanen); 88 vs 87 min. Regina lists FI/DK/NO, TMDB only FI, so the country check failed."
+  },
+  "kinoregina:film:193420": {
+    "tmdb": 118487,
+    "title": "FOREST OF THE HANGED",
+    "note": "Pădurea spânzuraţilor (Liviu Ciulei, RO), English title Forest of the Hanged; Regina says 1964 and 154 min, TMDB 1965 (its Cannes premiere) and 165 min."
+  },
+  "kinoregina:film:1306370": {
+    "tmdb": 48848,
+    "title": "12 DICEMBRE",
+    "note": "12 dicembre (1972, IT, Bonfanti and Pasolini); exact title, year and country. TMDB's 42 min is wrong; the film runs about 104 min, as Regina's 103."
+  },
+  "kinoregina:film:118157": {
+    "tmdb": 11031,
+    "title": "HEI ME ROKATAAN!",
+    "note": "This Is Spinal Tap (1984, US), Finnish title \"Spinal Tap - hei me rokataan!\"; 84 vs 82 min."
+  },
+  "finnkino:film:HO00000595": {
+    "tmdb": 5548,
+    "title": "RoboCop",
+    "note": "RoboCop (1987, Paul Verhoeven) re-released; 104 vs 103 min (the 2014 remake runs 117)."
+  },
+  "finnkino:film:HO00000729": {
+    "tmdb": 1749531,
+    "title": "Nelli Rapp: Portti varjomaailmaan",
+    "note": "Nelly Rapp – porten till underjorden (2026, SE), the only Nelly Rapp film of its \"gate\" title; Finnish release in December. 84 vs 91 min on TMDB."
+  },
+  "biorex:film:1632": {
+    "tmdb": 1749531,
+    "title": "Nelli Rapp: Portti varjomaailmaan",
+    "note": "As finnkino:film:HO00000729."
+  },
+  "biograni:film:60": {
+    "tmdb": 1749531,
+    "title": "Nelli Rapp: Portti varjomaailmaan",
+    "note": "As finnkino:film:HO00000729."
+  },
+  "finnkino:film:HO00000683": {
+    "tmdb": 819126,
+    "title": "Muistojeni kahvila",
+    "note": "Le Café de mes Souvenirs (2021, FI/FR, Valto Baltzar); Finnkino's English title is the original; 105 min on both."
+  },
+  "kinovirta:film:618": {
+    "tmdb": 819126,
+    "title": "Muistojeni Kahvila",
+    "note": "As finnkino:film:HO00000683."
+  },
+  "kinovisio:film:ritari-siniparta": {
+    "tmdb": 30588,
+    "title": "Ritari Siniparta",
+    "note": "Monsieur Verdoux (1947, Charles Chaplin), Finnish title Ritari Siniparta; Kino Visio's film page names Chaplin and 2 h 4 min (TMDB 124 min). A film-club screening."
+  },
+  "cinemantsala:film:1058": {
+    "tmdb": 1702761,
+    "title": "Royal Ballet & Opera 2026/27: Pähkinänsärkijä",
+    "note": "Royal Ballet & Opera 2026/27: The Nutcracker; the season's title with the ballet's name in Finnish."
   }
 }

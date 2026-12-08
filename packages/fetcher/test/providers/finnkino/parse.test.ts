@@ -206,6 +206,21 @@ describe("parseFinnkino", () => {
     expect(parsed.unmappedLabels).toEqual([]);
   });
 
+  it('ignores "Erikois", a special screening with no further meaning (2026-12-07)', () => {
+    const raw = snapshot();
+    const response = raw.showtimes["fixture"] as {
+      showtimes: { id: string; attributeIds: string[] }[];
+      relatedData: { attributes: unknown[] };
+    };
+    response.relatedData.attributes.push({
+      id: "X2",
+      name: { text: "Erikoisnäytös" },
+      shortName: { text: "Erikois" },
+    });
+    response.showtimes.find((s) => s.id === "1004-5833")!.attributeIds.push("X2");
+    expect(show(parseFinnkino(raw), "1004-5833").unmappedLabels).toEqual([]);
+  });
+
   it("takes festival prefixes and a 4K marker off the title (Night Visions, 2026-11-08)", () => {
     const raw = snapshot();
     const response = raw.showtimes["fixture"] as {

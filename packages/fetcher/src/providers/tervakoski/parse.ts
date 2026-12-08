@@ -26,10 +26,11 @@ const DAY = /^([a-zäö]{5,})\s+(\d{1,2})\.(\d{1,2})\.?$/i;
 const ROW = /^Klo\s+(\d{1,2})[.:](\d{2})\s*[–-]\s*(.+)$/i;
 /**
  * The title closes with its rating: "Pirjo i Sverige (S),", or a note that it is not set
- * yet: "(Ikäraja ei viellä tiedossa)" (2026-10-31), which leaves the rating unknown.
+ * yet: "(Ikäraja ei viellä tiedossa)" (2026-10-31) or "(K?)" (2026-12-08), which leave the
+ * rating unknown.
  */
-const TITLE = /^(.+?)\s*\((S|K-?\d{1,2}|ikäraja ei vie?ll?ä tiedossa)\),?\s*(.*)$/i;
-const NOT_RATED = /^ikäraja/i;
+const TITLE = /^(.+?)\s*\((S|K-?\d{1,2}|K\?|ikäraja ei vie?ll?ä tiedossa)\),?\s*(.*)$/i;
+const NOT_RATED = /^(?:ikäraja|K\?)/i;
 /** "kesto 1 t 28 min", also "kesto, 1t 57 min" (2026-10-17). */
 const RUNTIME = /kesto,?\s+(\d+)\s*t(?:\s*(\d+)\s*min)?/i;
 const PRICE = /lippu\s+(\d{1,3}(?:[.,]\d{1,2})?)\s*€/i;

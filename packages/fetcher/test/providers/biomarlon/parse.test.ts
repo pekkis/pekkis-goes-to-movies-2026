@@ -89,4 +89,13 @@ describe("parseBioMarlon", () => {
     expect(result.warnings.map((w) => w.code)).toEqual(["invalid-row"]);
     expect(isIncomplete(result)).toBe(true);
   });
+
+  it('keeps a note between the date and the time: "ti 15.12. Jatsi-ilta 19:00" (2026-12-08)', () => {
+    const html = HTML.replace("to 15.10. 17:00", "to 15.10. Jatsi-ilta 17:00");
+    expect(html).not.toBe(HTML);
+    const result = parseBioMarlon(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    const evening = result.screenings.find((s) => s.startsAt === "2026-10-15T17:00:00+03:00");
+    expect(evening?.unmappedLabels).toContain("note:Jatsi-ilta");
+  });
 });

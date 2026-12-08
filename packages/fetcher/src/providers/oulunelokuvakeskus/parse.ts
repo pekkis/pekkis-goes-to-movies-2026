@@ -98,10 +98,10 @@ const premiereFacts = ($: CheerioAPI, prefixRules: typeof LABELS): FilmFacts => 
       facts.year = Number(origin[2]);
       facts.countries = origin[1]!.split(/\s*[—–,]\s*/).filter(Boolean);
     } else if (/\bmin\b|\bLiput\b/i.test(line) && facts.runtime === undefined) {
-      // "115 min • Ei tekstitystä • Liput 11 e"
+      // "115 min • Ei tekstitystä • Liput 11 e", or the price alone: "11 e" (2026-12-07)
       for (const part of line.split("•").map((s) => s.trim())) {
         const minutes = part.match(/^(\d{1,3})\s*min$/i);
-        const price = part.match(/^Liput\s+(\d{1,3}(?:[.,]\d{1,2})?)\s*e$/i);
+        const price = part.match(/^(?:Liput\s+)?(\d{1,3}(?:[.,]\d{1,2})?)\s*e$/i);
         if (minutes) {
           facts.runtime = Number(minutes[1]);
           continue;

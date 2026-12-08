@@ -1,5 +1,6 @@
 import {
   makeId,
+  type Lang,
   type FilmListing,
   type ProviderBatch,
   type Screening,
@@ -15,6 +16,7 @@ import {
   splitVersion,
   type Version,
 } from "../labels.ts";
+import { normalizeLang } from "../../lib/lang.ts";
 import { byStartThenId, finnishRating, plainText, slugify, toCents } from "../parsing.ts";
 import { providerOf, toVenue } from "../sites.ts";
 import type { BioPallasRawSnapshot } from "./fetch.ts";
@@ -25,6 +27,8 @@ const WEEKDAYS = ["MA", "TI", "KE", "TO", "PE", "LA", "SU"];
 const DATE = /^(Ma|Ti|Ke|To|Pe|La|Su)(?:\/[A-Za-zåäö]+)?\s+(\d{1,2})\.(\d{1,2})\.?$/i;
 const TIME = /^Klo\s+(\d{1,2})[.:](\d{2})$/i;
 /** "1h 52min -K12-", "1h 33min -K-16-", "1h 26min -S-" */
+/** "Original language with subtitles FI/SV" (2026-12-07). */
+const SUBTITLED = /^Original language with subtitles ([A-Z]{2}(?:\/[A-Z]{2})*)$/i;
 const FACTS = /^(?:(\d+)\s*h)?\s*(\d+)\s*min\s*-?(S|K-?\d{1,2})?-?$/i;
 
 /** Pure: the front page + site config -> normalized batch. */
@@ -69,7 +73,13 @@ export const parseBioPallas = (raw: BioPallasRawSnapshot, site: BioPallasSite): 
     const rawTitle = titleBlock[0] ?? "";
     // A line besides the title and the facts is the print's version: "På svenska".
     const versionLine = titleBlock.slice(1).find((l) => !FACTS.test(l));
-    const lineVersion: Version = versionLine ? splitVersion(`x (${versionLine})`).version : {};
+    const subtitled = versionLine?.match(SUBTITLED);
+    const subtitleLangs = subtitled?.[1]!.split("/").map(normalizeLang);
+    const lineVersion: Version = subtitled
+      ? { dubbed: false }
+      : versionLine
+        ? splitVersion(`x (${versionLine})`).version
+        : {};
     const date = nearestDate(Number(d[2]), Number(d[3]), raw.from);
     const weekday = date ? WEEKDAYS[Temporal.PlainDate.from(date).dayOfWeek - 1] : undefined;
     const start =
@@ -148,7 +158,10 @@ export const parseBioPallas = (raw: BioPallasRawSnapshot, site: BioPallasSite): 
       presentation: { projection: "digital", dimension: version.dimension ?? "2d", formats: [] },
       audio: version.audio ? [version.audio] : [],
       ...(version.dubbed !== undefined && { dubbed: version.dubbed }),
-      subtitles: { kind: "unknown" },
+      subtitles:
+        subtitleLangs && subtitleLangs.every((l): l is Lang => l !== undefined)
+          ? { kind: "languages", languages: subtitleLangs }
+          : { kind: "unknown" },
       tags: [...new Set([...(rule?.tags ?? []), ...(lineRule?.tags ?? [])])],
       series: [rule?.series, lineRule?.series].filter((s) => s !== undefined),
       availability: "unknown",

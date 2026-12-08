@@ -85,4 +85,13 @@ describe("parseOulunElokuvakeskus", () => {
     expect(result.warnings.map((w) => w.code)).toEqual(["invalid-row"]);
     expect(isIncomplete(result)).toBe(true);
   });
+
+  it('reads a price without "Liput": "128 min • 11 e" (2026-12-07)', () => {
+    const html = HTML.replace("128 min &bull; Liput 11 e", "128 min &bull; 11 e");
+    expect(html).not.toBe(HTML);
+    const result = parseOulunElokuvakeskus(snapshot({ html }), SITE);
+    expect(
+      result.screenings.find((s) => s.sourceId === "keltaiset-kirjeet-202610301800"),
+    ).toMatchObject({ price: { amountCents: 1100, currency: "EUR" }, unmappedLabels: [] });
+  });
 });
