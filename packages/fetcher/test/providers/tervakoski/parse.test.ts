@@ -94,4 +94,13 @@ describe("parseTervakoski", () => {
     expect(result.warnings.map((w) => w.code)).toEqual(["invalid-row"]);
     expect(isIncomplete(result)).toBe(true);
   });
+
+  it('reads "(K?)" as a rating not yet known (2026-12-08)', () => {
+    const html = HTML.replace("Pirjo i Sverige (S),", "Pirjo i Sverige (K?),");
+    expect(html).not.toBe(HTML);
+    const result = parseTervakoski(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    expect(result.listings.find((l) => l.title.fi === "Pirjo i Sverige")?.rating).toBeUndefined();
+    expect(result.screenings.flatMap((s) => s.unmappedLabels)).toEqual([]);
+  });
 });

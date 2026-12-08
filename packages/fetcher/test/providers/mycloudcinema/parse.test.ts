@@ -10,6 +10,7 @@ import {
 import type { MyCloudCinemaRawSnapshot } from "../../../src/providers/mycloudcinema/raw.ts";
 import { MYCLOUDCINEMA_SITES } from "../../../src/providers/mycloudcinema/sites.ts";
 import { windows } from "../../../src/providers/mycloudcinema/fetch.ts";
+import { findSeries } from "../../../src/series/registry.ts";
 import { loadFixture } from "../../fixtures.ts";
 
 const site = (provider: string) => MYCLOUDCINEMA_SITES.find((x) => x.provider === provider)!;
@@ -290,6 +291,8 @@ describe("field parsers", () => {
     // A known one-word label among the tokens (BioRex, 2026-11-10).
     ["RE-RELEASE", [], []],
     ["FI RE-RELEASE ATMOS", ["atmos"], []],
+    // The dimension, which version_3d states too (Cine Mäntsälä, 2026-12-07).
+    ["3D", [], []],
   ])("parseTitleExtension(%s)", (input, formats, unmapped) => {
     expect(parseTitleExtension(input)).toEqual({
       formats,
@@ -297,6 +300,17 @@ describe("field parsers", () => {
       series: [],
       event: false,
       unmapped,
+    });
+  });
+
+  it("reads a knitting screening as the Neulekino strand (Cine Mäntsälä, 2026-12-07)", () => {
+    expect(findSeries("Neulontanäytös")).toBe("neulekino");
+    expect(parseTitleExtension("Neulontanäytös!")).toEqual({
+      formats: [],
+      tags: [],
+      series: ["Neulontanäytös"],
+      event: false,
+      unmapped: [],
     });
   });
 
@@ -349,7 +363,7 @@ describe("field parsers", () => {
     });
     expect(parseTitleExtension("Cine Matinea-näytös 3D", mantsala.titleExtensions)).toMatchObject({
       series: ["Cine Matinea"],
-      unmapped: ["title_extension:3D"],
+      unmapped: [],
     });
   });
 

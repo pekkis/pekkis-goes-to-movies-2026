@@ -115,6 +115,8 @@ export const parseTitleExtension = (
       formats.push("atmos");
     } else if (upper === "IMAX") {
       formats.push("imax");
+    } else if (upper === "3D" || upper === "2D") {
+      // `version_3d` says it already (Cine Mäntsälä's "3D", 2026-12-07).
     } else if (tokenRule) {
       tags.push(...(tokenRule.tags ?? []));
     } else if (!LANGUAGE_TOKENS.has(upper)) {

@@ -98,6 +98,10 @@ export const LABELS: Record<string, LabelRule> = {
   // "First time at the movies", for small children (Bio Marilyn, 2026-10-20).
   "EkaKertaLeffassa-näytös": { series: "EkaKertaLeffassa", tags: ["kids"] },
   EkaKertaLeffassa: { series: "EkaKertaLeffassa", tags: ["kids"] },
+  // Knitting screenings, the Neulekino strand by its alias (config/series.json): Cine
+  // Mäntsälä's "Neulontanäytös!" (2026-12-07), Bio Pallas's and Kino Hamina's lines.
+  Neulontanäytös: { series: "Neulontanäytös" },
+  Neulekino: { series: "Neulekino" },
   // Event cinema
   Ooppera: { tags: ["event-cinema"], event: true },
   Baletti: { tags: ["event-cinema"], event: true },

@@ -49,8 +49,13 @@ const TIME_LATER = /^\?|ilmoitetaan myöhemmin/i;
 
 type ShowTime = NonNullable<ReturnType<typeof helsinkiShowTime>>;
 
-/** A row's start times; "skip" for rows that are not (yet) screenings. */
-const rowStarts = (line: string, from: string): ShowTime[] | "skip" | "unreadable" => {
+type RowStarts = { starts: ShowTime[]; note?: string };
+
+/**
+ * A row's start times, and a note the label table knows ("KLO.18:00 ensi-ilta", 2026-12-08);
+ * "skip" for rows that are not (yet) screenings.
+ */
+const rowStarts = (line: string, from: string): RowStarts | "skip" | "unreadable" => {
   const m = line.match(ROW);
   const date = m ? nearestDate(Number(m[2]), Number(m[3]), from) : undefined;
   const fits = (d: string) =>
@@ -76,7 +81,8 @@ const rowStarts = (line: string, from: string): ShowTime[] | "skip" | "unreadabl
   if (note && OTHER_NOTE.test(note)) {
     return "skip";
   }
-  if (note && !FILM_NOTE.test(note)) {
+  const known = note && !FILM_NOTE.test(note) ? findLabel(note, LABELS) : undefined;
+  if (note && !FILM_NOTE.test(note) && !known) {
     return "unreadable";
   }
   const starts = t[1]!.split(/\s*(?:&|,|ja)\s*/i).map((time) => {
@@ -89,7 +95,9 @@ const rowStarts = (line: string, from: string): ShowTime[] | "skip" | "unreadabl
       minute: minute!,
     });
   });
-  return starts.every(Boolean) ? (starts as ShowTime[]) : "unreadable";
+  return starts.every(Boolean)
+    ? { starts: starts as ShowTime[], ...(known && { note }) }
+    : "unreadable";
 };
 /** Starts like a screening row: anything else after the heading is a note ("PERUTTU!"). */
 const ROWISH = /^(MA|TI|KE|TO|PE|LA|SU)\s+\d/i;
@@ -178,7 +186,7 @@ export const parsePajakkakino = (
       .filter((l) => !l.startsWith(STRUCK) && ROWISH.test(l))
       .flatMap((l) => {
         const starts = rowStarts(l, raw.from);
-        return typeof starts === "string" ? [] : starts.map((st) => st.startsAt);
+        return typeof starts === "string" ? [] : starts.starts.map((st) => st.startsAt);
       })
       .toSorted()
       .at(-1);
@@ -204,7 +212,9 @@ export const parsePajakkakino = (
         unreadable += 1;
         continue;
       }
-      for (const start of starts) {
+      const rowRule = starts.note ? findLabel(starts.note, LABELS) : undefined;
+      const rowLabels: RawLabel[] = starts.note ? [{ source: "row.note", text: starts.note }] : [];
+      for (const start of starts.starts) {
         if (start.businessDate < window.from || start.businessDate > window.to) {
           continue;
         }
@@ -242,6 +252,7 @@ export const parsePajakkakino = (
           subtitles,
           tags: [
             ...(rule?.tags ?? []),
+            ...(rowRule?.tags ?? []),
             ...(marksLast && start.startsAt === latest ? (["last-screening"] as const) : []),
           ],
           series: rule?.series ? [rule.series] : [],
@@ -249,7 +260,7 @@ export const parsePajakkakino = (
           // The film's post on the cinema's site, copied.
           ticketUrl: post.link.startsWith(`${site.base}/`) ? post.link : site.homepage,
           unmappedLabels: unmapped,
-          ...(labels.length > 0 && { labels }),
+          ...(labels.length + rowLabels.length > 0 && { labels: [...labels, ...rowLabels] }),
           fetchedAt: raw.fetchedAt,
         });
       }

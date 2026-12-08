@@ -105,6 +105,9 @@ const ENGLISH_NAMES: Record<string, Lang> = {
   nepali: "ne",
   bulgarian: "bg",
   faroese: "fo",
+  malayalam: "ml",
+  // Cinema Orion (2026-12-08).
+  kurdish: "ku",
 };
 
 /**
@@ -148,6 +151,9 @@ const OTHER_NAMES: Record<string, Lang> = {
   thai: "th",
   vietnam: "vi",
   indonesia: "id",
+  // Kino Kilta (2026-12-07).
+  malajalam: "ml",
+  kurdi: "ku",
 };
 
 /** "italialainen" -> "italia", "heprealainen" -> "heprea", "nepalilainen" -> "nepali". */

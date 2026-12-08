@@ -81,6 +81,17 @@ describe("parsePajakkakino", () => {
     expect(isIncomplete(result)).toBe(true);
   });
 
+  it('reads a known note after the time: "KLO.18:00 ensi-ilta" (2026-12-08)', () => {
+    const posts = POSTS().map((p) =>
+      JSON.parse(JSON.stringify(p).replace("SU 11.10. KLO 19:00", "SU 11.10. KLO.19:00 ensi-ilta")),
+    );
+    const result = parsePajakkakino(snapshot({ posts }), SITE);
+    expect(result.warnings).toEqual([]);
+    const premiere = result.screenings.find((s) => s.startsAt === "2026-10-11T19:00:00+03:00");
+    expect(premiere?.tags).toContain("premiere");
+    expect(premiere?.labels).toContainEqual({ source: "row.note", text: "ensi-ilta" });
+  });
+
   describe("Römppäviikot's rows", () => {
     // Pirjo's last row, rewritten the ways the film week's posts write theirs.
     const LAST = "MA 19.10. KLO 18:00";

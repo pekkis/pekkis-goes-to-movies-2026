@@ -115,6 +115,8 @@ const IGNORED = new Set([
   "Varaus20",
   // Tickets for logged-in loyalty members only (2026-11-13); the model has no field for it.
   "myFinnkino",
+  // "Erikoisnäytös" shortened (2026-12-07): the shared table gives it no meaning either.
+  "Erikois",
 ]);
 
 /** A label's tags from the shared table, when tagging is all the label does there. */

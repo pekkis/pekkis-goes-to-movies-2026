@@ -7,7 +7,13 @@ import {
 } from "@pgtm/model";
 import { dateWindow, helsinkiShowTime, nearestDate } from "@pgtm/model/time";
 import { load } from "cheerio";
-import { COMMON_TITLE_PREFIXES, splitTitlePrefix, splitVersion } from "../labels.ts";
+import {
+  COMMON_TITLE_PREFIXES,
+  findLabel,
+  LABELS,
+  splitTitlePrefix,
+  splitVersion,
+} from "../labels.ts";
 import {
   byStartThenId,
   eachStartTime,
@@ -21,9 +27,12 @@ import type { BioMarlonRawSnapshot } from "./fetch.ts";
 import type { BioMarlonSite } from "./sites.ts";
 
 const WEEKDAYS = ["ma", "ti", "ke", "to", "pe", "la", "su"];
-/** "pe 16.10. 19:00", "Ensi-ilta pe 16.10. 15:30". */
+/**
+ * "pe 16.10. 19:00", "Ensi-ilta pe 16.10. 15:30", and a note before the time: "ti 15.12.
+ * Jatsi-ilta 19:00" (a jazz duo before the film, 2026-12-08).
+ */
 const ROW =
-  /^(Ensi-ilta\s+)?(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.?\s+(\d{1,2})[.:](\d{2})$/i;
+  /^(Ensi-ilta\s+)?(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.?\s+(?:(\D.*?)\s+)?(\d{1,2})[.:](\d{2})$/i;
 /** A screening row without a time ("Ensi-ilta pe 23.10.", "Tulossa"): announced, not yet on. */
 const UNTIMED = /^(?:Ensi-ilta\s+)?(?:(?:ma|ti|ke|to|pe|la|su)\s+\d{1,2}\.\d{1,2}\.?|Tulossa)$/i;
 /** A heading that claims to be a showing: a weekday first, or a time. A prize draw is prose (2026-11-29). */
@@ -100,8 +109,8 @@ export const parseBioMarlon = (raw: BioMarlonRawSnapshot, site: BioMarlonSite): 
           year: Number(date.slice(0, 4)),
           month: Number(m[4]),
           day: Number(m[3]),
-          hour: Number(m[5]),
-          minute: Number(m[6]),
+          hour: Number(m[6]),
+          minute: Number(m[7]),
         });
       if (!rawTitle || !start) {
         unreadable += 1;
@@ -123,6 +132,8 @@ export const parseBioMarlon = (raw: BioMarlonRawSnapshot, site: BioMarlonSite): 
           kind: rule?.event ? "event" : "film",
         });
       }
+      const note = m[5];
+      const noteRule = note ? findLabel(note, LABELS) : undefined;
       const audio = version.audio ?? (dubbed ? "fi" : undefined);
       const sourceId = `${filmKey}-${start.startsAt.slice(0, 16).replace(/[-T:]/g, "")}`;
       const id = makeId(P, "show", sourceId);
@@ -140,13 +151,20 @@ export const parseBioMarlon = (raw: BioMarlonRawSnapshot, site: BioMarlonSite): 
           dubbed: version.dubbed ?? dubbed,
         }),
         subtitles: { kind: "unknown" },
-        tags: [...(m[1] ? (["premiere"] as const) : []), ...(rule?.tags ?? [])],
+        tags: [
+          ...new Set([
+            ...(m[1] ? (["premiere"] as const) : []),
+            ...(rule?.tags ?? []),
+            ...(noteRule?.tags ?? []),
+          ]),
+        ],
         series: rule?.series ? [rule.series] : [],
         availability: "unknown",
         ...(price !== undefined && { price: { amountCents: price, currency: "EUR" as const } }),
         // Tickets at the door: the programme page.
         ticketUrl: `${site.homepage}/`,
-        unmappedLabels: unmapped,
+        unmappedLabels: note && !noteRule ? [...unmapped, `note:${note}`] : unmapped,
+        ...(note && noteRule && { labels: [{ source: "row.note", text: note }] }),
         fetchedAt: raw.fetchedAt,
       });
     }

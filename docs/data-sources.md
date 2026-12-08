@@ -361,7 +361,7 @@ Probed 2026-10-14, four GETs. Adapter: `packages/fetcher/src/providers/tapiola/`
 
 - **A slug is a run, not a film:** `tony-4`, `tony-5` are separate posts with the same page. The film is therefore the title; a screening's id is its slug plus its start minute **[V]**.
 - **Run pages:** one GET per distinct title in the window (the first run's page; 16 at the first run), paced 1 s. Labelled boxes in `div.info-icons` **[V]**:
-  - the age limit as a class (`info-icon age-limit-K-16`);
+  - the age limit as a class (`info-icon age-limit-K-16`); `age-limit--` states none (2026-12-07 [V]);
   - "Elokuvan kesto 1h 49min";
   - "Kieli Englanti" (a Finnish language name, or "OV" for an original version, which leaves audio unknown);
   - "Tekstitys Suomi/Ruotsi"; no box means unknown, not "none".
@@ -780,7 +780,7 @@ Probed 2026-10-15, one GET. Adapter: `packages/fetcher/src/providers/localhub/`,
 Probed 2026-10-15, one GET. Adapter: `packages/fetcher/src/providers/biopallas/`. Origin: Leffavuoro's `scripts/providers/pallas.py`, re-verified.
 
 - **A Wix front page, server-rendered:** the rich-text blocks (`[data-testid=richTextElement]`), in document order, are the structure **[V]**:
-  - the title block: "Kerro kaikille", an optional version line ("På svenska", "Suomeksi"), "1h 52min -K12-"; the extra line can instead be a label or a registered series, before or after the facts: "Neulontanäytös" (then "Stikningvisning"), a knitting screening, is the `neulekino` series (2026-10-30) **[V]**; a line that is neither goes to `unmappedLabels` as `version:…`;
+  - the title block: "Kerro kaikille", an optional version line ("På svenska", "Suomeksi"), "1h 52min -K12-"; the extra line can instead be a label or a registered series, before or after the facts: "Neulontanäytös" (then "Stikningvisning"), a knitting screening, is the `neulekino` series (2026-10-30) **[V]**; "Original language with subtitles FI/SV" is an undubbed print with those subtitles (2026-12-07 [V]); a line that is neither goes to `unmappedLabels` as `version:…`;
   - the date-and-time block: "Ke/Ons 14.10" and "Klo 19.00" (bilingual weekday, Finnish first; no year, inferred and checked against the weekday);
   - the price block: "13€", or "12€ med kaffeserv./kahvitarjoilulla" (one amount is published; "22/25€" is not).
 
@@ -861,7 +861,7 @@ Probed 2026-10-15. Adapter: `packages/fetcher/src/providers/regina/`. Origin: Le
 - **A film post** [V]: a facts line ("Draama, jännitys I 1h 57min I 2.10.2026 I AUDIO englanti TEKSTIT suomi": genres, runtime, release date, audio and subtitles), the age image (`ikaraja_12.png`, from the distributors' press service), then "ESITYKSET:" and one row per screening ("PE 16.10. KLO 15:30", also "SU 18.10 KLO 18:00" and "PE 9.10 KLO.16:30"). No year: the nearest date whose weekday fits. Old posts stay up with past rows: "SU 20.9." in late October is last month, not next September (whose weekday wouldn't fit), so it is skipped, not counted as unreadable (`pastDateThisYear` in `@pgtm/model/time`, 2026-10-22 [V]).
 - **Cancelled screenings** are struck through (`<del>`) with "PERUTTU!" below; they are skipped, so ingest marks them removed [V].
 - **"VIIMEINEN NÄYTÖS"** stands between rows (2026-10-16 [V]), so its place says little; the post's latest screening, in or out of the window, is tagged `last-screening`.
-- **Römppäviikot** (Kuhmo's film week, 2026-10-16) [V]: posts titled "RÖMPPÄVIIKOT: …" (series "Römppäviikot"; a closing "(ELOKUVA + LUKUPIIRI)" is dropped too) write rows more freely: "TO 29.10. KLO 16:30 & 18:30" (two screenings), "MA 26.10. KLO 18:00 elokuva alkaa" (a screening), "MA 26.10. KLO 16:30 alkaen lukupiiri, …" (a reading circle: skipped), "TI 27.10." and "SU 1.11 KLO ? ilmoitetaan myöhemmin" (no time yet: skipped). Any other note after a time is still `invalid-row`.
+- **Römppäviikot** (Kuhmo's film week, 2026-10-16) [V]: posts titled "RÖMPPÄVIIKOT: …" (series "Römppäviikot"; a closing "(ELOKUVA + LUKUPIIRI)" is dropped too) write rows more freely: "TO 29.10. KLO 16:30 & 18:30" (two screenings), "MA 26.10. KLO 18:00 elokuva alkaa" (a screening), "MA 26.10. KLO 16:30 alkaen lukupiiri, …" (a reading circle: skipped), "TI 27.10." and "SU 1.11 KLO ? ilmoitetaan myöhemmin" (no time yet: skipped). A note the label table knows is kept as the row's label: "KE 16.12 KLO.18:00 ensi-ilta" is a premiere (2026-12-08 [V]). Any other note after a time is still `invalid-row`.
 - **Tickets** at the box office or reserved by phone, WhatsApp or the site's form (never requested): booking `reserve`. Prices depend on age and length, so none is published.
 - **Coordinates and address** from OSM (way 238296413, Rajakatu 56).
 
@@ -869,7 +869,7 @@ Probed 2026-10-15. Adapter: `packages/fetcher/src/providers/regina/`. Origin: Le
 
 - **Found** by the maintainer (biomarlon.fi), 2026-10-15; not in Leffavuoro.
 - **The front page** [V] is Elementor: one text block per film with the title in `h1` (linking to nytleffaan.fi, not used), one `h4` per screening ("pe 16.10. 19:00"; no year, the nearest date whose weekday fits) and a facts paragraph ("K-7/4 1 t 40 min 13 €": rating, runtime, price; "0 €" is free).
-- **Row variants** [V]: "Ensi-ilta pe 16.10. 15:30" is a premiere (`premiere` tag); a row without a time ("Ensi-ilta pe 23.10.", "Tulossa") is announced, not on; "(ke 21.10. 10:00 yksityisnäytös)" is private and skipped. "Suomea puhutaan!" below the facts marks a Finnish-dubbed print. Two times on one day, "pe 23.10. 16:00 ja 19:15" (2026-10-22 [V]), are two screenings (`eachStartTime`).
+- **Row variants** [V]: "Ensi-ilta pe 16.10. 15:30" is a premiere (`premiere` tag); a row without a time ("Ensi-ilta pe 23.10.", "Tulossa") is announced, not on; "(ke 21.10. 10:00 yksityisnäytös)" is private and skipped. "Suomea puhutaan!" below the facts marks a Finnish-dubbed print. Two times on one day, "pe 23.10. 16:00 ja 19:15" (2026-10-22 [V]), are two screenings (`eachStartTime`). A note between the date and the time, "ti 15.12. Jatsi-ilta 19:00" (a jazz duo before the film; 2026-12-08 [V]), is read through the label table, else kept in `unmappedLabels` as `note:…`.
 - **Tickets** at the door: booking `door`, links to the front page. The programme is published on Mondays, 1.5 weeks ahead.
 - **First run:** 17 screenings of 5 films, no warnings; a local documentary (not on TMDB) stays unmatched.
 - **Prose headings** (2026-11-29) **[V]**: an `h4` that neither starts with a weekday nor names a time ("Katsojien kesken arvotaan 2 kpl … juhlakirjaa!") is not a row and no warning.
@@ -898,6 +898,7 @@ Probed 2026-10-15. Adapter: `packages/fetcher/src/providers/regina/`. Origin: Le
 - **Tickets** at the door: booking `door`, links to the programme page.
 - **First run:** 4 screenings of 4 films (the page lists the current week), all matched.
 - **A slot announced later** (2026-11-29) **[V]**: "Klo 19.00 – TULOSSA!" has no film yet; it is skipped without a warning, like a private event.
+- **A rating not yet known** (2026-12-08) **[V]**: "Angry Birds -elokuva 3 (K?)", like "(Ikäraja ei viellä tiedossa)", leaves the rating unknown.
 
 ## Virtain Pirtti (Virrat)
 
@@ -993,6 +994,7 @@ The directory's entries also name data endpoints. Some are partner feeds built f
 
 - **Found** through elokuviin.com (2026-10-30); not in Leffavuoro. Run by Versova Puu ry, a youth-work association. The Sotkamo cinema (Salmelantie) closed on 22.3.2026 and the programme continues in Vuokatti (Kidekuja 2, opened 18.11.2025) [V]; OSM's "Kino Visio" is still the closed one, so the coordinates are the address geocoded.
 - **The front page** [V] (WordPress, Elementor) has the week as paragraphs, one per day: "PERJANTAI 30.10." in bold (no year, the weekday must fit), then lines split by `<br>` only (other whitespace in the markup is a space): "18:00 Late Lammas-elokuva: hämäräpuuhissa (7) – ensi-ilta!". The title runs to the age limit in parentheses; the notes after it are read through the shared label table ("ensi-ilta!", "viimeinen esitys!", "puhuttu suomeksi"), with the site's own "huom! ikäraja" and "toiseksi viimeinen näytös" meaning nothing. "LEFFAKLUBI:" is the cinema's film club (a strand).
+- **A day without shows** says "Ei esityksiä" (2026-12-08) **[V]**: skipped without a warning.
 - **Talks with filmmakers** are lines of their own ("KLAUS HÄRÖ – Keskustelu elokuvasta Ei koskaan yksin"): event listings tagged `guest`.
 - **No runtimes. Tickets** in the lobby, reservations by phone: booking `reserve`, links to the front page.
 - **First run:** 28 screenings of 19 films, no warnings.
@@ -1000,7 +1002,7 @@ The directory's entries also name data endpoints. Some are partner feeds built f
 ## Oulun Elokuvakeskus (Studio, Oulu)
 
 - **Found** again through elokuviin.com (2026-10-30). On 2026-10-15 the front page gave weekdays without dates; the programme page now lists a month with full dates.
-- **The programme page** [V] (`/oek/studio/ohjelma`): one table per show. A film's first show is a `table.premiere` with everything: a series heading if any ("KUUKAUDEN POHJOISMAINEN ELOKUVA", a registered series), "Director:", the title in bold, "(original title)", "Countries year", the cast, "115 min • Ei tekstitystä • Liput 11 e" (the notes through the label table), the age limit as an image's title ("Sallittu yli 16-vuotiaille", "Sallittu kaikenikäisille") and the **IMDb link**, so films match exactly. Later shows are `table.regular` with the title only, maybe a prefix ("MATINEANÄYTÖS: …", a cheaper daytime show for some groups; its group price is not read). A row without a date has the date above it (no year, the weekday must fit); closed days ("SULJETTU") and a festival's block that links its own site are not shows.
+- **The programme page** [V] (`/oek/studio/ohjelma`): one table per show. A film's first show is a `table.premiere` with everything: a series heading if any ("KUUKAUDEN POHJOISMAINEN ELOKUVA", a registered series), "Director:", the title in bold, "(original title)", "Countries year", the cast, "115 min • Ei tekstitystä • Liput 11 e" (the notes through the label table; the price also bare, "11 e", 2026-12-07 [V]), the age limit as an image's title ("Sallittu yli 16-vuotiaille", "Sallittu kaikenikäisille") and the **IMDb link**, so films match exactly. Later shows are `table.regular` with the title only, maybe a prefix ("MATINEANÄYTÖS: …", a cheaper daytime show for some groups; its group price is not read). A row without a date has the date above it (no year, the weekday must fit); closed days ("SULJETTU") and a festival's block that links its own site are not shows.
 - **A programme of short films** (several "Director: TITLE" lines under the title, "VISIONI SARDE 2026") is an event listing.
 - **Tickets** at Valve's box office and on Ticketmaster: booking `buy`, every show links Ticketmaster's venue page as the programme does.
 - **Address:** Kulttuuritalo Valve (Hallituskatu 7); OSM does not list Studio as a cinema, so Nominatim's point for Valve.

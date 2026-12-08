@@ -113,7 +113,8 @@ const detailsOf = (html: string): Details => {
     .toArray()
     .flatMap((el) => ($(el).attr("class") ?? "").match(/\bage-limit-(\S+)/)?.[1] ?? [])[0];
   const rating = age ? finnishRating(age.toUpperCase()) : undefined;
-  if (age && !rating) {
+  // "age-limit--": no rating given (2026-12-07).
+  if (age && age !== "-" && !rating) {
     unmapped.push(`rating:${age}`);
   }
   const duration = box("duration").match(DURATION);

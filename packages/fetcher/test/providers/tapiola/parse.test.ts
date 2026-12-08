@@ -120,4 +120,16 @@ describe("parseTapiola", () => {
     const result = parseTapiola(snapshot({ listing: "<html><body></body></html>" }), SITE);
     expect(result.warnings.map((w) => w.code)).toEqual(["invalid-response"]);
   });
+
+  it('reads "age-limit--" as no rating given (2026-12-07)', () => {
+    const page = fixture("tapiola-naytos-tony.html");
+    const unrated = page.replace("age-limit-K-16", "age-limit--");
+    expect(unrated).not.toBe(page);
+    const result = parseTapiola(
+      snapshot({ films: { ...snapshot().films, [`${RUN}/tony-4/`]: unrated } }),
+      SITE,
+    );
+    expect(result.listings.find((l) => l.title.fi === "Tony")?.rating).toBeUndefined();
+    expect(result.screenings.flatMap((s) => s.unmappedLabels)).toEqual([]);
+  });
 });
