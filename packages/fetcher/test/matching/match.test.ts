@@ -106,6 +106,26 @@ describe("matchListings", () => {
     expect(result.links.get("biorex:film:1")).toEqual({ filmId: "tmdb:10", method: "auto" });
   });
 
+  it("does not trust an IMDb id whose film runs clearly longer, nor let siblings follow it", async () => {
+    // Gilda's "Kana" (Pálfi's Hen, 96 min) carried the IMDb id of a 108-min horror "Hen"
+    // (2026-12-09); seven cinemas' 96-min "Kana" followed it as runtime siblings.
+    const { client } = fakeTmdb(
+      [details({ id: 1534155, title: "Hen", release_date: "2025-10-10", runtime: 108 })],
+      {},
+      { tt37534605: 1534155 },
+    );
+    const gilda = {
+      ...listing("1", "Kana", 96),
+      provider: "gilda",
+      id: "gilda:film:1",
+      imdbId: "tt37534605",
+    };
+    const finnkino = { ...listing("2", "Kana", 96), provider: "finnkino", id: "finnkino:film:2" };
+    const result = await matchListings([gilda, finnkino], client, {}, NOW);
+    expect(result.links.get("gilda:film:1")).toBeUndefined();
+    expect(result.links.get("finnkino:film:2")).toBeUndefined();
+  });
+
   it("matches an old film by its original title and year", async () => {
     // Finnish title unknown to TMDB; the original title and the listing's year are certain.
     const { client, calls } = fakeTmdb(
