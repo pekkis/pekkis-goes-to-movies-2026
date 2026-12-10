@@ -61,10 +61,19 @@ const siblingKey = titleKey;
 /** Cinemas that must link a title to one film before a listing without a runtime may follow. */
 const MIN_TITLE_ANCHORS = 3;
 /**
- * Minutes apart that make an unlinked same-titled listing a possibly different film. Wider
- * than a sibling's 3: small cinemas round (Bio Marlon's 100 for 106, 2026-11-29).
+ * Minutes apart that make an unlinked same-titled listing, or the film an IMDb id names, a
+ * possibly different film. Wider than a sibling's 3: small cinemas round (Bio Marlon's 100
+ * for 106, 2026-11-29).
  */
 const DIFFERENT_RUNTIME = 10;
+
+/** Both runtimes known and clearly apart: not the same film, whatever an id says. */
+const runtimesDiffer = (listing: FilmListing, film: MovieDetails) =>
+  listing.runtimeMinutes !== undefined &&
+  film.runtime !== null &&
+  film.runtime !== undefined &&
+  film.runtime > 0 &&
+  Math.abs(listing.runtimeMinutes - film.runtime) > DIFFERENT_RUNTIME;
 
 export const matchListings = async (
   listings: FilmListing[],
@@ -106,11 +115,14 @@ export const matchListings = async (
       continue;
     }
 
-    // The provider's IMDb id makes the match exact, when TMDB knows the film.
+    // The provider's IMDb id makes the match exact, when TMDB knows the film and the runtimes
+    // agree: Gilda's "Kana" (Pálfi's Hen, 96 min) carried the id of another "Hen", a 108-min
+    // horror film, and seven cinemas followed it as siblings (2026-12-09).
     if (listing.imdbId) {
       const tmdbId = await tmdb.findByImdb(listing.imdbId);
-      if (tmdbId !== undefined) {
-        links.set(listing.id, { filmId: keep(await tmdb.movie(tmdbId)), method: "imdb" });
+      const found = tmdbId === undefined ? undefined : await tmdb.movie(tmdbId);
+      if (found && !runtimesDiffer(listing, found)) {
+        links.set(listing.id, { filmId: keep(found), method: "imdb" });
         continue;
       }
     }

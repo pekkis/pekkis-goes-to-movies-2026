@@ -1223,5 +1223,10 @@
     "tmdb": 1702761,
     "title": "Royal Ballet & Opera 2026/27: Pähkinänsärkijä",
     "note": "Royal Ballet & Opera 2026/27: The Nutcracker; the season's title with the ballet's name in Finnish."
+  },
+  "gilda:film:1701": {
+    "tmdb": 1382513,
+    "title": "Kana",
+    "note": "György Pálfi's Κότα (Hen, 2026, DE/HU/GR), 96 min on both, as kinolaika's \"Kana\"; Cinema Orion and Kino Myyri give the original title \"Kota\". Gilda's IMDb id tt37534605 is another \"Hen\" (2025, ZA, horror, 108 min). Spotted by the maintainer 2026-12-09."
   }
 }
