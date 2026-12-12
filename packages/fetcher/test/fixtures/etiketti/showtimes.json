@@ -1,0 +1,1680 @@
+{
+  "data": [
+    {
+      "clientId": "kotkanleffat",
+      "showId": 57424,
+      "startsAt": "2026-12-12T13:45:00.000Z",
+      "endsAt": "2026-12-12T16:23:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 95,
+        "status": "available"
+      },
+      "price": {
+        "amount": 16,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://kotkanleffat.fi/salikartta?id=57424",
+      "movie": {
+        "movieId": 3203,
+        "slug": "lapin-sota",
+        "title": {
+          "fi": "Lapin sota",
+          "sv": null,
+          "en": null
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 158,
+        "releaseDate": "2026-10-23",
+        "ageRating": {
+          "name": {
+            "fi": "K-16",
+            "sv": "K-16",
+            "en": "K-16"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 1,
+            "name": {
+              "fi": "Draama",
+              "sv": "Drama",
+              "en": "Drama"
+            }
+          },
+          {
+            "genreId": 52,
+            "name": {
+              "fi": "Sota",
+              "sv": "Krig",
+              "en": "War"
+            }
+          }
+        ],
+        "spokenLanguages": [],
+        "externalIds": {
+          "maccsboxId": 4176,
+          "mediaServerId": 100004470,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "FI",
+          "name": {
+            "fi": "Suomi",
+            "sv": "Finska",
+            "en": "Finnish"
+          }
+        },
+        "subtitles": {
+          "code": "XX",
+          "name": {
+            "fi": "Ei tekstitystä",
+            "sv": "Ingen textning",
+            "en": "No subtitles"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 5,
+        "name": "TRIO 123",
+        "address": {
+          "street": "Kotkankatu 9",
+          "street2": null,
+          "postalCode": "48100",
+          "city": "Kotka"
+        }
+      },
+      "screen": {
+        "name": "TRIO 1",
+        "wheelchairAccessible": false
+      }
+    },
+    {
+      "clientId": "kotkanleffat",
+      "showId": 57421,
+      "startsAt": "2026-12-12T14:15:00.000Z",
+      "endsAt": "2026-12-12T16:53:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 231,
+        "status": "available"
+      },
+      "price": {
+        "amount": 16,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://kotkanleffat.fi/salikartta?id=57421",
+      "movie": {
+        "movieId": 3179,
+        "slug": "nalkapeli-elonkorjuun-sarastus",
+        "title": {
+          "fi": "Nälkäpeli: Elonkorjuun sarastus",
+          "sv": "The Hunger Games: Sunrise on the Reaping",
+          "en": "The Hunger Games: Sunrise on the Reaping"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 158,
+        "releaseDate": "2026-11-19",
+        "ageRating": {
+          "name": {
+            "fi": "K-12",
+            "sv": "K-12",
+            "en": "K-12"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 35,
+            "name": {
+              "fi": "Seikkailu",
+              "sv": "Äventyr",
+              "en": "Adventure"
+            }
+          },
+          {
+            "genreId": 13,
+            "name": {
+              "fi": "Toiminta",
+              "sv": "Action",
+              "en": "Action"
+            }
+          }
+        ],
+        "spokenLanguages": [
+          {
+            "code": "en",
+            "name": {
+              "fi": "englanti",
+              "sv": "engelska",
+              "en": "English"
+            }
+          }
+        ],
+        "externalIds": {
+          "maccsboxId": 4177,
+          "mediaServerId": 100004407,
+          "imdbId": null
+        },
+        "dimension": null,
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "FI-SE",
+          "name": {
+            "fi": "Suomi ja ruotsi",
+            "sv": "Finska och svenska",
+            "en": "Finnish and Swedish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Kinopalatsi",
+        "address": {
+          "street": "Keskuskatu 23",
+          "street2": null,
+          "postalCode": "48100",
+          "city": "Kotka"
+        }
+      },
+      "screen": {
+        "name": "Kinopalatsi",
+        "wheelchairAccessible": false
+      }
+    },
+    {
+      "clientId": "kotkanleffat",
+      "showId": 57441,
+      "startsAt": "2026-12-13T14:00:00.000Z",
+      "endsAt": "2026-12-13T15:46:00.000Z",
+      "tags": [
+        {
+          "name": {
+            "fi": "Viimeinen näytös",
+            "sv": "Sista föreställning",
+            "en": "Last screening"
+          }
+        }
+      ],
+      "availability": {
+        "available": 18,
+        "status": "available"
+      },
+      "price": {
+        "amount": 18,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://kotkanleffat.fi/salikartta?id=57441",
+      "movie": {
+        "movieId": 3266,
+        "slug": "uusin-painajainen-perheessa",
+        "title": {
+          "fi": "Uusin painajainen perheessä",
+          "sv": null,
+          "en": "Focker In-Law"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 106,
+        "releaseDate": "2026-11-27",
+        "ageRating": {
+          "name": {
+            "fi": "K-7",
+            "sv": "K-7",
+            "en": "K-7"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 2,
+            "name": {
+              "fi": "Komedia",
+              "sv": "Komedi",
+              "en": "Comedy"
+            }
+          }
+        ],
+        "spokenLanguages": [],
+        "externalIds": {
+          "maccsboxId": 4437,
+          "mediaServerId": 100004505,
+          "imdbId": "tt34966140"
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "FI-SE",
+          "name": {
+            "fi": "Suomi ja ruotsi",
+            "sv": "Finska och svenska",
+            "en": "Finnish and Swedish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 5,
+        "name": "TRIO 123",
+        "address": {
+          "street": "Kotkankatu 9",
+          "street2": null,
+          "postalCode": "48100",
+          "city": "Kotka"
+        }
+      },
+      "screen": {
+        "name": "VIP-SALI",
+        "wheelchairAccessible": false
+      }
+    },
+    {
+      "clientId": "kotkanleffat",
+      "showId": 57125,
+      "startsAt": "2026-12-16T16:30:00.000Z",
+      "endsAt": "2026-12-16T19:15:00.000Z",
+      "tags": [
+        {
+          "name": {
+            "fi": "Ensi-ilta",
+            "sv": "Premiär",
+            "en": "Premiere"
+          }
+        }
+      ],
+      "availability": {
+        "available": 136,
+        "status": "available"
+      },
+      "price": {
+        "amount": 18,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://kotkanleffat.fi/salikartta?id=57125",
+      "movie": {
+        "movieId": 3381,
+        "slug": "avengers-doomsday-3d",
+        "title": {
+          "fi": "Avengers: Doomsday 3D",
+          "sv": "Avengers: Doomsday",
+          "en": "Avengers: Doomsday"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 150,
+        "releaseDate": "2026-12-16",
+        "ageRating": {
+          "name": {
+            "fi": "K-12",
+            "sv": "K-12",
+            "en": "K-12"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 40,
+            "name": {
+              "fi": "Science fiction",
+              "sv": "Science fiction",
+              "en": "Science fiction"
+            }
+          },
+          {
+            "genreId": 13,
+            "name": {
+              "fi": "Toiminta",
+              "sv": "Action",
+              "en": "Action"
+            }
+          }
+        ],
+        "spokenLanguages": [
+          {
+            "code": "en",
+            "name": {
+              "fi": "englanti",
+              "sv": "engelska",
+              "en": "English"
+            }
+          }
+        ],
+        "externalIds": {
+          "maccsboxId": 4397,
+          "mediaServerId": 100004929,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "3D",
+          "name": {
+            "fi": "3D",
+            "sv": "3D",
+            "en": "3D"
+          }
+        },
+        "language": {
+          "code": "EN",
+          "name": {
+            "fi": "Englanti",
+            "sv": "Engelska",
+            "en": "English"
+          }
+        },
+        "subtitles": {
+          "code": "FI-SE",
+          "name": {
+            "fi": "Suomi ja ruotsi",
+            "sv": "Finska och svenska",
+            "en": "Finnish and Swedish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Kinopalatsi",
+        "address": {
+          "street": "Keskuskatu 23",
+          "street2": null,
+          "postalCode": "48100",
+          "city": "Kotka"
+        }
+      },
+      "screen": {
+        "name": "Kinopalatsi",
+        "wheelchairAccessible": false
+      }
+    },
+    {
+      "clientId": "kotkanleffat",
+      "showId": 57425,
+      "startsAt": "2026-12-12T16:45:00.000Z",
+      "endsAt": "2026-12-12T18:35:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 99,
+        "status": "available"
+      },
+      "price": {
+        "amount": 15,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://kotkanleffat.fi/salikartta?id=57425",
+      "movie": {
+        "movieId": 3318,
+        "slug": "violent-night-2",
+        "title": {
+          "fi": "Violent Night 2",
+          "sv": null,
+          "en": "Violent Night 2"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 110,
+        "releaseDate": "2026-12-04",
+        "ageRating": {
+          "name": {
+            "fi": "K-16",
+            "sv": "K-16",
+            "en": "K-16"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 2,
+            "name": {
+              "fi": "Komedia",
+              "sv": "Komedi",
+              "en": "Comedy"
+            }
+          },
+          {
+            "genreId": 58,
+            "name": {
+              "fi": "Toimintaelokuva",
+              "sv": "Actionfilm",
+              "en": "Action film"
+            }
+          }
+        ],
+        "spokenLanguages": [],
+        "externalIds": {
+          "maccsboxId": 4684,
+          "mediaServerId": 100004510,
+          "imdbId": "tt32432428"
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "FI-SE",
+          "name": {
+            "fi": "Suomi ja ruotsi",
+            "sv": "Finska och svenska",
+            "en": "Finnish and Swedish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 5,
+        "name": "TRIO 123",
+        "address": {
+          "street": "Kotkankatu 9",
+          "street2": null,
+          "postalCode": "48100",
+          "city": "Kotka"
+        }
+      },
+      "screen": {
+        "name": "TRIO 1",
+        "wheelchairAccessible": false
+      }
+    },
+    {
+      "clientId": "studio123",
+      "showId": 54539,
+      "startsAt": "2026-12-15T16:30:00.000Z",
+      "endsAt": "2026-12-15T18:30:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 125,
+        "status": "available"
+      },
+      "price": {
+        "amount": 25,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://studio123.fi/salikartta?id=54539",
+      "movie": {
+        "movieId": 3224,
+        "slug": "pahkinansarkija-hamburg-ballett-tshaikovski",
+        "title": {
+          "fi": "Pähkinänsärkijä (Hamburg ballett / Tshaikovski)",
+          "sv": null,
+          "en": null
+        },
+        "type": {
+          "typeId": 3,
+          "name": {
+            "fi": "Ooppera & Baletti",
+            "sv": "Opera & Balett",
+            "en": "Opera & Ballet"
+          }
+        },
+        "durationMinutes": 120,
+        "releaseDate": "2026-12-15",
+        "ageRating": {
+          "name": {
+            "fi": "Ei tiedossa",
+            "sv": "Inte känd",
+            "en": "Not known"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 39,
+            "name": {
+              "fi": "Baletti",
+              "sv": "Balett",
+              "en": "Ballet"
+            }
+          }
+        ],
+        "spokenLanguages": [],
+        "externalIds": {
+          "maccsboxId": null,
+          "mediaServerId": null,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "XX",
+          "name": {
+            "fi": "Ei tekstitystä",
+            "sv": "Ingen textning",
+            "en": "No subtitles"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Studio 123",
+        "address": {
+          "street": "Kuusankoskitalo",
+          "street2": "Kymenlaaksonkatu 1",
+          "postalCode": "45700",
+          "city": "Kuusankoski"
+        }
+      },
+      "screen": {
+        "name": "Studio 1",
+        "wheelchairAccessible": true
+      }
+    },
+    {
+      "clientId": "jpstudiot",
+      "showId": 55949,
+      "startsAt": "2026-12-16T18:00:00.000Z",
+      "endsAt": "2026-12-16T19:52:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 45,
+        "status": "available"
+      },
+      "price": {
+        "amount": 10.5,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://www.studiot123.com/salikartta?id=55949",
+      "movie": {
+        "movieId": 3358,
+        "slug": "ke-kino-berliinin-sankari",
+        "title": {
+          "fi": "Ke-Kino: Berliinin sankari",
+          "sv": null,
+          "en": "Der Held vom Bahnhof Friedrichstraße"
+        },
+        "type": {
+          "typeId": 6,
+          "name": {
+            "fi": "Ke-Kino",
+            "sv": null,
+            "en": null
+          }
+        },
+        "durationMinutes": 112,
+        "releaseDate": "2026-12-16",
+        "ageRating": {
+          "name": {
+            "fi": "K-7",
+            "sv": "K-7",
+            "en": "K-7"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 1,
+            "name": {
+              "fi": "Draama",
+              "sv": "Drama",
+              "en": "Drama"
+            }
+          },
+          {
+            "genreId": 2,
+            "name": {
+              "fi": "Komedia",
+              "sv": "Komedi",
+              "en": "Comedy"
+            }
+          }
+        ],
+        "spokenLanguages": [
+          {
+            "code": "de",
+            "name": {
+              "fi": "saksa",
+              "sv": "tyska",
+              "en": "German"
+            }
+          }
+        ],
+        "externalIds": {
+          "maccsboxId": 4526,
+          "mediaServerId": 100004996,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "FI-SE",
+          "name": {
+            "fi": "Suomi ja ruotsi",
+            "sv": "Finska och svenska",
+            "en": "Finnish and Swedish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Studio 123",
+        "address": {
+          "street": "Helsingintie 12",
+          "street2": null,
+          "postalCode": "04400",
+          "city": "Järvenpää"
+        }
+      },
+      "screen": {
+        "name": "Studio 3",
+        "wheelchairAccessible": true
+      }
+    },
+    {
+      "clientId": "niagara",
+      "showId": 54678,
+      "startsAt": "2026-12-13T10:30:00.000Z",
+      "endsAt": "2026-12-13T11:45:00.000Z",
+      "tags": [
+        {
+          "name": {
+            "fi": "Erikoisnäytös",
+            "sv": "Specialföreställning",
+            "en": "Special screening"
+          }
+        },
+        {
+          "name": {
+            "fi": "Tekijävierailu",
+            "sv": "Gäst av skapare",
+            "en": "Creator visit"
+          }
+        }
+      ],
+      "availability": {
+        "available": 114,
+        "status": "available"
+      },
+      "price": {
+        "amount": 13,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://www.cinemaniagara.fi/salikartta?id=54678",
+      "movie": {
+        "movieId": 175,
+        "slug": "ortotopologian-loputtomat-alkeet",
+        "title": {
+          "fi": "Ortotopologian loputtomat alkeet",
+          "sv": null,
+          "en": "Ortotopologian loputtomat alkeet"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 75,
+        "releaseDate": "2026-12-04",
+        "ageRating": {
+          "name": {
+            "fi": "K-7",
+            "sv": "K-7",
+            "en": "K-7"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 1,
+            "name": {
+              "fi": "Draama",
+              "sv": "Drama",
+              "en": "Drama"
+            }
+          },
+          {
+            "genreId": 2,
+            "name": {
+              "fi": "Komedia",
+              "sv": "Komedi",
+              "en": "Comedy"
+            }
+          }
+        ],
+        "spokenLanguages": [
+          {
+            "code": "fi",
+            "name": {
+              "fi": "suomi",
+              "sv": "finska",
+              "en": "Finnish"
+            }
+          }
+        ],
+        "externalIds": {
+          "maccsboxId": 4525,
+          "mediaServerId": 100005046,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "XX",
+          "name": {
+            "fi": "Ei tekstitystä",
+            "sv": "Ingen textning",
+            "en": "No subtitles"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Cinema Niagara",
+        "address": {
+          "street": "Kehräsaari B-talo",
+          "street2": null,
+          "postalCode": "33200",
+          "city": "Tampere"
+        }
+      },
+      "screen": {
+        "name": "Cinema Niagara",
+        "wheelchairAccessible": true
+      }
+    },
+    {
+      "clientId": "niagara",
+      "showId": 54592,
+      "startsAt": "2026-12-16T15:15:00.000Z",
+      "endsAt": "2026-12-16T17:45:00.000Z",
+      "tags": [
+        {
+          "name": {
+            "fi": "Ensi-ilta",
+            "sv": "Premiär",
+            "en": "Premiere"
+          }
+        }
+      ],
+      "availability": {
+        "available": 91,
+        "status": "available"
+      },
+      "price": {
+        "amount": 13,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://www.cinemaniagara.fi/salikartta?id=54592",
+      "movie": {
+        "movieId": 172,
+        "slug": "dyyni-osa-kolme",
+        "title": {
+          "fi": "Dyyni: Osa kolme",
+          "sv": null,
+          "en": "Dune: Part Three"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 150,
+        "releaseDate": "2026-12-16",
+        "ageRating": {
+          "name": {
+            "fi": "K-12",
+            "sv": "K-12",
+            "en": "K-12"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 1,
+            "name": {
+              "fi": "Draama",
+              "sv": "Drama",
+              "en": "Drama"
+            }
+          },
+          {
+            "genreId": 32,
+            "name": {
+              "fi": "Fantasia",
+              "sv": "Fantasy",
+              "en": "Fantasy"
+            }
+          },
+          {
+            "genreId": 35,
+            "name": {
+              "fi": "Seikkailu",
+              "sv": "Äventyr",
+              "en": "Adventure"
+            }
+          },
+          {
+            "genreId": 60,
+            "name": {
+              "fi": "Tieteisfiktio",
+              "sv": "Sciens fiction",
+              "en": "Science fiction"
+            }
+          }
+        ],
+        "spokenLanguages": [],
+        "externalIds": {
+          "maccsboxId": 4365,
+          "mediaServerId": 100004535,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "FI-SE",
+          "name": {
+            "fi": "Suomi ja ruotsi",
+            "sv": "Finska och svenska",
+            "en": "Finnish and Swedish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Cinema Niagara",
+        "address": {
+          "street": "Kehräsaari B-talo",
+          "street2": null,
+          "postalCode": "33200",
+          "city": "Tampere"
+        }
+      },
+      "screen": {
+        "name": "Cinema Niagara",
+        "wheelchairAccessible": true
+      }
+    },
+    {
+      "clientId": "kinopirtti",
+      "showId": 54617,
+      "startsAt": "2026-12-16T15:30:00.000Z",
+      "endsAt": "2026-12-16T18:08:00.000Z",
+      "tags": [
+        {
+          "name": {
+            "fi": "Neulekino",
+            "sv": null,
+            "en": null
+          }
+        }
+      ],
+      "availability": {
+        "available": 34,
+        "status": "available"
+      },
+      "price": {
+        "amount": 12,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://www.kinopirtti.fi/salikartta?id=54617",
+      "movie": {
+        "movieId": 17,
+        "slug": "lapin-sota",
+        "title": {
+          "fi": "Lapin sota",
+          "sv": null,
+          "en": null
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 158,
+        "releaseDate": "2026-10-16",
+        "ageRating": {
+          "name": {
+            "fi": "K-16",
+            "sv": "K-16",
+            "en": "K-16"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 1,
+            "name": {
+              "fi": "Draama",
+              "sv": "Drama",
+              "en": "Drama"
+            }
+          },
+          {
+            "genreId": 52,
+            "name": {
+              "fi": "Sota",
+              "sv": "Krig",
+              "en": "War"
+            }
+          }
+        ],
+        "spokenLanguages": [],
+        "externalIds": {
+          "maccsboxId": 4394,
+          "mediaServerId": 100004470,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "FI",
+          "name": {
+            "fi": "Suomi",
+            "sv": "Finska",
+            "en": "Finnish"
+          }
+        },
+        "subtitles": {
+          "code": "XX",
+          "name": {
+            "fi": "Ei tekstitystä",
+            "sv": "Ingen textning",
+            "en": "No subtitles"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Kinopirtti",
+        "address": {
+          "street": "Valtakatu 12",
+          "street2": null,
+          "postalCode": "94100",
+          "city": "Kemi"
+        }
+      },
+      "screen": {
+        "name": "Kinopirtti 03",
+        "wheelchairAccessible": true
+      }
+    },
+    {
+      "clientId": "leffabuumi",
+      "showId": 57808,
+      "startsAt": "2026-12-12T16:00:00.000Z",
+      "endsAt": "2026-12-12T18:38:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 180,
+        "status": "available"
+      },
+      "price": {
+        "amount": 15.5,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://leffabuumi.fi/salikartta?id=57808",
+      "movie": {
+        "movieId": 3300,
+        "slug": "nalkapeli-elonkorjuun-sarastus",
+        "title": {
+          "fi": "Nälkäpeli: Elonkorjuun sarastus",
+          "sv": null,
+          "en": "The Hunger Games: Sunrise on the Reaping"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 158,
+        "releaseDate": "2026-11-19",
+        "ageRating": {
+          "name": {
+            "fi": "K-12",
+            "sv": "K-12",
+            "en": "K-12"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 35,
+            "name": {
+              "fi": "Seikkailu",
+              "sv": "Äventyr",
+              "en": "Adventure"
+            }
+          },
+          {
+            "genreId": 13,
+            "name": {
+              "fi": "Toiminta",
+              "sv": "Action",
+              "en": "Action"
+            }
+          }
+        ],
+        "spokenLanguages": [],
+        "externalIds": {
+          "maccsboxId": 4178,
+          "mediaServerId": 100004407,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "FI-SE",
+          "name": {
+            "fi": "Suomi ja ruotsi",
+            "sv": "Finska och svenska",
+            "en": "Finnish and Swedish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 2,
+        "name": "Ritz",
+        "address": {
+          "street": "Mikonkatu 1",
+          "street2": null,
+          "postalCode": "50100",
+          "city": "Mikkeli"
+        }
+      },
+      "screen": {
+        "name": "RITZ",
+        "wheelchairAccessible": true
+      }
+    },
+    {
+      "clientId": "kinopirtti",
+      "showId": 54622,
+      "startsAt": "2026-12-12T13:40:00.000Z",
+      "endsAt": "2026-12-12T15:29:00.000Z",
+      "tags": [
+        {
+          "name": {
+            "fi": "Puhuttu suomeksi",
+            "sv": "Talas på finska",
+            "en": "Spoken in Finnish"
+          }
+        },
+        {
+          "name": {
+            "fi": "Kiirehdi",
+            "sv": "Skynda dig",
+            "en": "Hurry up"
+          }
+        }
+      ],
+      "availability": {
+        "available": 20,
+        "status": "available"
+      },
+      "price": {
+        "amount": 13.5,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://www.kinopirtti.fi/salikartta?id=54622",
+      "movie": {
+        "movieId": 46,
+        "slug": "billie-maailmojen-valissa-dub",
+        "title": {
+          "fi": "Billie maailmojen välissä DUB",
+          "sv": "Hexe: den magiska världen",
+          "en": "Hexed"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 109,
+        "releaseDate": "2026-11-27",
+        "ageRating": {
+          "name": {
+            "fi": "K-7",
+            "sv": "K-7",
+            "en": "K-7"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 32,
+            "name": {
+              "fi": "Fantasia",
+              "sv": "Fantasy",
+              "en": "Fantasy"
+            }
+          },
+          {
+            "genreId": 47,
+            "name": {
+              "fi": "Koko perheen",
+              "sv": null,
+              "en": null
+            }
+          }
+        ],
+        "spokenLanguages": [
+          {
+            "code": "en",
+            "name": {
+              "fi": "englanti",
+              "sv": "engelska",
+              "en": "English"
+            }
+          }
+        ],
+        "externalIds": {
+          "maccsboxId": 4402,
+          "mediaServerId": 100004965,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "FI",
+          "name": {
+            "fi": "Suomi",
+            "sv": "Finska",
+            "en": "Finnish"
+          }
+        },
+        "subtitles": {
+          "code": "FI",
+          "name": {
+            "fi": "Suomi",
+            "sv": "Finska",
+            "en": "Finnish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Kinopirtti",
+        "address": {
+          "street": "Valtakatu 12",
+          "street2": null,
+          "postalCode": "94100",
+          "city": "Kemi"
+        }
+      },
+      "screen": {
+        "name": "Kinopirtti 03",
+        "wheelchairAccessible": true
+      }
+    },
+    {
+      "clientId": "star",
+      "showId": 80900,
+      "startsAt": "2026-12-13T10:00:00.000Z",
+      "endsAt": "2026-12-13T11:49:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 23,
+        "status": "available"
+      },
+      "price": {
+        "amount": 14.5,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://lippu.elokuvateatteristar.fi/salikartta?id=80900",
+      "movie": {
+        "movieId": 3135,
+        "slug": "billie-maailmojen-valissa-dub",
+        "title": {
+          "fi": "Billie maailmojen välissä (DUB)",
+          "sv": null,
+          "en": null
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 109,
+        "releaseDate": "2026-11-27",
+        "ageRating": {
+          "name": {
+            "fi": "K-7",
+            "sv": "K-7",
+            "en": "K-7"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 31,
+            "name": {
+              "fi": "Animaatio",
+              "sv": "Animerat",
+              "en": "Animation"
+            }
+          }
+        ],
+        "spokenLanguages": [
+          {
+            "code": "en",
+            "name": {
+              "fi": "englanti",
+              "sv": "engelska",
+              "en": "English"
+            }
+          }
+        ],
+        "externalIds": {
+          "maccsboxId": 4400,
+          "mediaServerId": 100004965,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "FI",
+          "name": {
+            "fi": "Suomi",
+            "sv": "Finska",
+            "en": "Finnish"
+          }
+        },
+        "subtitles": {
+          "code": "XX",
+          "name": {
+            "fi": "Ei tekstitystä",
+            "sv": "Ingen textning",
+            "en": "No subtitles"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Star",
+        "address": {
+          "street": "Kalliotie 6",
+          "street2": null,
+          "postalCode": "90500",
+          "city": "Oulu"
+        }
+      },
+      "screen": {
+        "name": "STAR 5",
+        "wheelchairAccessible": true
+      }
+    },
+    {
+      "clientId": "indola",
+      "showId": 54626,
+      "startsAt": "2026-12-16T13:15:00.000Z",
+      "endsAt": "2026-12-16T15:46:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 0,
+        "status": "soldOut"
+      },
+      "price": {
+        "amount": 14,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://biorex.org/salikartta?id=54626",
+      "movie": {
+        "movieId": 3294,
+        "slug": "avengers-doomsday",
+        "title": {
+          "fi": "Avengers: Doomsday",
+          "sv": "Avengers: Doomsday",
+          "en": "Avengers: Doomsday"
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 151,
+        "releaseDate": "2026-12-16",
+        "ageRating": {
+          "name": {
+            "fi": "K-12",
+            "sv": "K-12",
+            "en": "K-12"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 30,
+            "name": {
+              "fi": "Jännitys",
+              "sv": "Thriller",
+              "en": "Thriller"
+            }
+          },
+          {
+            "genreId": 5,
+            "name": {
+              "fi": "Sci-fi",
+              "sv": "Sci-fi",
+              "en": "Sci-fi"
+            }
+          }
+        ],
+        "spokenLanguages": [
+          {
+            "code": "en",
+            "name": {
+              "fi": "englanti",
+              "sv": "engelska",
+              "en": "English"
+            }
+          }
+        ],
+        "externalIds": {
+          "maccsboxId": 4398,
+          "mediaServerId": 100004929,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "EN",
+          "name": {
+            "fi": "Englanti",
+            "sv": "Engelska",
+            "en": "English"
+          }
+        },
+        "subtitles": {
+          "code": "FI-SE",
+          "name": {
+            "fi": "Suomi ja ruotsi",
+            "sv": "Finska och svenska",
+            "en": "Finnish and Swedish"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 4,
+        "name": "Bio 1&2 Rex",
+        "address": {
+          "street": "Pitkänsillankatu 33",
+          "street2": null,
+          "postalCode": "67100",
+          "city": "Kokkola"
+        }
+      },
+      "screen": {
+        "name": "Digi 1",
+        "wheelchairAccessible": false
+      }
+    },
+    {
+      "clientId": "leffabuumi",
+      "showId": 57688,
+      "startsAt": "2026-12-13T14:00:00.000Z",
+      "endsAt": "2026-12-13T15:49:00.000Z",
+      "tags": [],
+      "availability": {
+        "available": 15,
+        "status": "limited"
+      },
+      "price": {
+        "amount": 10,
+        "currency": "EUR"
+      },
+      "purchaseUrl": "https://leffabuumi.fi/salikartta?id=57688",
+      "movie": {
+        "movieId": 3331,
+        "slug": "mikkelin-aikamatka",
+        "title": {
+          "fi": "Mikkelin aikamatka",
+          "sv": null,
+          "en": null
+        },
+        "type": {
+          "typeId": 1,
+          "name": {
+            "fi": "Elokuva",
+            "sv": "Film",
+            "en": "Movie"
+          }
+        },
+        "durationMinutes": 109,
+        "releaseDate": "2026-11-15",
+        "ageRating": {
+          "name": {
+            "fi": "K-12",
+            "sv": "K-12",
+            "en": "K-12"
+          }
+        },
+        "genres": [
+          {
+            "genreId": 37,
+            "name": {
+              "fi": "Dokumentti",
+              "sv": "Document",
+              "en": "Dokumentär"
+            }
+          }
+        ],
+        "spokenLanguages": [
+          {
+            "code": "fi",
+            "name": {
+              "fi": "suomi",
+              "sv": "finska",
+              "en": "Finnish"
+            }
+          }
+        ],
+        "externalIds": {
+          "maccsboxId": 4769,
+          "mediaServerId": null,
+          "imdbId": null
+        },
+        "dimension": {
+          "code": "2D",
+          "name": {
+            "fi": "2D",
+            "sv": "2D",
+            "en": "2D"
+          }
+        },
+        "language": {
+          "code": "OV",
+          "name": {
+            "fi": "Alkuperäinen",
+            "sv": "Original",
+            "en": "Original"
+          }
+        },
+        "subtitles": {
+          "code": "XX",
+          "name": {
+            "fi": "Ei tekstitystä",
+            "sv": "Ingen textning",
+            "en": "No subtitles"
+          }
+        }
+      },
+      "theater": {
+        "theaterId": 1,
+        "name": "Kinolinna",
+        "address": {
+          "street": "Vuorikatu 9",
+          "street2": null,
+          "postalCode": "50100",
+          "city": "Mikkeli"
+        }
+      },
+      "screen": {
+        "name": "KINOLINNA 1",
+        "wheelchairAccessible": true
+      }
+    }
+  ],
+  "meta": {
+    "from": "2026-12-12",
+    "to": "2026-12-19",
+    "count": 15
+  }
+}

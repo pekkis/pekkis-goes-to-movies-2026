@@ -107,6 +107,7 @@ if (res.ok) {
 - **Ratings:** Rotten Tomatoes, Metacritic and IMDb scores come from OMDb (omdbapi.com, CC BY-NC 4.0: non-commercial, credit "OMDb API"). Show where each score comes from ("Rotten Tomatoes 93%"), and treat them as the sources' trademarks.
 - **TMDB:** film data and images come from TMDB. Show the TMDB logo and the notice "This product uses the TMDB API but is not endorsed or certified by TMDB."
 - **OpenStreetMap:** some venue coordinates are © OpenStreetMap contributors (ODbL). Any map tiles need their own attribution too.
+- **eTiketti:** showtimes of the cinemas whose provider's `platform` is `etiketti` come from eTiketti's API; show "Lähde: etiketti.app" (eTiketti's terms). Their ticket links already carry our `utm_source`: keep it.
 
 ## MCP for chatbots
 

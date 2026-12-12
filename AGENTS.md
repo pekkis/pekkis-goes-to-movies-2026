@@ -17,7 +17,7 @@ It is part of the user-centered design course at JAMK. License: **AGPL-3.0-or-la
 
 - **Data:** 167 venues in 119 cities from 108 providers on fifty source types:
   - one chain: Finnkino (Vista OCAPI), and Vista's open public web services (Korjaamo Kino, Riviera Kallio and Punavuori, Bio-Kaari);
-  - six multi-site platforms: MyCloudCinema (BioRex, Cine Mäntsälä, and Gilda through its own WordPress facade), Nexxo, eTiketti (**paused** since 2026-11-30: its owner asked that its pages not be read, and offers an API by written agreement, being discussed; 23 providers, code and ids kept, `PAUSED_PLATFORMS` in the registry), Kinola, Johku, and The Events Calendar for WordPress (Ritz Vaasa, Tähti Kino Muhos);
+  - six multi-site platforms: MyCloudCinema (BioRex, Cine Mäntsälä, and Gilda through its own WordPress facade), Nexxo, eTiketti (23 providers, through its public API with a personal key, by agreement since 2026-12-12; paused 2026-11-30 to 2026-12-12), Kinola, Johku, and The Events Calendar for WordPress (Ritz Vaasa, Tähti Kino Muhos);
   - the open Linked Events APIs of Helsinki and Espoo (Kino Helios in Malmitalo, Kino Kuutamo and HopeaCine in Kanneltalo and Vuotalo, Kannusali);
   - the My Calendar WordPress plugin's REST route (Pyhäsalmen VPK);
   - a town's Localhub event calendar (Kino Akustiikka, Ylivieska);
@@ -51,7 +51,7 @@ It is part of the user-centered design course at JAMK. License: **AGPL-3.0-or-la
 
 **Secrets and data**
 
-- Never print `TMDB_APIKEY` or `OMDB_APIKEY`. OMDb's key travels in the URL, so its errors are rethrown without the URL and its cache key leaves the key out; keep it that way.
+- Never print `TMDB_APIKEY`, `OMDB_APIKEY` or `ETIKETTI_KEY`. OMDb's key travels in the URL, so its errors are rethrown without the URL and its cache key leaves the key out; keep it that way.
 - `.env` is gitignored; [.env.example](.env.example) lists variables with **empty** values only.
 - Never commit `data/` (the cinemas' data). Never copy Leffavuoro's `data/` (not covered by its license). Never edit `vendor/leffavuoro/` by hand (it is overwritten on refresh).
 - **Update the vendor copy only with `pnpm vendor:leffavuoro --sync`**: it syncs the pekkis/kino fork with upstream (`gh repo sync`), then copies; without `--sync` it stops if the fork is behind. Never clone, download or copy their files in by other means: the script keeps `data/` out (it never even downloads it) and records the commit in `UPSTREAM.md`. Refresh before comparing our findings with theirs, then commit the diff.
@@ -60,7 +60,7 @@ It is part of the user-centered design course at JAMK. License: **AGPL-3.0-or-la
 **Sources: politeness and ethics**
 
 - Identifiable User-Agent. **GET by default**: a read-only POST (the request the cinema's own listing makes) only for sources that offer nothing else, one at a time and with the maintainer; they are listed in the README's "Sources read with a POST" (`HttpClient.postForm`). Few, paced requests (see per-adapter pacing in the registry). No residential proxies, fingerprint spoofing or captcha solving; do not try hard to get around Cloudflare.
-- Never call ticket purchase, booking or payment endpoints. Ticket links are **copied** from the source into `ticketUrl`, never constructed and never requested (eTiketti's `/salikartta`, Kinola's and Johku's `/checkout/…`).
+- Never call ticket purchase, booking or payment endpoints. Ticket links are **copied** from the source into `ticketUrl`, never constructed and never requested (eTiketti's `/salikartta`, Kinola's and Johku's `/checkout/…`). The one addition: eTiketti's terms ask for our `utm_source` on every link to its cinemas (`withUtm`).
 - **Credentials a site gives every visitor** may be used the way the site's own code uses them: a token or key embedded in the public page (Finnkino's Vista token, a Johku widget's `X-ApiKey` and the visitor session it opens), read-only, at a visitor's pace. Never a credential that needs logging in or that the site does not hand to visitors, and never one of ours sent elsewhere. Decided by the maintainer on 2026-10-30: such a token is the site's own invitation to every visitor, not anybody's stolen credential. Leffavuoro draws the line elsewhere (it declines the widget key).
 - **Johku:** storefronts are read through the anonymous call their own code makes; a widget's `X-ApiKey` falls under the rule above. Kino Engel and Kino Tapiola merely embed the Johku widget for tickets: their own server-rendered pages may be read like any HTML source (Engel challenges datacenter IPs; if it challenges us too, skip it).
 - **Finnkino:** only the token step uses a (visible) browser; never defeat Cloudflare by other means. It does not run in CI or the cloud.
@@ -92,10 +92,10 @@ It is part of the user-centered design course at JAMK. License: **AGPL-3.0-or-la
 - **Unknown stays unknown:** an absent field (NULL in the database), never a guess. Labels the parser does not understand go to `unmappedLabels`, **never into `series`**; rows the config does not explain become **warnings**, which are to-dos for `sites.ts`.
 - **One label table:** a label phrase gets its meaning in `LABELS` (`providers/labels.ts`), the same on every platform; sites add only their own phrases. Every label a source prints is kept verbatim in `labels`. Series come from the registry (`config/series.json`) or are a source's own strands (`{provider}/{slug}`). See [docs/classification.md](docs/classification.md).
 - Venue slugs are part of ids (`{provider}:venue:{slug}`): never rename one, or its history is orphaned.
-- **The website stays out of search engines** (`noindex` meta and `X-Robots-Tag`) until every cinema has been notified; only that production deployment sets `INDEXING=on`. Every page credits TMDB (logo and notice), OpenStreetMap and the Linked Events of the Cities of Helsinki and Espoo (CC BY 4.0: Kino Helios, Kannusali), and OMDb wherever scores show.
+- **The website stays out of search engines** (`noindex` meta and `X-Robots-Tag`) until every cinema has been notified; only that production deployment sets `INDEXING=on`. Every page credits TMDB (logo and notice), OpenStreetMap, the Linked Events of the Cities of Helsinki and Espoo (CC BY 4.0: Kino Helios, Kannusali) and eTiketti ("Lähde: etiketti.app", its terms), and OMDb wherever scores show.
 - **Ratings are opt-in** in every UI (the CLI shows them only with `--ratings` or a score filter): some people do not want critics' verdicts beforehand.
 - **MCP:** the endpoint stays unlisted (behind `MCP_TOKEN`) until every cinema has been notified, like the website's `noindex`. Its tools are read-only, return the cinemas' own ticket links, and give critics' scores only with `include_ratings`.
-- **API:** responses are the public shapes in `packages/backend/src/api/schemas.ts`, never database rows; change them deliberately (Flutter and React clients depend on them). Read-only, no auth. Keep the TMDB, OMDb, OpenStreetMap and Linked Events attributions in the OpenAPI description.
+- **API:** responses are the public shapes in `packages/backend/src/api/schemas.ts`, never database rows; change them deliberately (Flutter and React clients depend on them). Read-only, no auth. Keep the TMDB, OMDb, OpenStreetMap, Linked Events and eTiketti attributions in the OpenAPI description.
 - **Database:** migrations are append-only and listed in `migrations/index.ts` (a test checks). After one, run `pnpm migrate && pnpm db:types` and commit the regenerated `types.ts` (never edit it by hand). The fetcher stays database-agnostic.
 
 ## How the code is built
@@ -150,6 +150,7 @@ pnpm design:render           # docs/design/journey-map.md -> PNGs beside it: Mer
 
 - `TMDB_APIKEY`: TMDB v4 read token. Needed by `pull` and `match`.
 - `OMDB_APIKEY`: optional; enables Rotten Tomatoes, Metacritic and IMDb scores.
+- `ETIKETTI_KEY`: eTiketti's personal API key (by agreement; never share or commit it). Needed by its 23 sites; at most one request per 45 minutes (cached in `data/cache/etiketti/`).
 - `CONTACT`: optional; goes into the User-Agent.
 - `DATABASE_URL`, `TEST_DATABASE_URL`.
 - `PORT`, `HOST`, `CORS_ORIGINS`: for the API.
@@ -163,7 +164,7 @@ package.json, pnpm-workspace.yaml, tsconfig.base.json   workspace root; .oxlintr
 compose.yaml, docker/           Postgres 18 (+ pgtm_test via docker/postgres/init); profile "app": migrate, api, web; profile "ingest": ingest
 Dockerfile, .dockerignore       API image (serve, migrate, ingest): tsdown bundle + `pnpm deploy --prod` node_modules
 apps/web-front/Dockerfile       website image (Astro standalone server); its own Dockerfile.dockerignore
-.env, data/                     gitignored: secrets; raw/, normalized/ (batches + pull-status.jsonl: each provider's last pull outcome), cache/ (tmdb, omdb, osm, geocode, token)
+.env, data/                     gitignored: secrets; raw/, normalized/ (batches + pull-status.jsonl: each provider's last pull outcome), cache/ (tmdb, omdb, osm, geocode, token, etiketti)
 docs/                           development, data-sources, data-model, database, api, cli
 vendor/leffavuoro/, scripts/    Leffavuoro reference copy (not built, linted or formatted); scripts: its refresher, data:push and its server-side gate, the home server's scheduled pull, design:render
 apps/fpgm/                      the teammate's Flutter app: own tooling, not in the pnpm workspace; do not edit unasked
@@ -184,7 +185,7 @@ packages/fetcher/               @pgtm/fetcher: fetch, normalize, match → data/
   src/providers/language-codes.ts   FI / OV / FI-SE / XX codes (Nexxo, Johku)
   src/providers/overrides.ts    config/venue-overrides.json for chain venues; venue-without-geo warnings
   src/providers/<source>/       raw.ts, fetch.ts, parse.ts; sites.ts on platforms; finnkino/token.ts
-                                (mycloudcinema [BioRex, Cine Mäntsälä], gilda [MyCloudCinema via WordPress], tmb [HTML], cinemahouse [HTML], vista [public JSON/XML], tapiola [HTML], kuvakukko [HTML], isohannu [HTML], tribe [Events Calendar REST], engel [HTML], linkedevents [City of Helsinki], julia [HTML], vaakuna [HTML], kirkkonummi [HTML], biosavoy [HTML], kinoakseli [HTML], hamina [HTML], elavienkuvien [HTML], kuusamotalo [WordPress REST], lieksa [HTML], marita [HTML], kinohuovi [HTML], matintupa [HTML], mycalendar [My Calendar REST], navetta [HTML], localhub [calendar search], biopallas [Wix HTML], kurikankino [HTML], kisakino [HTML], pajakkakino [WordPress REST], biomarlon [HTML], kinokuva [HTML], levisummit [HTML], tervakoski [HTML], virtainpirtti [HTML], kinomaatti [HTML: Kino Jalasjärvi], kinorio [HTML], suoja [HTML], biodux [HTML], kinoylari [HTML], kaarre [HTML], kinovisio [HTML], oulunelokuvakeskus [HTML], nuorisokuvat [HTML], alatalo [freehand HTML: Alatalo, Huvimylly], regina [form POST + film pages], finnkino, nexxo, etiketti [HTML, cheerio], kinola, johku)
+                                (mycloudcinema [BioRex, Cine Mäntsälä], gilda [MyCloudCinema via WordPress], tmb [HTML], cinemahouse [HTML], vista [public JSON/XML], tapiola [HTML], kuvakukko [HTML], isohannu [HTML], tribe [Events Calendar REST], engel [HTML], linkedevents [City of Helsinki], julia [HTML], vaakuna [HTML], kirkkonummi [HTML], biosavoy [HTML], kinoakseli [HTML], hamina [HTML], elavienkuvien [HTML], kuusamotalo [WordPress REST], lieksa [HTML], marita [HTML], kinohuovi [HTML], matintupa [HTML], mycalendar [My Calendar REST], navetta [HTML], localhub [calendar search], biopallas [Wix HTML], kurikankino [HTML], kisakino [HTML], pajakkakino [WordPress REST], biomarlon [HTML], kinokuva [HTML], levisummit [HTML], tervakoski [HTML], virtainpirtti [HTML], kinomaatti [HTML: Kino Jalasjärvi], kinorio [HTML], suoja [HTML], biodux [HTML], kinoylari [HTML], kaarre [HTML], kinovisio [HTML], oulunelokuvakeskus [HTML], nuorisokuvat [HTML], alatalo [freehand HTML: Alatalo, Huvimylly], regina [form POST + film pages], finnkino, nexxo, etiketti [public API, by agreement], kinola, johku)
   src/matching/                 TMDB matching: score.ts (pure), match.ts, titles.ts, aliases.ts, catalog.ts, run.ts
   src/tmdb/, src/ratings/       TMDB client and toFilm; OMDb ratings
   src/geo/                      Finland bounds and sources, Overpass, Nominatim, OSM matching (venues:locate)
@@ -230,7 +231,7 @@ packages/backend/               @pgtm/backend: PostgreSQL (Kysely), ingest, sear
 - **Checks:** TypeScript (strict, `noEmit`), oxlint (correctness and suspicious categories plus `curly: all` and the React plugin's hook rules, warnings fail; **type-aware** through `oxlint-tsgolint`, which adds the promise rules and `no-unnecessary-condition`; `no-unsafe-type-assertion` is off, because Zod guards the boundaries and the remaining casts narrow tuples and filters), oxfmt and vitest. No ESLint or Prettier.
 - **Libraries:**
   - `zod` v4, `ky`, `p-queue`;
-  - `cheerio` (eTiketti HTML);
+  - `cheerio` (HTML sources);
   - `playwright` (Finnkino token, and `design:render` at the root; the installed Chrome);
   - `mermaid` (root dev dependency: `design:render` draws design documents' diagrams offline);
   - `kysely` + `pg` (+ `kysely-codegen`);

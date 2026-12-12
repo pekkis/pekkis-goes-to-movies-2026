@@ -14,6 +14,8 @@ const Env = z.object({
   CONTACT: z.string().min(1).optional(),
   /** OMDb key (omdbapi.com, free) for Rotten Tomatoes, Metacritic and IMDb scores. Optional. */
   OMDB_APIKEY: z.string().min(1).optional(),
+  /** eTiketti's personal API key, by agreement: never shared or committed. Needed for its sites. */
+  ETIKETTI_KEY: z.string().min(1).optional(),
 });
 export type Env = z.infer<typeof Env>;
 

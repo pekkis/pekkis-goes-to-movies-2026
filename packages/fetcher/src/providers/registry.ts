@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { Env } from "../lib/env.ts";
+import { createDiskCache } from "../lib/cache.ts";
 import { createHttpClient } from "../lib/http.ts";
 import { helsinkiToday } from "@pgtm/model/time";
 import { restrictToVenues, type Adapter } from "./adapter.ts";
@@ -147,7 +148,7 @@ import { REGINA_SITES, type ReginaSite } from "./regina/sites.ts";
 import { fetchFinnkino } from "./finnkino/fetch.ts";
 import { parseFinnkino } from "./finnkino/parse.ts";
 import { getToken } from "./finnkino/token.ts";
-import { fetchEtiketti } from "./etiketti/fetch.ts";
+import { loadShowtimes, sharedShowtimes, SHOWTIMES_URL, siteSnapshot } from "./etiketti/fetch.ts";
 import { parseEtiketti } from "./etiketti/parse.ts";
 import { ETIKETTI_SITES, type EtikettiSite } from "./etiketti/sites.ts";
 import { fetchJohku } from "./johku/fetch.ts";
@@ -201,11 +202,22 @@ const nexxoAdapter = (site: NexxoSite): Adapter => ({
 const etikettiAdapter = (site: EtikettiSite): Adapter => ({
   id: site.provider,
   platform: "etiketti",
-  pull: async ({ env }, { from, days, venues }) => {
-    // Small sites: one page at a time, 1.5 s apart.
-    const http = createHttpClient({ intervalMs: 1500, ...contact(env) });
+  pull: async ({ env, out }, { from, days, venues }) => {
     onlyVenues(site, venues); // validates --venue slugs before any request
-    const raw = await fetchEtiketti(http, site, { from, days });
+    if (!env.ETIKETTI_KEY) {
+      throw new Error("ETIKETTI_KEY is not set (check .env): eTiketti's API needs it");
+    }
+    const http = createHttpClient({
+      headers: { "etiketti-key": env.ETIKETTI_KEY },
+      ...contact(env),
+    });
+    // One response for every eTiketti site, at most once per 45 minutes (their terms).
+    const showtimes = await sharedShowtimes(
+      createDiskCache(join(out, "cache", "etiketti")),
+      SHOWTIMES_URL,
+      () => loadShowtimes(http),
+    );
+    const raw = siteSnapshot(showtimes, site, { from, days });
     return { raw, batch: restrictToVenues(parseEtiketti(raw, site), venues) };
   },
 });
@@ -791,12 +803,9 @@ const reginaAdapter = (site: ReginaSite): Adapter => ({
  * Platforms whose owner asked us not to read their pages: not pulled, their code and site
  * config kept for when an agreed source replaces the pages. Provider and venue ids stay, so
  * the history continues from where it stopped. Their last screenings are left as they are.
+ * eTiketti was paused from 2026-11-30 until its API replaced the pages on 2026-12-12.
  */
-export const PAUSED_PLATFORMS: Partial<Record<Adapter["platform"], string>> = {
-  etiketti:
-    "eTiketti asked on 2026-11-30 that its pages not be read automatically; it offers an API " +
-    "by written agreement, which is being discussed.",
-};
+export const PAUSED_PLATFORMS: Partial<Record<Adapter["platform"], string>> = {};
 
 const isPaused = (a: Adapter) => Object.hasOwn(PAUSED_PLATFORMS, a.platform);
 
