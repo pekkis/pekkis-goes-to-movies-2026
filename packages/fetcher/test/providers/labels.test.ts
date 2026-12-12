@@ -206,6 +206,25 @@ describe("splitTitlePrefix", () => {
     });
   });
 
+  it("takes a known label hyphenated to the end (Kinotar, 2026-12-12)", () => {
+    expect(splitTitlePrefix("Dyyni: Osa kolme -ennakkonäytös!", COMMON_TITLE_PREFIXES)).toEqual({
+      title: "Dyyni: Osa kolme",
+      rule: { tags: ["preview"] },
+      label: "ennakkonäytös",
+    });
+    expect(
+      splitTitlePrefix("Late Lammas -elokuva: Hämäräpuuhissa", COMMON_TITLE_PREFIXES).title,
+    ).toBe("Late Lammas -elokuva: Hämäräpuuhissa");
+  });
+
+  it("makes an event of a short film marathon, the title kept (Cinema Niagara, 2026-12-12)", () => {
+    expect(splitTitlePrefix("Lyhytelokuvamaraton", COMMON_TITLE_PREFIXES)).toEqual({
+      title: "Lyhytelokuvamaraton",
+      rule: { event: true },
+      label: "Lyhytelokuvamaraton",
+    });
+  });
+
   it("takes a known capitalised label off the end (Ihmekompleksi, 2026-11-01)", () => {
     expect(
       splitTitlePrefix("Tonttu - puhutaan suomea ILMAISNÄYTÖS", COMMON_TITLE_PREFIXES),

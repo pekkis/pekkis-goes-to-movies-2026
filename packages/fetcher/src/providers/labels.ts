@@ -112,6 +112,8 @@ export const LABELS: Record<string, LabelRule> = {
   "Ooppera & Baletti": { tags: ["event-cinema"], event: true },
   Konsertti: { tags: ["event-cinema"], event: true },
   Tapahtuma: { event: true },
+  // A programme of short films as one screening (Cinema Niagara, 2026-12-12): not on TMDB.
+  Lyhytelokuvamaraton: { event: true },
   // Extras, price
   Tekijävierailu: { tags: ["guest"] },
   // "Kyllä isä osaa Espanjassa TEKIJÄVIERAILULLA" (Kino Lumo, Kino Piispanristi, 2026-11-29).
@@ -276,6 +278,13 @@ export const splitTitlePrefix = (
   const plusRule = plus ? ruleFor(rules, plus[2]!.trim()) : undefined;
   if (plus && plusRule) {
     return { title: plus[1]!.trim(), rule: plusRule, label: plus[2]!.trim() };
+  }
+  // A label hyphenated to the end: "Dyyni: Osa kolme -ennakkonäytös!" (Kinotar, 2026-12-12).
+  // Only the rule tables, as below: "Late Lammas -elokuva: …" keeps its title.
+  const hyphen = title.match(/^(.*\S)\s+-([^\s–-][^–-]*?)!?$/);
+  const hyphenRule = hyphen ? findLabel(hyphen[2]!, rules) : undefined;
+  if (hyphen && hyphenRule) {
+    return { title: hyphen[1]!.trim(), rule: hyphenRule, label: hyphen[2]! };
   }
   // A label after a colon at the end: "Lapin sota: VÄLIAIKA!" (Sun Kino). Only the rule
   // tables, as below: "Ryhmä Hau: Dinoelokuva" keeps its title.
