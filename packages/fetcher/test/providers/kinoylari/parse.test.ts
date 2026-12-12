@@ -87,7 +87,8 @@ describe("parseKinoYlari", () => {
       expect(r.warnings).toEqual([]);
       const titled = (title: string) => r.listings.find((l) => l.title.fi === title);
       expect(titled("su 29.11.")).toBeUndefined();
-      expect(titled("Don Giovanni -ooppera")).toMatchObject({ rating: "K-12" });
+      // "-ooppera" is a label hyphenated to the end (2026-12-12): an event, the title without it.
+      expect(titled("Don Giovanni")).toMatchObject({ rating: "K-12", kind: "event" });
       expect(titled("Lapin sota")).toMatchObject({ rating: "K-16" });
       expect(r.screenings.map((s) => s.startsAt)).toEqual(
         expect.arrayContaining(["2026-11-29T15:00:00+02:00", "2026-12-05T15:00:00+02:00"]),

@@ -1228,5 +1228,65 @@
     "tmdb": 1382513,
     "title": "Kana",
     "note": "György Pálfi's Κότα (Hen, 2026, DE/HU/GR), 96 min on both, as kinolaika's \"Kana\"; Cinema Orion and Kino Myyri give the original title \"Kota\". Gilda's IMDb id tt37534605 is another \"Hen\" (2025, ZA, horror, 108 min). Spotted by the maintainer 2026-12-09."
+  },
+  "kinotar:film:3320": {
+    "tmdb": 1003596,
+    "title": "Avengers: Doomsday",
+    "note": "Avengers: Doomsday (2026). The cinema gives 165 min, TMDB 152 (the slot with ads, as elsewhere 150), so the sibling pass cannot follow; no other film of the name."
+  },
+  "leffabuumi:film:3303": {
+    "tmdb": 1003596,
+    "title": "Avengers: Doomsday",
+    "note": "Avengers: Doomsday (2026). The cinema gives 165 min, TMDB 152 (the slot with ads, as elsewhere 150), so the sibling pass cannot follow; no other film of the name."
+  },
+  "studio123kouvola:film:3275": {
+    "tmdb": 1003596,
+    "title": "Avengers: Doomsday",
+    "note": "Avengers: Doomsday (2026). The cinema gives 165 min, TMDB 152 (the slot with ads, as elsewhere 150), so the sibling pass cannot follow; no other film of the name."
+  },
+  "elokuvateatteristar:film:3137": {
+    "tmdb": 1003596,
+    "title": "Avengers: Doomsday",
+    "note": "Avengers: Doomsday (2026). The cinema gives 165 min, TMDB 152 (the slot with ads, as elsewhere 150), so the sibling pass cannot follow; no other film of the name."
+  },
+  "elokuvateatteristar:film:3245": {
+    "tmdb": 1003596,
+    "title": "Avengers: Doomsday",
+    "note": "Avengers: Doomsday (2026). The cinema gives 165 min, TMDB 152 (the slot with ads, as elsewhere 150), so the sibling pass cannot follow; no other film of the name."
+  },
+  "cinemantsala:film:1040": {
+    "tmdb": 1003596,
+    "title": "Avengers: Doomsday",
+    "note": "Avengers: Doomsday (2026). The cinema gives 165 min, TMDB 152 (the slot with ads, as elsewhere 150), so the sibling pass cannot follow; no other film of the name."
+  },
+  "kinopirtti:film:113": {
+    "tmdb": 848700,
+    "title": "Minotaur",
+    "note": "Minotaur (Zvyagintsev, 2026), as Kino Kilta's IMDb id tt37118301 links it. 142 min as on TMDB; the other cinemas' 135 kept the sibling pass from following."
+  },
+  "cinemaorion:film:9b0f8509-398c-405e-8da9-2e1c5b531149": {
+    "tmdb": 848700,
+    "title": "Minotaur",
+    "note": "Minotaur (Zvyagintsev, 2026), as Kino Kilta's IMDb id tt37118301 links it. 141 min (TMDB 142) as on TMDB; the other cinemas' 135 kept the sibling pass from following."
+  },
+  "savonkinot:film:170": {
+    "tmdb": 29933,
+    "title": "Kanal - Kirottujen tie",
+    "note": "Kanał (Wajda, 1957, PL), a KUVI regional series screening; 97 vs 96 min. Too old for automatic matching without countries."
+  },
+  "cinemaniagara:film:163": {
+    "tmdb": 1481789,
+    "title": "Miehenpuolet",
+    "note": "Jävla karlar (2026, SE), Finnish title Miehenpuolet, as Bio Forum's \"Jävla karlar - Miehenpuolet\"; 109 vs 108 min. TMDB has no Finnish title."
+  },
+  "gilda:film:1679": {
+    "tmdb": 1481789,
+    "title": "Miehenpuolet",
+    "note": "Jävla karlar (2026, SE), Finnish title Miehenpuolet, as Bio Forum's \"Jävla karlar - Miehenpuolet\"; 109 vs 108 min. TMDB has no Finnish title."
+  },
+  "leffabuumi:film:3365": {
+    "tmdb": 819126,
+    "title": "Muistojeni Kahvila",
+    "note": "Le Café de mes Souvenirs (2021, FI/FR), as finnkino:film:HO00000683; 105 min. TMDB has no Finnish title."
   }
 }

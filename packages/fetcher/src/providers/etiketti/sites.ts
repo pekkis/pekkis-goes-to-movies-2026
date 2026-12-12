@@ -552,6 +552,8 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
     name: "Elokuvateatteri Star",
     homepage: "https://elokuvateatteristar.fi",
     verifiedAt: V,
+    // The cinema's own strand, as a title prefix (2026-12-12).
+    titlePrefixes: { "Star House Movie": { series: "Star House Movie" } },
     noSubtitlesUnreliable: true,
     venues: [
       {
