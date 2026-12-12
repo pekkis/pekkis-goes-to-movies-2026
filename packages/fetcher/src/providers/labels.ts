@@ -72,6 +72,8 @@ export const LABELS: Record<string, LabelRule> = {
   // A screening with an intermission ("Lapin sota: VÄLIAIKA!", "(väliajalla)"), 2026-11-03.
   Väliaika: {},
   Väliajalla: {},
+  // Refreshments in the intermission, in the ticket's price (eTiketti's API, 2026-12-12).
+  "Väliaikatarjoilu sisältyy lipun hintaan": {},
   // A daytime screening with coffee (Kino-Kuva, 2026-11-02); no audience stated.
   "Leffa-kaffinäytös": {},
   "Suomen ensi-ilta": { tags: ["premiere"] },
@@ -106,6 +108,10 @@ export const LABELS: Record<string, LabelRule> = {
   Ooppera: { tags: ["event-cinema"], event: true },
   Baletti: { tags: ["event-cinema"], event: true },
   "Oopperat ja muut eventit": { tags: ["event-cinema"], event: true },
+  // eTiketti's film types and tags (its API, 2026-12-12); "Tapahtuma" (an event) says no more.
+  "Ooppera & Baletti": { tags: ["event-cinema"], event: true },
+  Konsertti: { tags: ["event-cinema"], event: true },
+  Tapahtuma: { event: true },
   // Extras, price
   Tekijävierailu: { tags: ["guest"] },
   // "Kyllä isä osaa Espanjassa TEKIJÄVIERAILULLA" (Kino Lumo, Kino Piispanristi, 2026-11-29).

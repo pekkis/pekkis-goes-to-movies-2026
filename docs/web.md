@@ -149,6 +149,7 @@ Every page carries the following (`src/layouts/Base.astro`). A test checks the T
 
 - the TMDB logo (`public/tmdb-logo.svg`, TMDB's official alternate short logo) and TMDB's notice;
 - the OpenStreetMap credit;
+- the credits of the Linked Events APIs and of eTiketti ("Lähde: etiketti.app", its terms);
 - a note that tickets are always bought on the cinema's own page.
 
 Ratings are not shown yet. When they are, they're opt-in and credit OMDb.

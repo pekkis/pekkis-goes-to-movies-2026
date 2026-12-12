@@ -3,34 +3,33 @@ import { LabelRule } from "../labels.ts";
 import { defineSites, SiteBase, SiteVenue } from "../sites.ts";
 
 /**
- * eTiketti sites: small cinemas whose own sites are server-rendered by the eTiketti
- * platform. There is no public API (etiketti.app's API is behind Cloudflare), so the
- * adapter reads the programme listing and each film page as HTML.
+ * eTiketti sites: small cinemas that sell tickets on the eTiketti platform. They are read
+ * from eTiketti's public showtimes API with a personal key (`ETIKETTI_KEY`), by agreement
+ * with eTiketti POS Oy (2026-12-12): free while the service is non-commercial, at most one
+ * request per 45 minutes, `utm_source` on every link to a cinema, "Lähde: etiketti.app"
+ * credited. The API replaces every other automated read of these cinemas' sites.
  *
- * Adding a cinema = adding an entry here. Check, as a visitor would:
- * - `{base}/elokuvat/ohjelmistossa` lists the films ("Powered by eTiketti" in the footer),
- * - a film page's screening rows print a place line ("STAR | SALI 4"): its venue part goes
- *   into `place`. `pnpm pull` warns `unclaimed-place` for a place no venue claims.
+ * One response holds every cinema: a site is its `clientId`, a venue its `theaterId`.
+ * `pnpm pull` warns `unclaimed-theater` for a theater no venue claims.
  *
- * Origin: Leffavuoro (vendor/leffavuoro/scripts/providers/etiketti.py, AGPL-3.0),
- * re-verified 2026-10-10 against the live sites.
+ * Origin: Leffavuoro (vendor/leffavuoro/scripts/providers/etiketti.py, AGPL-3.0) for the
+ * list of cinemas, re-verified 2026-10-10 against the live sites.
  */
 
 export const EtikettiVenue = SiteVenue.extend({
   /**
-   * The venue's part of the place line, e.g. "TRIO 123" in "TRIO 123 | VIP-SALI" or
-   * "TAPIO" in "JOENSUU | TAPIO | TAPIO 3" (case-insensitive, whole part). The part after
-   * it is the room. Leave out for the one venue whose rows print no place line.
+   * The API's `theater.theaterId`, unique within a client. Absent for a venue not seen in
+   * the API yet: its shows then warn `unclaimed-theater` with the id to add.
    */
-  place: z.string().min(1).optional(),
+  theaterId: z.number().int().nonnegative().optional(),
 });
 export type EtikettiVenue = z.infer<typeof EtikettiVenue>;
 
 export const EtikettiSite = SiteBase.extend({
-  /** Where the eTiketti pages live, if not the homepage (Star: lippu.…). */
-  base: z.url().optional(),
+  /** The API's `clientId` ("indola" is Bio Rex Kokkola). */
+  clientId: z.string().min(1),
   venues: z.array(EtikettiVenue).min(1),
-  /** "Ei tekstitystä" is printed even when there are subtitles: treat as unknown. */
+  /** "XX" (no subtitles) is given even when there are subtitles: treat as unknown. */
   noSubtitlesUnreliable: z.boolean().optional(),
   /** Site-specific tag rules, looked up before the shared LABELS table. */
   tags: z.record(z.string(), LabelRule).optional(),
@@ -39,13 +38,22 @@ export const EtikettiSite = SiteBase.extend({
 });
 export type EtikettiSite = z.infer<typeof EtikettiSite>;
 
-export const baseOf = (site: EtikettiSite): string => site.base ?? site.homepage;
+/** Ours, on every link to an eTiketti cinema's pages (eTiketti's terms). */
+export const UTM_SOURCE = "pekkisgoestomovies";
+
+/** A cinema's URL with our `utm_source` added; any other parameters kept. */
+export const withUtm = (url: string): string => {
+  const u = new URL(url);
+  u.searchParams.set("utm_source", UTM_SOURCE);
+  return u.toString();
+};
 
 const V = "2026-10-10";
 
 export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
   {
     provider: "kotkanleffat",
+    clientId: "kotkanleffat",
     name: "Kotkan Leffat",
     homepage: "https://kotkanleffat.fi",
     verifiedAt: V,
@@ -56,7 +64,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/1676791935",
         name: "Kinopalatsi",
         city: "Kotka",
-        place: "KINOPALATSI",
+        theaterId: 4,
       },
       {
         slug: "trio-123",
@@ -66,13 +74,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "nominatim",
         name: "Trio 123",
         city: "Kotka",
-        place: "TRIO 123",
+        theaterId: 5,
       },
     ],
-    notes: 'Leffavuoro saw no place line for Kinopalatsi; on 2026-10-10 it prints "KINOPALATSI".',
   },
   {
     provider: "biorexkokkola",
+    clientId: "indola",
     name: "Bio Rex Kokkola",
     homepage: "https://www.biorex.org",
     verifiedAt: V,
@@ -85,17 +93,17 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/207728869",
         name: "Bio Rex",
         city: "Kokkola",
-        place: "BIO 1&2 REX",
+        theaterId: 4,
       },
     ],
     notes: "Independent; not the BioRex chain.",
   },
   {
     provider: "savonkinot",
+    clientId: "savonkinot",
     name: "Savon Kinot",
     homepage: "https://www.savonkinot.fi",
     verifiedAt: V,
-    notes: 'Place lines are "CITY | CINEMA | ROOM"; a room repeating the cinema means no room.',
     // A youth night of films in Savonlinna, the cinema's own strand (2026-11-28).
     tags: { "Savonlinnan nuorten leffayö": { series: "Savonlinnan nuorten leffayö" } },
     venues: [
@@ -107,7 +115,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/256080035",
         name: "Tapio",
         city: "Joensuu",
-        place: "TAPIO",
+        theaterId: 4,
       },
       {
         slug: "killa",
@@ -117,7 +125,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/1150666518",
         name: "Killa",
         city: "Savonlinna",
-        place: "KILLA",
+        theaterId: 5,
       },
       {
         slug: "kuvalinna",
@@ -127,13 +135,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/7276302404",
         name: "Kuvalinna",
         city: "Savonlinna",
-        place: "KUVALINNA",
+        theaterId: 6,
       },
       {
         slug: "kuvalipas",
         name: "Kuvalipas",
         city: "Iisalmi",
-        place: "KUVALIPAS",
+        theaterId: 7,
         address: "Pohjolankatu 6",
         postalCode: "74100",
         geo: { lat: 63.558534, lon: 27.191831 },
@@ -147,7 +155,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/12304430425",
         name: "Maxim",
         city: "Varkaus",
-        place: "MAXIM",
+        theaterId: 8,
       },
       {
         slug: "kinohovi",
@@ -156,12 +164,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:way/340118158",
         name: "Kino-Hovi",
         city: "Kitee",
-        place: "KINO-HOVI",
+        theaterId: 9,
       },
     ],
   },
   {
     provider: "kinopirtti",
+    clientId: "kinopirtti",
     name: "Kinopirtti",
     homepage: "https://kinopirtti.fi",
     verifiedAt: V,
@@ -174,12 +183,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "nominatim",
         name: "Kinopirtti",
         city: "Kemi",
-        place: "KINOPIRTTI",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "leffabuumi",
+    clientId: "leffabuumi",
     name: "Leffabuumi",
     homepage: "https://leffabuumi.fi",
     verifiedAt: V,
@@ -190,7 +200,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/1100527721",
         name: "Kinolinna",
         city: "Mikkeli",
-        place: "KINOLINNA",
+        theaterId: 1,
       },
       {
         slug: "ritz",
@@ -200,7 +210,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/600298243",
         name: "Ritz",
         city: "Mikkeli",
-        place: "RITZ",
+        theaterId: 2,
       },
       {
         slug: "kino-saimaa",
@@ -210,15 +220,19 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/8734612902",
         name: "Kino Saimaa",
         city: "Puumala",
-        place: "KINO SAIMAA",
+        theaterId: 3,
       },
     ],
   },
   {
     provider: "studio123jarvenpaa",
+    clientId: "jpstudiot",
     name: "Studio 123 Järvenpää",
     homepage: "https://studiot123.com",
     verifiedAt: V,
+    // The cinema's own Wednesday strand, as a film type and a title prefix (2026-12-12).
+    tags: { "Ke-Kino": { series: "Ke-Kino" } },
+    titlePrefixes: { "Ke-Kino": { series: "Ke-Kino" } },
     venues: [
       {
         slug: "jarvenpaa",
@@ -228,12 +242,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/298100934",
         name: "Studio 123",
         city: "Järvenpää",
-        place: "STUDIO 123",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "studio123kouvola",
+    clientId: "studio123",
     name: "Studio 123 Kouvola",
     homepage: "https://studio123.fi",
     verifiedAt: V,
@@ -246,12 +261,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/473696813",
         name: "Studio 123",
         city: "Kouvola",
-        place: "STUDIO 123",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "ihmekompleksi",
+    clientId: "ihmekompleksi",
     name: "Ihme Kompleksi",
     homepage: "https://ihmekompleksi.fi",
     verifiedAt: V,
@@ -260,7 +276,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         slug: "kankaanpaa",
         name: "Ihme Kompleksi",
         city: "Kankaanpää",
-        place: "IHME KOMPLEKSI",
+        theaterId: 4,
         address: "Keskuskatu 28",
         postalCode: "38700",
         geo: { lat: 61.807582, lon: 22.385363 },
@@ -270,6 +286,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
   },
   {
     provider: "kino123",
+    clientId: "kino123",
     name: "Kino 123",
     homepage: "https://kino123.fi",
     verifiedAt: V,
@@ -282,12 +299,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:way/206082598",
         name: "Kino 123",
         city: "Kouvola",
-        place: "KINO 123",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "kinotar",
+    clientId: "kinotar",
     name: "Kinotar 123",
     homepage: "https://jamsankinotar.fi",
     verifiedAt: V,
@@ -300,16 +318,17 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "nominatim",
         name: "Kinotar 123",
         city: "Jämsä",
-        place: "KINOTAR 123",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "kinojuha",
+    clientId: "kinojuha",
     name: "Kino Juha",
     homepage: "https://kinojuha.fi",
     verifiedAt: V,
-    notes: "Two places on one listing: the main hall and the VIP-Sali, each its own venue.",
+    notes: "Two theaters on one client: the main hall and the VIP-Sali, each its own venue.",
     // A daytime screening; the price is the ticket's own, read elsewhere (2026-11-03).
     tags: { "Päivänäytös 12€": {} },
     venues: [
@@ -321,7 +340,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:way/305580053",
         name: "Kino Juha",
         city: "Nurmijärvi",
-        place: "KINO JUHA",
+        theaterId: 4,
       },
       {
         slug: "vip-sali",
@@ -331,12 +350,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/13684947367",
         name: "Kino Juha VIP-Sali",
         city: "Nurmijärvi",
-        place: "VIP-SALI",
+        theaterId: 5,
       },
     ],
   },
   {
     provider: "biogrand",
+    clientId: "biogrand",
     name: "Bio Grand",
     homepage: "https://biogrand.fi",
     verifiedAt: V,
@@ -349,12 +369,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/477201172",
         name: "Bio Grand",
         city: "Vantaa",
-        place: "BIO GRAND",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "biovuoksi",
+    clientId: "biovuoksi",
     name: "Bio Vuoksi",
     homepage: "https://biovuoksi.fi",
     verifiedAt: V,
@@ -366,12 +387,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/3790585786",
         name: "Bio Vuoksi",
         city: "Imatra",
-        place: "BIO VUOKSI",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "kinoiiris",
+    clientId: "kinoiiris",
     name: "Kino Iiris",
     homepage: "https://kinoiiris.com",
     verifiedAt: V,
@@ -384,12 +406,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/5261729786",
         name: "Kino Iiris",
         city: "Lahti",
-        place: "KINO IIRIS",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "joutsankino",
+    clientId: "joutsankino",
     name: "Joutsan Kino",
     homepage: "https://kino.joutsa.fi",
     verifiedAt: V,
@@ -402,12 +425,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "nominatim",
         name: "Joutsan Kino",
         city: "Joutsa",
-        place: "JOUTSAN KINO",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "kkino",
+    clientId: "k-kino",
     name: "K-Kino",
     homepage: "https://k-kino.fi",
     verifiedAt: V,
@@ -421,12 +445,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "nominatim",
         name: "K-Kino",
         city: "Kangasala",
-        place: "K-KINO",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "biograni",
+    clientId: "biograni",
     name: "Bio Grani",
     homepage: "https://biograni.fi",
     verifiedAt: V,
@@ -439,16 +464,18 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/614453911",
         name: "Bio Grani",
         city: "Kauniainen",
-        place: "BIO GRANI",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "cine",
+    clientId: "cine",
     name: "Cine",
     homepage: "https://kiertue.cine.fi",
     verifiedAt: V,
-    notes: 'Touring cinema; place lines are "TOWN | HALL".',
+    notes:
+      "Touring cinema. Nikkilä was not in the API's first response (2026-12-12): no theaterId yet.",
     venues: [
       {
         slug: "keuda-talo",
@@ -458,7 +485,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/9839721870",
         name: "Cine Keuda-talo",
         city: "Kerava",
-        place: "CINE KEUDA-TALO",
+        theaterId: 4,
       },
       {
         slug: "nikkila",
@@ -468,12 +495,12 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "nominatim",
         name: "Cine Nikkilä",
         city: "Sipoo",
-        place: "CINE NIKKILÄ",
       },
     ],
   },
   {
     provider: "kinokaustinen",
+    clientId: "kinokaustinen",
     name: "Kino Kaustinen",
     homepage: "https://kinokaustinen.fi",
     verifiedAt: "2026-10-15",
@@ -488,12 +515,13 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         postalCode: "69600",
         geo: { lat: 63.5451684, lon: 23.6965105 },
         geoSource: "osm:way/768088981",
-        place: "KINO KAUSTINEN",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "cinemaniagara",
+    clientId: "niagara",
     name: "Cinema Niagara",
     homepage: "https://cinemaniagara.fi",
     verifiedAt: V,
@@ -502,12 +530,11 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
     // elsewhere "Puola" could as well be a language.
     // "Cinemadrome": a night of genre classics, several on 35 mm (2026-10-24; seen 2026-10-18).
     tags: {
+      "Ensi-ilta": {},
       Puola: { series: "Puolalaisia elokuvia" },
       Cinemadrome: { series: "Cinemadrome" },
     },
-    notes:
-      'Own template: no place line, time in .time, labels without colons. "Ensi-ilta" is the ' +
-      "original premiere here, so it is not used.",
+    notes: '"Ensi-ilta" here is the original premiere, not a Finnish one: kept as a label only.',
     venues: [
       {
         slug: "tampere",
@@ -515,14 +542,15 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/896600870",
         name: "Cinema Niagara",
         city: "Tampere",
+        theaterId: 4,
       },
     ],
   },
   {
     provider: "elokuvateatteristar",
+    clientId: "star",
     name: "Elokuvateatteri Star",
     homepage: "https://elokuvateatteristar.fi",
-    base: "https://lippu.elokuvateatteristar.fi",
     verifiedAt: V,
     noSubtitlesUnreliable: true,
     venues: [
@@ -534,7 +562,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "osm:node/355551782",
         name: "Star",
         city: "Oulu",
-        place: "STAR",
+        theaterId: 4,
       },
     ],
   },
@@ -543,6 +571,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
     // while the front page ran on eTiketti. Same provider id and venue slug, so the venue
     // keeps its history.
     provider: "kinomarilyn",
+    clientId: "marilyn",
     name: "Kino Marilyn",
     homepage: "https://kinomarilyn.fi",
     verifiedAt: "2026-10-25",
@@ -553,7 +582,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         slug: "loviisa",
         name: "Kino Marilyn",
         city: "Loviisa",
-        place: "KINO MARILYN",
+        theaterId: 4,
         address: "Kuningattarenkatu 17",
         postalCode: "07900",
         geo: { lat: 60.458467, lon: 26.225406 },
@@ -563,6 +592,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
   },
   {
     provider: "haapamaenelokuvat",
+    clientId: "haapamaki",
     name: "Haapamäen Elokuvat",
     homepage: "https://haapamaenelokuvat.fi",
     verifiedAt: V,
@@ -571,7 +601,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         slug: "haapamaki",
         name: "Haapamäen Elokuvat",
         city: "Keuruu",
-        place: "HAAPAMÄEN ELOKUVAT",
+        theaterId: 4,
         address: "Pihlajavedentie 1A",
         postalCode: "42800",
         geo: { lat: 62.253529, lon: 24.456869 },

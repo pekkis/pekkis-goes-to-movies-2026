@@ -90,8 +90,16 @@ describe("site configs", () => {
     ]);
   });
 
-  it("keeps every eTiketti site configured while the platform is paused (2026-11-30)", () => {
+  it("gives every eTiketti site its own API client, and every venue a theater id", () => {
     expect(ETIKETTI_SITES).toHaveLength(23);
+    const clients = ETIKETTI_SITES.map((s) => s.clientId);
+    expect(new Set(clients).size).toBe(clients.length);
+    // Cine Nikkilä was not in the API yet (2026-12-12).
+    expect(
+      ETIKETTI_SITES.flatMap((s) =>
+        s.venues.filter((v) => v.theaterId === undefined).map((v) => `${s.provider}/${v.slug}`),
+      ),
+    ).toEqual(["cine/nikkila"]);
   });
 
   it("every configured Nexxo venue has coordinates", () => {
@@ -130,12 +138,11 @@ describe("restrictToVenues", () => {
   });
 });
 
-describe("paused platforms (2026-11-30)", () => {
-  it("does not pull eTiketti, whose owner asked us not to read its pages, and says why", () => {
-    expect(ADAPTERS.filter((a) => a.platform === "etiketti")).toEqual([]);
-    expect(selectAdapters(["etiketti"])).toBeUndefined();
-    expect(pausedReason(["savonkinot"])).toMatch(/eTiketti/);
-    expect(pausedReason(["etiketti"])).toMatch(/eTiketti/);
-    expect(pausedReason(["finnkino"])).toBeUndefined();
+describe("paused platforms", () => {
+  it("pulls eTiketti again, through its API (2026-12-12)", () => {
+    expect(ADAPTERS.filter((a) => a.platform === "etiketti")).toHaveLength(23);
+    expect(selectAdapters(["etiketti"])).toHaveLength(23);
+    expect(pausedReason(["savonkinot"])).toBeUndefined();
+    expect(pausedReason(["etiketti"])).toBeUndefined();
   });
 });

@@ -49,6 +49,8 @@ pnpm pull && pnpm data:push
 
 Set `DEPLOY_TARGET=user@host:/srv/pgtm` in your home `.env`. Ingest is idempotent and keeps history, as locally. Your local `pnpm ingest` still works for the local database.
 
+The home `.env` also needs `TMDB_APIKEY` and `ETIKETTI_KEY` (eTiketti's personal key, by agreement: never share it or commit it). Without the key, the 23 eTiketti providers fail the pull with "ETIKETTI_KEY is not set"; the rest go on.
+
 ### The push key
 
 The home server pushes with its own key, `~/.ssh/pgtm-push`, which production allows only the three commands of `data:push`: [scripts/push-gate.sh](../scripts/push-gate.sh), installed as `~/bin/pgtm-push-gate` there and named in `~/.ssh/authorized_keys`:

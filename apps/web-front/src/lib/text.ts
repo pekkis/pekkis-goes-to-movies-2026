@@ -54,6 +54,8 @@ export const fi = {
   osmNotice: "Teattereiden sijainnit © OpenStreetMap-tekijät (ODbL).",
   helsinkiNotice:
     "Osa näytöksistä Helsingin ja Espoon kaupunkien Linked Events -rajapinnoista (CC BY 4.0).",
+  /** eTiketti's terms: its cinemas' showtimes credit it. */
+  etikettiNotice: "eTiketti-teattereiden näytökset: Lähde: etiketti.app.",
   // Posters and film pages.
   posterOf: (title: string) => `${title} – juliste`,
   noPoster: (title: string) => `${title} – ei julistetta`,

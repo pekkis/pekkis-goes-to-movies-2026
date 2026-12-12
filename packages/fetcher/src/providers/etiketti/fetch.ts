@@ -1,37 +1,60 @@
+import type { JsonCache } from "../../lib/cache.ts";
 import type { HttpClient } from "../../lib/http.ts";
-import { filmLinks, isEmptyProgramme } from "./parse.ts";
-import type { EtikettiRawSnapshot } from "./raw.ts";
-import { baseOf, type EtikettiSite } from "./sites.ts";
+import { EtikettiResponse, type EtikettiRawSnapshot } from "./raw.ts";
+import type { EtikettiSite } from "./sites.ts";
 
-/** More film pages than this means something is off: fail rather than hammer the site. */
-export const PAGE_BUDGET = 120;
+export const SHOWTIMES_URL = "https://etiketti.app/api/public/v1/showtimes";
 
-export type FetchOptions = { from: string; days: number; now?: () => Date };
+/** eTiketti's terms: at most one request per 45 minutes, served from our own cache between. */
+export const MIN_INTERVAL_MS = 45 * 60_000;
+
+/** The whole response, as cached: every eTiketti cinema at once. */
+export type Showtimes = { fetchedAt: string; data: unknown[] };
+
+/** I/O only: one GET of every cinema's showtimes (the key travels in the client's headers). */
+export const loadShowtimes = async (
+  http: HttpClient,
+  now: () => Date = () => new Date(),
+): Promise<Showtimes> => {
+  const fetchedAt = now().toISOString();
+  const body = EtikettiResponse.parse(await http.getJson(SHOWTIMES_URL));
+  return { fetchedAt, data: body.data };
+};
+
+const inFlight = new Map<string, Promise<Showtimes>>();
 
 /**
- * I/O only: the programme listing, then each film page it links (every film page carries
- * all of its screenings). GET only; `/salikartta` (the booking flow) is never requested.
+ * One request serves all 23 sites: adapters running at the same time share it, later ones
+ * (and later pulls within 45 minutes) read the cache. A failure is shared too, so a pull
+ * never retries it site by site.
  */
-export const fetchEtiketti = async (
-  http: HttpClient,
-  site: EtikettiSite,
-  { from, days, now = () => new Date() }: FetchOptions,
-): Promise<EtikettiRawSnapshot> => {
-  const fetchedAt = now().toISOString();
-  const base = baseOf(site);
-  const listing = await http.getText(`${base}/elokuvat/ohjelmistossa`);
-  const paths = filmLinks(listing);
-  if (paths.length === 0 && !isEmptyProgramme(listing)) {
-    throw new Error(
-      `${base}: no film links and no "empty programme" notice; has the page changed?`,
-    );
+export const sharedShowtimes = (
+  cache: JsonCache,
+  key: string,
+  load: () => Promise<Showtimes>,
+): Promise<Showtimes> => {
+  let pending = inFlight.get(key);
+  if (!pending) {
+    pending = cache.get(key, MIN_INTERVAL_MS, load);
+    inFlight.set(key, pending);
   }
-  if (paths.length > PAGE_BUDGET) {
-    throw new Error(`${base}: ${paths.length} film pages exceeds the budget of ${PAGE_BUDGET}`);
-  }
-  const films: Record<string, string> = {};
-  for (const path of paths) {
-    films[path] = await http.getText(`${base}${path}`);
-  }
-  return { fetchedAt, from, days, listing, films };
+  return pending;
 };
+
+/** A site's own rows of the shared response; the parser validates them. */
+export const siteSnapshot = (
+  showtimes: Showtimes,
+  site: EtikettiSite,
+  { from, days }: { from: string; days: number },
+): EtikettiRawSnapshot => ({
+  fetchedAt: showtimes.fetchedAt,
+  from,
+  days,
+  shows: showtimes.data.filter(
+    (row) =>
+      typeof row === "object" &&
+      row !== null &&
+      "clientId" in row &&
+      row.clientId === site.clientId,
+  ),
+});

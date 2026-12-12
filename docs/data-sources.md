@@ -109,7 +109,7 @@ Filtered out: ids 6, 15 and 16 (`xxx` name prefix, closed) and id 11 (the compan
 Origin: Leffavuoro's `scripts/providers/cinemantsala.py`, re-verified with three GETs.
 
 - **Same API as BioRex** on the cinema's own host: `https://mantsala.cine.fi/webservices/` `cinemas/getCinemasList`, `show_times/getShowTimesDays?cinema_id=1&date=&number_of_days=` **[V]**. No key, no session.
-- **Two cinemas in the list:** 1 Cine Mäntsälä, and 2 **Cine Keuda-talo** (Kerava), which we read from eTiketti (`kiertue.cine.fi`) **[V]**. Neither source had Keuda-talo shows on 2026-10-13. The site config reads cinema 1 only, so a venue never appears twice.
+- **Two cinemas in the list:** 1 Cine Mäntsälä, and 2 **Cine Keuda-talo** (Kerava), which we read from eTiketti **[V]**. Neither source had Keuda-talo shows on 2026-10-13. The site config reads cinema 1 only, so a venue never appears twice.
 - **No coordinates** in the API **[V]**: set in `config/venue-overrides.json` (OSM way 1225638695, with the API's own address).
 - **Rows** look like BioRex's **[V]**:
   - the same rating icons (`rating_fi_12.svg`) and `business_date` convention;
@@ -1033,52 +1033,48 @@ Set up on 2026-10-10. Code: `packages/fetcher/src/ratings/omdb.ts`, run by `pnpm
 
 ---
 
-## eTiketti (server-rendered HTML)
+## eTiketti (public API, by agreement)
 
-**Paused since 2026-11-30 [V].** From 2026-11-25 eTiketti's Cloudflare refused all automated traffic (13 of our 23 sites; the challenge keys on the client's TLS handshake, measured 2026-11-29). Asked, eTiketti answered that scraping is not the way to read its systems and that it offers an API under a written agreement (purpose, attribution, purchase links to the cinemas), and asked us not to get around the block. We do not, and since 2026-11-30 none of its sites is read, not even those Cloudflare still let through: the platform is in `PAUSED_PLATFORMS` in the registry, and `pnpm pull --provider etiketti` says why. The code, the site config and the provider and venue ids are kept, so an agreed API can replace `fetch.ts` (and `parse.ts` as needed) and the history continues. The screenings already ingested are left as they are and pass with their dates.
+**Read through eTiketti's public showtimes API since 2026-12-12 [V].** From 2026-11-25 eTiketti's Cloudflare refused automated traffic; asked, eTiketti offered an API under a written agreement and asked us not to get around the block. We paused the platform on 2026-11-30 (none of its pages read since). On 2026-12-12 eTiketti POS Oy gave the maintainer a personal key, with these terms (summarised from their email):
 
-Profiled on 2026-10-10 against all 21 sites (listing + 2 film pages each). **Kino Marilyn** (Loviisa) joined on 2026-10-25, moved from Nexxo: its Nexxo API answered 404 and the front page ran on eTiketti [V]. The same provider id and venue slug keep the venue's history. Adapter: `packages/fetcher/src/providers/etiketti/`, sites in `sites.ts`. Origin: Leffavuoro's `scripts/providers/etiketti.py`, re-verified.
+- free while the service is non-commercial; advertising, paid features or other income need a new agreement;
+- the key is personal: never shared, never in the repository (`ETIKETTI_KEY` in `.env` only);
+- at most one request per 45 minutes, kept in our own cache;
+- the API **replaces every other automated read** of eTiketti cinemas' sites;
+- ticket links go to the cinema's own sales, and every link to a cinema's pages carries our `utm_source`;
+- images and descriptions, if used, credit the cinema's site (we use neither: TMDB only); requests to `cdn.etiketti.app` would need the key too (we make none);
+- "Lähde: etiketti.app" shown where its showtimes are.
 
-### Pages [V]
+Adapter: `packages/fetcher/src/providers/etiketti/`, sites in `sites.ts`. The provider, venue, film and screening ids are those of the HTML adapter, so the history continues.
 
-- **Listing:** `GET {base}/elokuvat/ohjelmistossa` links every film page as `/elokuvat/{id}/{slug}`. Niagara's listing has no `.movie-list` container, so links are found by URL pattern.
-- **Film page:** carries **all** of the film's screenings, so there is no paging and no date parameter. About 15 film pages per site, ~330 pages a day for all 21.
-- **Screening rows:** `<div class="item {location} date-D.M.YYYY">`. The second class is a location word (`kotka`, `joensuu`, `nurmijÄrvi`: oddly cased).
-  - **Kotka template (20 sites):** "LA 10.10. klo 20.00", then a details paragraph "PLACE<br>Lippu 18,00€<br>Vapaat paikat 10/22". Some rows put a tag box and an empty `<p></p>` before it, so the parser finds the paragraph by content, not position.
-  - **Niagara:** time in `.time`, price in `.show-price`, "Paikkoja vapaana: 124/127", and no place line.
-  - **Ticket link:** `/salikartta?id=N` on the cinema's own host. Copied, never requested. The id is the show id.
-- **Place lines** vary by site:
+### API [V, 2026-12-12]
 
-  | Shape                    | Example                                                           |
-  | ------------------------ | ----------------------------------------------------------------- |
-  | `CINEMA \| ROOM`         | `STAR \| SALI 4`, `TRIO 123 \| VIP-SALI`, `BIO 1&2 REX \| DIGI 1` |
-  | `CITY \| CINEMA \| ROOM` | `JOENSUU \| TAPIO \| TAPIO 3`, `MIKKELI \| KINOLINNA \| VIP`      |
-  | `CITY \| CINEMA`         | `KERAVA \| CINE KEUDA-TALO`, `SAVONLINNA \| KUVALINNA`            |
-  | Room repeats the cinema  | `IISALMI \| KUVALIPAS \| KUVALIPAS`                               |
-  | Cinema only              | `KINO JUHA`, `VIP-SALI`                                           |
+- **Request:** `GET https://etiketti.app/api/public/v1/showtimes` with the header `etiketti-key` and our User-Agent. One response holds **every** eTiketti cinema: 663 shows from 23 clients, `meta.from`–`meta.to` 8 days from today, 5.7 MB. Whether it takes date parameters is not known [A]; not tried.
+- **One request per pull:** the 23 site adapters share it (in flight, then from `data/cache/etiketti/`, 45 minutes). The cache is per machine: a laptop pull within 45 minutes of the home server's would make a second request, so pull eTiketti locally away from the timer's hours.
+- **Sites and venues:** a site is its `clientId`, a venue its `theater.theaterId`. Most clients have one theater, id 4. Not obvious: `indola` is Bio Rex Kokkola, `jpstudiot` Studio 123 Järvenpää, `studio123` Studio 123 Kouvola. Savon Kinot's theaters are 4–9, Leffabuumi's 1–3, Kotka's and Kino Juha's 4–5. Cine Nikkilä had no shows, so no `theaterId` yet. A show at a theater no venue claims warns `unclaimed-theater`.
+- **Ids:** `showId` is the old `/salikartta?id=`, `movie.movieId` the old `/elokuvat/{id}`; rooms come from `screen.name` ("TRIO 1", "Kinopalatsi") as before.
+- **Fields read:**
+  - `startsAt` and `endsAt` (UTC);
+  - `availability.status`: `available`, `limited` → few left, `soldOut`;
+  - `price.amount` in euros;
+  - `purchaseUrl`: copied, with `utm_source=pekkisgoestomovies`;
+  - `tags[].name.fi`, through the shared label table, as before;
+  - `movie.title.fi`: prefixes and version markers as before;
+  - `movie.type`: "Elokuva", or "Ooppera & Baletti", "Tapahtuma" or a cinema's strand ("Kuvi", "Ke-Kino", "Hopeatähti");
+  - `movie.language.code` and `movie.subtitles.code`: Maccs Box codes, as at Nexxo and Johku (`FI`, `OV`, `FI-SE`, `XX`);
+  - `movie.dimension.code`;
+  - `movie.ageRating.name.fi` ("K-12", "S", "Ei tiedossa");
+  - `movie.durationMinutes`;
+  - `movie.genres`;
+  - `movie.externalIds.imdbId` (65 of 663 shows), which makes the TMDB match exact.
+- **Not read:** descriptions, images, cast, trailers (TMDB only), and `movie.spokenLanguages`, the film's languages, not the version's.
 
-  The adapter matches one part exactly to a venue's `place` and takes the part after it as the room. Savon Kinot's lines gained the city part since Leffavuoro's notes. Kotka's Kinopalatsi now prints "KINOPALATSI", and Kitee's is "KINO-HOVI".
+### The HTML adapter (2026-10-10 to 2026-11-30)
 
-- **Film facts** are `<span class="label">` followed by text, with a colon on most sites and without on Niagara:
-  - `Kesto` ("2 h 9 min");
-  - `Kieli`: "englanti", "suomi", "Alkuperäinen" (original, which tells us nothing, so audio is left unknown);
-  - `Tekstitys`: "Suomi ja ruotsi", "Ei tekstitystä";
-  - `Ensi-ilta`: the Finnish premiere, except on Niagara where it is the original one, so it is not used;
-  - `Valmistumisvuosi` (production year, Niagara only).
+It read `{base}/elokuvat/ohjelmistossa` and every film page, about 330 pages a day, and matched each row's place line ("JOENSUU | TAPIO | TAPIO 3") to a venue. It was profiled on 2026-10-10 against all 21 sites. **Kino Marilyn** (Loviisa) joined on 2026-10-25, moved from Nexxo; the same provider id and venue slug keep its history. Origin: Leffavuoro's `scripts/providers/etiketti.py`. Notes from that time:
 
-  Age comes from `ikarajat/fi-12.svg`. Genres are in `span.movie-genre`, or in a "Genre" label on Niagara.
-
-- **Tags** (`<span class="tag">`), on most sites:
-  - "Viimeinen näytös" → `last-screening`
-  - "Edullinen päivänäytös" → `discount`
-  - "Anniskelunäytös" → licensed; an `anniskelu.svg` icon also means licensed
-  - "Erikoisnäytös" → ignored
-  - read through the shared label table, so "Kiirehdi" is `few-left`, "Puhuttu suomeksi" Finnish audio, "35mm" the projection, "Anniskelunäytös K18" licensed with K-18 [V, 2026-10-16]
-  - a tag the series registry knows ("Matinea", "Kuvi", "Tampere Film Festival") is a series; anything else is an unmapped label (`tag:…`), no longer a series (e.g. "Saatana saapuu valkokankaalle" until the registry takes it in)
-- **Title variants:**
-  - **Version markers**, at the end, in brackets or after a comma: "(DUB)", "(Dub.)", "DUB", "DUP." (typo), "SUB", "(ORIG)", "(suomeksi)", ", englanniksi", "(på svenska)", "2D", "– ohjaajan versio". They become audio, dubbed or dimension data and are stripped, so all versions match one TMDB film.
-  - **Labels**, as a prefix or after a dash: "Ennakkonäytös:", "Vauvakino", "Ooppera:".
-- **Access:** all 21 sites answered our User-Agent with 200, including the ones that block GitHub runners. A whole-run pull took 99 s with 6 sites at a time.
+- Niagara's "Ensi-ilta" is the original premiere, not the Finnish one; the API's tag is kept as a label only there.
+- Niagara and Star print "no subtitles" even when there are subtitles (`noSubtitlesUnreliable`); the API's `XX` is treated the same way there.
 
 ### Coordinates
 
