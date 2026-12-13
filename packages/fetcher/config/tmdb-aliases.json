@@ -1288,5 +1288,65 @@
     "tmdb": 819126,
     "title": "Muistojeni Kahvila",
     "note": "Le Café de mes Souvenirs (2021, FI/FR), as finnkino:film:HO00000683; 105 min. TMDB has no Finnish title."
+  },
+  "biodux:film:hexed-den-magiska-varlden": {
+    "tmdb": 1538497,
+    "title": "Hexed: Den magiska världen",
+    "note": "Hexed (2026, US/CA), Finnish title Billie maailmojen välissä; Bio Dux prints the Swedish one. 109 vs 103 min, as other cinemas list it."
+  },
+  "biomarilyn:film:786": {
+    "tmdb": 562,
+    "title": "Die Hard",
+    "note": "Die Hard (1988), Bio Marilyn's Christmas special; original title Die Hard, 132 min as on TMDB. Too old for automatic matching without a year."
+  },
+  "biomarilyn:film:1073": {
+    "tmdb": 1170608,
+    "title": "Dyyni: osa kolme",
+    "note": "Dune: Part Three (2026), original title as given; 140 vs 150 min."
+  },
+  "kinohamina:film:dyyni-osa-3": {
+    "tmdb": 1170608,
+    "title": "Dyyni: Osa 3",
+    "note": "Dune: Part Three (2026), \"Osa 3\" for \"Osa kolme\"; 150 min as on TMDB."
+  },
+  "kinohuovi:film:avengers-doomsday-kostajat-tuomiopaiva": {
+    "tmdb": 1003596,
+    "title": "AVENGERS : DOOMSDAY, KOSTAJAT : TUOMIOPÄIVÄ",
+    "note": "Avengers: Doomsday (2026), with a Finnish translation of the title appended; 150 vs 152 min."
+  },
+  "cinemaniagara:film:180": {
+    "tmdb": 941,
+    "title": "Lethal Weapon",
+    "note": "Lethal Weapon (1987, US), a Cinemadrome classic; 109 vs 110 min. Too old for automatic matching without a year."
+  },
+  "cinemantsala:film:1055": {
+    "tmdb": 1459622,
+    "title": "Me olemme Pariisin orkesteri",
+    "note": "Nous, l'Orchestre (2026, FR), the only film of the Finnish title on TMDB; a documentary, as the cinema says. 101 vs 90 min (the slot)."
+  },
+  "kinoregina:film:182858": {
+    "tmdb": 34796,
+    "title": "SUURKAUPUNGIN TYTTÖ",
+    "note": "City Girl (Murnau, 1930, US), in Regina's F. W. Murnau series; 90 vs 88 min."
+  },
+  "kinoregina:film:183030": {
+    "tmdb": 977,
+    "title": "TABU",
+    "note": "Tabu: A Story of the South Seas (Murnau, 1931, US), in Regina's F. W. Murnau series; 86 min as on TMDB. Not Tabu (2012)."
+  },
+  "kinoregina:film:134542": {
+    "tmdb": 581,
+    "title": "DANCES WITH WOLVES",
+    "note": "Dances with Wolves (1990), its 236-minute extended cut (TMDB 181 min for the theatrical one): the same film."
+  },
+  "laitilankino:film:katti-hatussa": {
+    "tmdb": 1117898,
+    "title": "Katti hatussa",
+    "note": "The Cat in the Hat (2026, animated), as other cinemas list it; the cinema gives 83 min, TMDB 108."
+  },
+  "kinokonepaja:film:7207d690-a062-4e3d-a943-d304ae9c8c5d": {
+    "tmdb": 1803956,
+    "title": "Reel Rock Film Tour 20",
+    "note": "Reel Rock 20 (2026), the climbing film tour's twentieth programme; TMDB has no runtime."
   }
 }

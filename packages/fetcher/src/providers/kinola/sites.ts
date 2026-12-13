@@ -96,7 +96,13 @@ export const KINOLA_SITES: KinolaSite[] = defineSites(KinolaSite, [
     programmePath: "/",
     verifiedAt: V,
     notes: "KAVI's cinema. Checkout links go to Kinola's own screening pages (orion.kinola.ee).",
-    titlePrefixes: { Kinokonsertti: { series: "Kinokonsertti" } },
+    // "Vinyl Sessions – Orion (Master of Puppets)": an album heard with a guest, and
+    // "Mountains On Stage -festivaali", a touring festival's evening (2026-12-13).
+    titlePrefixes: {
+      Kinokonsertti: { series: "Kinokonsertti" },
+      "Vinyl Sessions": { series: "Vinyl Sessions", event: true },
+      festivaali: { event: true },
+    },
     venues: [
       {
         slug: "helsinki",

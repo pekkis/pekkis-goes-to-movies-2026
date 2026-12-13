@@ -13,7 +13,12 @@ import {
 } from "@pgtm/model";
 import { dateWindow, helsinkiShowTimeAt } from "@pgtm/model/time";
 import { normalizeLangs } from "../../lib/lang.ts";
-import { COMMON_TITLE_PREFIXES, splitTitlePrefix, splitVersion } from "../labels.ts";
+import {
+  COMMON_TITLE_PREFIXES,
+  isPrivateBooking,
+  splitTitlePrefix,
+  splitVersion,
+} from "../labels.ts";
 import { parseScreenName, parseSubtitles } from "../mycloudcinema/parse.ts";
 import { byStartThenId, finnishRating, tally } from "../parsing.ts";
 import { providerOf, toVenue } from "../sites.ts";
@@ -110,6 +115,10 @@ export const parseGilda = (raw: GildaRawSnapshot, site: GildaSite): ProviderBatc
       }
       const s = parsed.data;
       if (isSet(s.deleted) || (s.show_is_visible != null && !isSet(s.show_is_visible))) {
+        continue;
+      }
+      // A hall booked or a press screening ("Yksityistilaisuus", "Lehdistönäytös", 2026-12-13).
+      if (isPrivateBooking(s.movie_name)) {
         continue;
       }
       const venue = site.venues.find((v) => v.screens.includes(s.cinema_screen_id));

@@ -119,6 +119,8 @@ export const parseBioMarlon = (raw: BioMarlonRawSnapshot, site: BioMarlonSite): 
       if (start.businessDate < window.from || start.businessDate > window.to) {
         continue;
       }
+      const note = m[5];
+      const noteRule = note ? findLabel(note, LABELS) : undefined;
       if (!listings.has(listingId)) {
         listings.set(listingId, {
           id: listingId,
@@ -129,11 +131,10 @@ export const parseBioMarlon = (raw: BioMarlonRawSnapshot, site: BioMarlonSite): 
           ...(rating && { rating }),
           genres: [],
           countries: [],
-          kind: rule?.event ? "event" : "film",
+          // A note can say it too: "Jatsi-ilta" (a jazz evening, 2026-12-13).
+          kind: rule?.event || noteRule?.event ? "event" : "film",
         });
       }
-      const note = m[5];
-      const noteRule = note ? findLabel(note, LABELS) : undefined;
       const audio = version.audio ?? (dubbed ? "fi" : undefined);
       const sourceId = `${filmKey}-${start.startsAt.slice(0, 16).replace(/[-T:]/g, "")}`;
       const id = makeId(P, "show", sourceId);

@@ -112,8 +112,14 @@ export const LABELS: Record<string, LabelRule> = {
   "Ooppera & Baletti": { tags: ["event-cinema"], event: true },
   Konsertti: { tags: ["event-cinema"], event: true },
   Tapahtuma: { event: true },
-  // A programme of short films as one screening (Cinema Niagara, 2026-12-12): not on TMDB.
+  // A programme of short films as one screening (Cinema Niagara, 2026-12-12), or a day of
+  // them, each film named after the prefix (Kino Laika, 2026-12-13): not on TMDB.
   Lyhytelokuvamaraton: { event: true },
+  Lyhytelokuvapäivä: { event: true },
+  // Live music in the cinema (Bio Marlon's row note, 2026-12-13).
+  "Jatsi-ilta": { event: true },
+  // Bio Marilyn's Christmas classics, "JouluSpeciaali:Die Hard" (2026-12-13).
+  JouluSpeciaali: {},
   // Extras, price
   Tekijävierailu: { tags: ["guest"] },
   // "Kyllä isä osaa Espanjassa TEKIJÄVIERAILULLA" (Kino Lumo, Kino Piispanristi, 2026-11-29).
@@ -368,11 +374,12 @@ export const splitDatedLabel = (
 /**
  * A booking that is no public screening, listed in a programme: "Yksityistilaisuus"
  * (Kino Tervakoski 2026-10-17, Bio Pallas 2026-10-19), "Yksityisnäytös", a corporate event
- * ("Yritystapahtuma") or a hall rented out ("Tilavaraus - 6h", BioRex 2026-10-20). Nothing
+ * ("Yritystapahtuma"), a hall rented out ("Tilavaraus - 6h", BioRex 2026-10-20) or a press
+ * screening ("Lehdistönäytös", Gilda 2026-12-13). Nothing
  * to list and nothing missing, so parsers skip it without a warning.
  */
 export const isPrivateBooking = (title: string): boolean =>
-  /^(?:yksityistilaisuus|yksityisnäytös|yksityinen tilaisuus|suljettu tilaisuus|yritystapahtuma|tilavaraus)\b/i.test(
+  /^(?:yksityistilaisuus|yksityisnäytös|yksityinen tilaisuus|suljettu tilaisuus|yritystapahtuma|tilavaraus|lehdistönäytös)\b/i.test(
     title.trim(),
   );
 
@@ -441,9 +448,12 @@ export const splitVersion = (raw: string): { title: string; version: Version } =
       title = bare[1].trim();
       continue;
     }
-    // "(DUB)", "[Eng Audio]" (Ritz), or after a comma or dash: "Unohdettu saari, englanniksi".
-    const m = title.match(/^(.*?)\s*(?:\(([^()]+)\)|\[([^[\]]+)\]|(?:,|\s[–-])\s*([^,()–-]+))$/i);
-    const marker = m && (m[2] ?? m[3] ?? m[4])?.trim();
+    // "(DUB)", "[Eng Audio]" (Ritz), "*Puhumme suomea!*" (Kino Kellokas, 2026-12-13), or after
+    // a comma or dash: "Unohdettu saari, englanniksi".
+    const m = title.match(
+      /^(.*?)\s*(?:\(([^()]+)\)|\[([^[\]]+)\]|\*([^*]+)\*|(?:,|\s[–-])\s*([^,()–-]+))$/i,
+    );
+    const marker = m && (m[2] ?? m[3] ?? m[4] ?? m[5])?.trim();
     const hit = marker ? VERSIONS.find(([re]) => re.test(marker)) : undefined;
     if (!m || !hit || !m[1]) {
       return { title, version };

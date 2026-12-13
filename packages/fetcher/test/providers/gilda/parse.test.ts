@@ -107,6 +107,29 @@ describe("parseGilda", () => {
     expect(gildaSubtitles("SE", "Tekstitetty")).toEqual({ kind: "languages", languages: ["sv"] });
   });
 
+  it("skips private bookings and press screenings (2026-12-13)", () => {
+    const movies = JSON.parse(JSON.stringify(loadFixture("gilda", "movies.json"))) as {
+      fi: {
+        data: { movie_name: string; show_times: { show_time_id: number; movie_name: string }[] }[];
+      };
+    };
+    const [first, second] = movies.fi.data;
+    for (const [film, name] of [
+      [first!, "Yksityistilaisuus"],
+      [second!, "Lehdistönäytös"],
+    ] as const) {
+      film.movie_name = name;
+      film.show_times.forEach((t) => (t.movie_name = name));
+    }
+    const ids = new Set(
+      [...first!.show_times, ...second!.show_times].map((t) => String(t.show_time_id)),
+    );
+    const result = parseGilda(snapshot({ movies }), SITE);
+    expect(result.warnings).toEqual([]);
+    expect(result.screenings.filter((s) => ids.has(s.sourceId))).toEqual([]);
+    expect(result.screenings.length).toBeGreaterThan(0);
+  });
+
   it("skips hidden and deleted shows", () => {
     expect(batch.screenings.find((s) => s.sourceId === "303514")).toBeUndefined();
   });
