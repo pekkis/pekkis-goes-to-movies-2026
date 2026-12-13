@@ -96,6 +96,13 @@ describe("parseBioMarlon", () => {
     const result = parseBioMarlon(snapshot({ html }), SITE);
     expect(result.warnings).toEqual([]);
     const evening = result.screenings.find((s) => s.startsAt === "2026-10-15T17:00:00+03:00");
-    expect(evening?.unmappedLabels).toContain("note:Jatsi-ilta");
+    // A jazz evening is live music: an event, not a film to match (2026-12-13).
+    expect(evening?.labels).toEqual([{ source: "row.note", text: "Jatsi-ilta" }]);
+    expect(result.listings.find((l) => l.id === evening?.listingId)?.kind).toBe("event");
+    const other = parseBioMarlon(
+      snapshot({ html: HTML.replace("to 15.10. 17:00", "to 15.10. Runoilta 17:00") }),
+      SITE,
+    ).screenings.find((s) => s.startsAt === "2026-10-15T17:00:00+03:00");
+    expect(other?.unmappedLabels).toContain("note:Runoilta");
   });
 });

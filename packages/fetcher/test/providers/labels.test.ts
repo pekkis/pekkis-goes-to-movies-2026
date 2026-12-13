@@ -54,6 +54,8 @@ describe("splitVersion", () => {
     ["På svenska: Bortglömda ön", "Bortglömda ön", { dubbed: true, audio: "sv" }],
     ["Unohdettu saari SUOMEKSI", "Unohdettu saari", { dubbed: true, audio: "fi" }],
     ["Unohdettu saari PÅ SVENSKA", "Unohdettu saari", { dubbed: true, audio: "sv" }],
+    // Between asterisks (Kino Kellokas, 2026-12-13).
+    ["Katti Hatussa *Puhumme suomea!*", "Katti Hatussa", { dubbed: true, audio: "fi" }],
     // TMB writes it with or without the space.
     [
       "Pikkuli ja Tähtipeura(Puhumme suomea!)",
@@ -215,6 +217,17 @@ describe("splitTitlePrefix", () => {
     expect(
       splitTitlePrefix("Late Lammas -elokuva: Hämäräpuuhissa", COMMON_TITLE_PREFIXES).title,
     ).toBe("Late Lammas -elokuva: Hämäräpuuhissa");
+  });
+
+  it("reads a short film day's films as events, and a prefix without a space (2026-12-13)", () => {
+    expect(splitTitlePrefix("Lyhytelokuvapäivä: Toivo", COMMON_TITLE_PREFIXES)).toEqual({
+      title: "Toivo",
+      rule: { event: true },
+      label: "Lyhytelokuvapäivä",
+    });
+    expect(splitTitlePrefix("JouluSpeciaali:Die Hard", COMMON_TITLE_PREFIXES).title).toBe(
+      "Die Hard",
+    );
   });
 
   it("makes an event of a short film marathon, the title kept (Cinema Niagara, 2026-12-12)", () => {
@@ -426,6 +439,8 @@ describe("isPrivateBooking", () => {
     ["Yksityinen tilaisuus", true],
     ["Yritystapahtuma", true],
     ["Tilavaraus - 6h", true],
+    // A press screening (Gilda, 2026-12-13).
+    ["Lehdistönäytös", true],
     ["Kerro kaikille", false],
     ["Yksityisetsivä Pikkuli", false],
   ])("%s -> %s", (title, isPrivate) => {
