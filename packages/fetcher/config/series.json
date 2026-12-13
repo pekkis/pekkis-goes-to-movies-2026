@@ -202,5 +202,15 @@
     "kind": "strand",
     "aliases": ["elokuvakerho Pennittömät"],
     "note": "A film club at Bio Vuoksi, Imatra, as a title suffix \"(elokuvakerho Pennittömät)\" (2026-11-08)."
+  },
+  "the-royal-opera": {
+    "name": "The Royal Opera",
+    "kind": "strand",
+    "note": "The Royal Opera House's live and recorded opera season in cinemas, shown at several cinemas (Kino Tapiola, Gilda). The shared label table adds the event-cinema tag."
+  },
+  "the-royal-ballet": {
+    "name": "The Royal Ballet",
+    "kind": "strand",
+    "note": "The Royal Opera House's ballet season in cinemas, shown at several cinemas (Kino Tapiola, Gilda: \"The Royal Ballet: Pähkinänsärkijä\", 2026-12-13). The shared label table adds the event-cinema tag."
   }
 }

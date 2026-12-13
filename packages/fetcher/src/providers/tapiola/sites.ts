@@ -20,8 +20,6 @@ export const TapiolaSite = SiteBase.extend({
 });
 export type TapiolaSite = z.infer<typeof TapiolaSite>;
 
-const EVENT_CINEMA = { tags: ["event-cinema" as const], event: true };
-
 export const TAPIOLA_SITES: TapiolaSite[] = defineSites(TapiolaSite, [
   {
     provider: "kinotapiola",
@@ -29,10 +27,6 @@ export const TAPIOLA_SITES: TapiolaSite[] = defineSites(TapiolaSite, [
     homepage: "https://www.kinotapiola.fi",
     base: "https://www.kinotapiola.fi",
     verifiedAt: "2026-10-14",
-    titlePrefixes: {
-      "The Royal Opera": { ...EVENT_CINEMA, series: "The Royal Opera" },
-      "The Royal Ballet": { ...EVENT_CINEMA, series: "The Royal Ballet" },
-    },
     categories: { seniorikino: { tags: ["senior"] } },
     notes: "Address from the cinema's own footer (Mäntyviita 2, 02110 Espoo), 2026-10-14.",
     venues: [
