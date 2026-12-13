@@ -87,6 +87,25 @@ describe("parseGilda", () => {
     expect(result.listings.find((l) => l.id === show.listingId)?.kind).toBe("event");
   });
 
+  it("makes a Royal Ballet screening event cinema in its series (2026-12-13)", () => {
+    const name = "The Royal Ballet: Pähkinänsärkijä";
+    const movies = JSON.parse(JSON.stringify(loadFixture("gilda", "movies.json"))) as {
+      fi: {
+        data: { movie_name: string; show_times: { show_time_id: number; movie_name: string }[] }[];
+      };
+    };
+    const film = movies.fi.data.find((m) => m.show_times.some((t) => t.show_time_id === 303234))!;
+    film.movie_name = name;
+    film.show_times.forEach((t) => (t.movie_name = name));
+    const result = parseGilda(snapshot({ movies }), SITE);
+    const show = screening(result, "303234");
+    expect(show).toMatchObject({ series: ["The Royal Ballet"], tags: ["event-cinema"] });
+    expect(result.listings.find((l) => l.id === show.listingId)).toMatchObject({
+      title: { fi: "Pähkinänsärkijä" },
+      kind: "event",
+    });
+  });
+
   it('reads several language codes in one field: "fi en" (2026-11-02)', () => {
     const movies = JSON.parse(JSON.stringify(loadFixture("gilda", "movies.json"))) as {
       fi: { data: { show_times: { show_time_id: number; audio_lang?: string }[] }[] };

@@ -106,6 +106,9 @@ export const LABELS: Record<string, LabelRule> = {
   Neulekino: { series: "Neulekino" },
   // Event cinema
   Ooppera: { tags: ["event-cinema"], event: true },
+  // The Royal Opera House's seasons in cinemas, as title prefixes (Kino Tapiola, Gilda).
+  "The Royal Opera": { tags: ["event-cinema"], event: true, series: "The Royal Opera" },
+  "The Royal Ballet": { tags: ["event-cinema"], event: true, series: "The Royal Ballet" },
   Baletti: { tags: ["event-cinema"], event: true },
   "Oopperat ja muut eventit": { tags: ["event-cinema"], event: true },
   // eTiketti's film types and tags (its API, 2026-12-12); "Tapahtuma" (an event) says no more.
