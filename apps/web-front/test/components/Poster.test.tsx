@@ -8,7 +8,7 @@ afterEach(cleanup);
 describe("Poster", () => {
   it("asks TMDB for the size it is shown at, and twice that for sharp screens", () => {
     render(<Poster url="https://image.tmdb.org/t/p/w500/a.jpg" title="Lapin sota" size="md" />);
-    const img = screen.getByRole("img", { name: "Lapin sota – juliste" }) as HTMLImageElement;
+    const img = screen.getByRole<HTMLImageElement>("img", { name: "Lapin sota – juliste" });
     expect(img.getAttribute("src")).toBe("https://image.tmdb.org/t/p/w154/a.jpg");
     expect(img.getAttribute("srcset")).toContain("w342/a.jpg 2x");
     expect(img.getAttribute("loading")).toBe("lazy");

@@ -23,7 +23,7 @@ jobs:
     services:
       # The backend's integration tests. Same image as compose.yaml: keep the two in step.
       postgres:
-        image: postgres:18.6-alpine3.24@sha256:898c60cb390d1085bc97bdd6a1ae968757421df394b071848b52b1c09c89d6a5
+        image: postgres:18.7-alpine3.24@sha256:ac1095d3d8f13389d89c7e136adc59e9052b550bb5be1cd5f32348e81502a35a
         env:
           POSTGRES_USER: pgtm
           POSTGRES_PASSWORD: pgtm
@@ -44,6 +44,6 @@ jobs:
           persist-credentials: false
       # The pnpm version comes from package.json's packageManager; pnpm then downloads the
       # Node that devEngines pins, as on every machine.
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
