@@ -27,6 +27,12 @@ allowBuilds:
   esbuild: true
   # Astro's optional image service. Unused: posters come from TMDB's CDN, so no build.
   sharp: false
+# What else dependencies may do (pnpm 12.2x): agent skills are instructions for AI coding
+# agents that a package would add. Denied: instructions in this repository come from us.
+permissions:
+  # Our Docker bundler (2026-12-13).
+  tsdown:
+    skills: false
 
 # --- Consistency ----------------------------------------------------------
 # Enforce package.json "engines" (node >= 24).

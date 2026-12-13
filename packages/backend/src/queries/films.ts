@@ -165,9 +165,10 @@ export const searchFilmSummaries = async (
 ): Promise<z.infer<typeof SearchHit>[]> => {
   // More than asked for: a playing film may rank below old namesakes by score alone.
   const hits = await searchFilms(db, term, { limit: Math.min(limit * 3, 50) });
+  const day = today ?? (await helsinkiToday(db));
   const [films, showings] = await Promise.all([
     Promise.all(hits.map((h) => getFilm(db, h.id))),
-    showingsOf(db, hits, today ?? (await helsinkiToday(db))),
+    showingsOf(db, hits, day),
   ]);
   const found = hits.flatMap((hit, i) => {
     const film = films[i];

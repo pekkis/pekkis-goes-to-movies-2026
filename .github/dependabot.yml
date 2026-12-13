@@ -18,6 +18,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+    # Postgres stays on 18 (supported until 2030-11-14, postgresql.org/support/versioning):
+    # a major upgrade needs a dump and restore, so it is planned by hand, not proposed weekly.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
   # The workflows' actions, pinned by commit (.github/workflows/).
   - package-ecosystem: github-actions
     directory: "/"
