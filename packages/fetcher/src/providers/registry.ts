@@ -214,8 +214,8 @@ const etikettiAdapter = (site: EtikettiSite): Adapter => ({
     // One response for every eTiketti site, at most once per 45 minutes (their terms).
     const showtimes = await sharedShowtimes(
       createDiskCache(join(out, "cache", "etiketti")),
-      SHOWTIMES_URL,
-      () => loadShowtimes(http),
+      `${SHOWTIMES_URL}?from=${from}&days=${days}`,
+      () => loadShowtimes(http, { from, days }),
     );
     const raw = siteSnapshot(showtimes, site, { from, days });
     return { raw, batch: restrictToVenues(parseEtiketti(raw, site), venues) };
@@ -348,7 +348,8 @@ const tribeAdapter = (site: TribeSite): Adapter => ({
   id: site.provider,
   platform: "events-calendar",
   pull: async ({ env }, { from, days, venues }) => {
-    const http = createHttpClient(contact(env));
+    // Ritz Vaasa's REST route took over 20 s in 4 of 18 runs (2026-12-13 to 17), up to 8 s otherwise.
+    const http = createHttpClient({ timeoutMs: 45_000, ...contact(env) });
     onlyVenues(site, venues);
     const raw = await fetchTribe(http, site, { from, days });
     return { raw, batch: restrictToVenues(parseTribe(raw, site), venues) };

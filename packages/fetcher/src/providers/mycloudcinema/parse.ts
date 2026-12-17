@@ -108,15 +108,17 @@ export const parseTitleExtension = (
   const tags: ScreeningTag[] = [...(rule?.tags ?? [])];
   const unmapped: string[] = [];
   for (const token of rest) {
-    const upper = token.toUpperCase();
+    // "INFINITY VISION (ATMOS)": BioRex's Avengers: Doomsday (2026-12-17).
+    const upper = token.toUpperCase().replace(/^\((.*)\)$/, "$1");
     // A one-word label among the format words: "RE-RELEASE" (2026-11-10).
     const tokenRule = labelRule(token, siteLabels);
     if (upper === "ATMOS") {
       formats.push("atmos");
     } else if (upper === "IMAX") {
       formats.push("imax");
-    } else if (upper === "3D" || upper === "2D") {
-      // `version_3d` says it already (Cine Mäntsälä's "3D", 2026-12-07).
+    } else if (upper === "3D" || upper === "2D" || upper === "INFINITY" || upper === "VISION") {
+      // `version_3d` and `version_infinity_vision` say it already (Cine Mäntsälä's "3D",
+      // 2026-12-07; BioRex's "INFINITY VISION", 2026-12-17).
     } else if (tokenRule) {
       tags.push(...(tokenRule.tags ?? []));
     } else if (!LANGUAGE_TOKENS.has(upper)) {
@@ -175,6 +177,7 @@ const MAPPED_VERSION_FLAGS = new Set([
   "version_luxe",
   "version_kids",
   "version_digital",
+  "version_infinity_vision",
 ]);
 
 const availability = (s: RawShowtime): Availability => {
@@ -242,10 +245,15 @@ const parseScreening = (
   if (s.version_luxe) {
     formats.add("luxe");
   }
+  // BioRex's premium large format (2026-12-17).
+  if (s.version_infinity_vision) {
+    formats.add("infinity-vision");
+  }
 
   // "EN & FI": a film spoken in both (Yön lapsi, 2026-10-22), not two versions.
   const audio = s.audio_lang ? normalizeLangs(s.audio_lang) : undefined;
-  if (s.audio_lang && !audio) {
+  // "MULTI": several languages, not which (BioRex's Fatherland, 2026-12-17): unknown.
+  if (s.audio_lang && s.audio_lang !== "MULTI" && !audio) {
     unmapped.push(`audio_lang:${s.audio_lang}`);
   }
 

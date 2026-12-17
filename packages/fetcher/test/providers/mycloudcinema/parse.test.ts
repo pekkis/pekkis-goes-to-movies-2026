@@ -225,6 +225,23 @@ describe("MyCloudCinema robustness", () => {
     expect(show.audio).toEqual(["en", "fi"]);
     expect(show.unmappedLabels).not.toContainEqual(expect.stringContaining("audio_lang"));
   });
+
+  it("reads Infinity Vision as a format, and MULTI audio as unknown (2026-12-17)", () => {
+    const showtimes = loadFixture("mycloudcinema", "biorex-showtimes.json") as Record<
+      string,
+      { data: Record<string, unknown>[] }
+    >;
+    const row = showtimes["1"]!.data[0]!;
+    row["title_extension"] = "INFINITY VISION (ATMOS)";
+    row["version_infinity_vision"] = 1;
+    row["audio_lang"] = "MULTI";
+    const batch = parseBiorex(snapshot({ showtimes: { "1": showtimes["1"] } }));
+
+    const show = screening(batch, String(row["show_time_id"]));
+    expect(show.presentation.formats).toEqual(["atmos", "infinity-vision"]);
+    expect(show.audio).toEqual([]);
+    expect(show.unmappedLabels).toEqual([]);
+  });
 });
 
 describe("fetch windows", () => {
@@ -293,6 +310,8 @@ describe("field parsers", () => {
     ["FI RE-RELEASE ATMOS", ["atmos"], []],
     // The dimension, which version_3d states too (Cine Mäntsälä, 2026-12-07).
     ["3D", [], []],
+    // BioRex's premium screen, which version_infinity_vision states (2026-12-17).
+    ["INFINITY VISION (ATMOS)", ["atmos"], []],
   ])("parseTitleExtension(%s)", (input, formats, unmapped) => {
     expect(parseTitleExtension(input)).toEqual({
       formats,

@@ -18,10 +18,10 @@ import { defineSites, SiteBase, SiteVenue } from "../sites.ts";
 
 export const EtikettiVenue = SiteVenue.extend({
   /**
-   * The API's `theater.theaterId`, unique within a client. Absent for a venue not seen in
-   * the API yet: its shows then warn `unclaimed-theater` with the id to add.
+   * The API's `theater.theaterId`, unique within a client. Shows at a theater no venue
+   * claims warn `unclaimed-theater` with the id to add.
    */
-  theaterId: z.number().int().nonnegative().optional(),
+  theaterId: z.number().int().nonnegative(),
 });
 export type EtikettiVenue = z.infer<typeof EtikettiVenue>;
 
@@ -474,8 +474,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
     name: "Cine",
     homepage: "https://kiertue.cine.fi",
     verifiedAt: V,
-    notes:
-      "Touring cinema. Nikkilä was not in the API's first response (2026-12-12): no theaterId yet.",
+    notes: "Touring cinema. Nikkilä's theaterId 5 first appeared in the API on 2026-12-17.",
     venues: [
       {
         slug: "keuda-talo",
@@ -495,6 +494,7 @@ export const ETIKETTI_SITES: EtikettiSite[] = defineSites(EtikettiSite, [
         geoSource: "nominatim",
         name: "Cine Nikkilä",
         city: "Sipoo",
+        theaterId: 5,
       },
     ],
   },

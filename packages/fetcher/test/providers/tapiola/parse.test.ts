@@ -121,6 +121,20 @@ describe("parseTapiola", () => {
     expect(result.warnings.map((w) => w.code)).toEqual(["invalid-response"]);
   });
 
+  it('reads the language "-" as none given (2026-12-17)', () => {
+    const page = fixture("tapiola-naytos-tony.html");
+    const unstated = page.replace("Kieli</br>Englanti", "Kieli</br>-");
+    expect(unstated).not.toBe(page);
+    const result = parseTapiola(
+      snapshot({ films: { ...snapshot().films, [`${RUN}/tony-4/`]: unstated } }),
+      SITE,
+    );
+    const tony = result.listings.find((l) => l.title.fi === "Tony");
+    const shows = result.screenings.filter((s) => s.listingId === tony?.id);
+    expect(shows.map((s) => s.audio)).toEqual(shows.map(() => []));
+    expect(shows.flatMap((s) => s.unmappedLabels)).toEqual([]);
+  });
+
   it('reads "age-limit--" as no rating given (2026-12-07)', () => {
     const page = fixture("tapiola-naytos-tony.html");
     const unrated = page.replace("age-limit-K-16", "age-limit--");

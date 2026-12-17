@@ -31,9 +31,22 @@ const ROW = /^Klo\s+(\d{1,2})[.:](\d{2})\s*[–-]\s*(.+)$/i;
  */
 const TITLE = /^(.+?)\s*\((S|K-?\d{1,2}|K\?|ikäraja ei vie?ll?ä tiedossa)\),?\s*(.*)$/i;
 const NOT_RATED = /^(?:ikäraja|K\?)/i;
+/** No rating at all, the facts straight after the title: "Cancel 2, kotimainen, …" (2026-12-17). */
+const UNRATED_TITLE = /^([^,()]+?),\s*(.*\bkesto\b.*)$/i;
+
+/** A row's title, its rating as printed (absent when none is), and the facts after it. */
+const splitTitle = (text: string): { name: string; age?: string; facts: string } | undefined => {
+  const rated = text.match(TITLE);
+  if (rated) {
+    return { name: rated[1]!, age: rated[2]!, facts: rated[3] ?? "" };
+  }
+  const unrated = text.match(UNRATED_TITLE);
+  return unrated ? { name: unrated[1]!, facts: unrated[2]! } : undefined;
+};
 /** "kesto 1 t 28 min", also "kesto, 1t 57 min" (2026-10-17). */
 const RUNTIME = /kesto,?\s+(\d+)\s*t(?:\s*(\d+)\s*min)?/i;
-const PRICE = /lippu\s+(\d{1,3}(?:[.,]\d{1,2})?)\s*€/i;
+/** "lippu 10,00 €", once without the euro sign (2026-12-17). */
+const PRICE = /lippu\s+(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:€|$|,)/i;
 const DUBBED = /\bsuomeksi puhuttu\b/i;
 
 /** Pure: the programme page + site config -> normalized batch. */
@@ -84,7 +97,7 @@ export const parseTervakoski = (
     if (/^tulossa!?$/i.test(row[3]!.trim())) {
       continue; // "Klo 19.00 – TULOSSA!": the film is announced later (2026-11-29)
     }
-    const film = row[3]!.match(TITLE);
+    const film = splitTitle(row[3]!);
     const start =
       date &&
       film &&
@@ -102,16 +115,15 @@ export const parseTervakoski = (
     if (start.businessDate < window.from || start.businessDate > window.to) {
       continue;
     }
-    const facts = film[3] ?? "";
-    const notRated = NOT_RATED.test(film[2]!);
-    const age = film[2]!.toUpperCase().replace("-", "");
-    const rating = notRated ? undefined : finnishRating(age);
+    const { facts } = film;
+    const notRated = film.age === undefined || NOT_RATED.test(film.age);
+    const rating = notRated ? undefined : finnishRating(film.age!.toUpperCase().replace("-", ""));
     const duration = facts.match(RUNTIME);
     const runtime = duration ? Number(duration[1]) * 60 + Number(duration[2] ?? 0) : 0;
     const price = toCents(facts.match(PRICE)?.[1], { zeroIsFree: false });
     const dubbed = DUBBED.test(facts);
 
-    const { title: unprefixed, rule } = splitTitlePrefix(film[1]!, prefixRules);
+    const { title: unprefixed, rule } = splitTitlePrefix(film.name, prefixRules);
     const { title: name, version } = splitVersion(unprefixed);
     const filmKey = slugify(name);
     const listingId = makeId(P, "film", filmKey);
@@ -149,7 +161,7 @@ export const parseTervakoski = (
       ...(price !== undefined && { price: { amountCents: price, currency: "EUR" as const } }),
       // Tickets at the door: the programme page.
       ticketUrl: site.programme,
-      unmappedLabels: rating || notRated ? [] : [`rating:${film[2]}`],
+      unmappedLabels: rating || notRated ? [] : [`rating:${film.age}`],
       fetchedAt: raw.fetchedAt,
     });
   }

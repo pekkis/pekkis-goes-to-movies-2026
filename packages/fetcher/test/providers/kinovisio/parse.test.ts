@@ -83,4 +83,14 @@ describe("parseKinoVisio", () => {
     expect(result.warnings).toEqual([]);
     expect(result.screenings).toHaveLength(batch.screenings.length);
   });
+
+  it("skips a day's notes without a warning (2026-12-17)", () => {
+    const html = HTML.replace(
+      "</body>",
+      "<p><strong>MAANANTAI 2.11.</strong><br /><strong>Lipunmyynti avoinna klo 21:00 asti</strong><br />Hyvää joulua!</p></body>",
+    );
+    const result = parseKinoVisio(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    expect(result.screenings).toHaveLength(batch.screenings.length);
+  });
 });

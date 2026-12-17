@@ -69,6 +69,10 @@ export const LABELS: Record<string, LabelRule> = {
   Keskustelutilaisuus: {},
   // An extra screening added to the run (Savon Kinot, 2026-11-03).
   Lisänäytös: {},
+  // The same in Bio Pallas's words, "EXTRANÄYTÖS" (2026-12-17).
+  Extranäytös: {},
+  // A film back for one more screening, "vielä kerran!" (Kaarre, 2026-12-17).
+  "Vielä kerran": {},
   // A screening with an intermission ("Lapin sota: VÄLIAIKA!", "(väliajalla)"), 2026-11-03.
   Väliaika: {},
   Väliajalla: {},

@@ -51,7 +51,15 @@ export const languageLabel = (
 const extras = (row: ShowtimeRow) =>
   [
     ...row.formats.map((f) =>
-      f === "imax" ? "IMAX" : f === "luxe" ? "LUXE" : f === "isense" ? "iSense" : f,
+      f === "imax"
+        ? "IMAX"
+        : f === "luxe"
+          ? "LUXE"
+          : f === "isense"
+            ? "iSense"
+            : f === "infinity-vision"
+              ? "Infinity Vision"
+              : f,
     ),
     ...(row.licensed ? ["bar"] : []),
     ...(row.ageLimit ? [row.ageLimit] : []),

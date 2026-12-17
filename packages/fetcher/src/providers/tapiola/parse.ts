@@ -120,7 +120,9 @@ const detailsOf = (html: string): Details => {
   const duration = box("duration").match(DURATION);
   const runtime = duration ? Number(duration[1] ?? 0) * 60 + Number(duration[2]) : 0;
 
-  const spoken = box("language");
+  // "-": no language given, like "age-limit--" (2026-12-17).
+  const stated = box("language");
+  const spoken = stated === "-" ? "" : stated;
   // "OV" would pass for a two-letter code; it names no language.
   const audio = spoken.toUpperCase() === ORIGINAL_VERSION ? undefined : normalizeLang(spoken);
   if (spoken && !audio && spoken.toUpperCase() !== ORIGINAL_VERSION) {

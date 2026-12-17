@@ -39,6 +39,20 @@ describe("parseVirtainPirtti", () => {
     expect(batch.screenings).toHaveLength(11);
   });
 
+  it("reads a rating on a line of its own (2026-12-17)", () => {
+    const html = HTML.replace(
+      '<strong><font size="5">Kerro kaikille</font> </strong>',
+      '<strong><font size="5">Kerro kaikille<br />&#8203;</font></strong><br />',
+    );
+    expect(html).not.toBe(HTML);
+    const result = parseVirtainPirtti(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    expect(result.listings.find((l) => l.title.fi === "Kerro kaikille")).toMatchObject({
+      rating: "K-12",
+    });
+    expect(result.screenings).toHaveLength(batch.screenings.length);
+  });
+
   it("reads the title, the rating and the runtime", () => {
     expect(listing("Kerro kaikille")).toMatchObject({ rating: "K-12", runtimeMinutes: 112 });
     expect(listing("Pirjo i Sverige")).toMatchObject({ rating: "S" });

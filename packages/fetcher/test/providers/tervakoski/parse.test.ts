@@ -95,6 +95,21 @@ describe("parseTervakoski", () => {
     expect(isIncomplete(result)).toBe(true);
   });
 
+  it("reads a row with no rating at all, and a price without the euro sign (2026-12-17)", () => {
+    const html = HTML.replace(
+      /<a href="#h-pirjo-i-sverige"[^>]*\s*>Pirjo i Sverige \(S\),<\/a\s*>\s*kotimainen, komedia, koko perheen elokuva, kesto 1 t 28 min, lippu 10,00 €/,
+      "Cancel 2, kotimainen, komedia, toiminta, kesto 1 t 30 min, lippu 10,00",
+    );
+    expect(html).not.toBe(HTML);
+    const result = parseTervakoski(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    const cancel = result.listings.find((l) => l.title.fi === "Cancel 2");
+    expect(cancel).toMatchObject({ runtimeMinutes: 90 });
+    expect(cancel?.rating).toBeUndefined();
+    const show = result.screenings.find((s) => s.listingId === cancel?.id);
+    expect(show).toMatchObject({ price: { amountCents: 1000 }, unmappedLabels: [] });
+  });
+
   it('reads "(K?)" as a rating not yet known (2026-12-08)', () => {
     const html = HTML.replace("Pirjo i Sverige (S),", "Pirjo i Sverige (K?),");
     expect(html).not.toBe(HTML);

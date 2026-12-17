@@ -33,5 +33,9 @@ export const BIOPALLAS_SITES: BioPallasSite[] = defineSites(BioPallasSite, [
         geoSource: "osm:node/2068950851",
       },
     ],
+    titlePrefixes: {
+      // A misspelt "På svenska" under the title (2026-12-17).
+      "På Svesnska": { audio: "sv", dubbed: true },
+    },
   },
 ]);

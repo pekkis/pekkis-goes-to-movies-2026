@@ -59,6 +59,14 @@ describe("parseKaarre", () => {
     });
   });
 
+  it('keeps "vielä kerran!" (once more) as a known note (2026-12-17)', () => {
+    const html = HTML.replace("kiirehdi!", "vielä kerran!");
+    const [, again] = parseKaarre(snapshot({ html }), SITE).screenings.filter(
+      (s) => s.listingId === listing("UNOHDETTU SAARI").id,
+    );
+    expect(again?.unmappedLabels).toEqual([]);
+  });
+
   it("reports a note the label table does not know", () => {
     const html = HTML.replace("kiirehdi!", "kahvitarjoilu");
     const [, coffee] = parseKaarre(snapshot({ html }), SITE).screenings.filter(
