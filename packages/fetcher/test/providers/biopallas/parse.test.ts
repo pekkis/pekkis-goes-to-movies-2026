@@ -129,4 +129,27 @@ describe("parseBioPallas", () => {
       unmappedLabels: [],
     });
   });
+
+  it("reads an undecided rating, a misspelt language and an extra screening (2026-12-17)", () => {
+    const html = HTML.replace(
+      "<p>1h 52min -K12-</p>",
+      "<p>1h 52min -K?-</p><p>På Svesnska</p>",
+    ).replace("<p>Ti 13.10</p>", "<p>Ti 13.10</p>");
+    const result = parseBioPallas(snapshot({ html }), SITE);
+    expect(result.warnings).toEqual([]);
+    expect(result.listings.find((l) => l.sourceId === "kerro-kaikille")).toMatchObject({
+      runtimeMinutes: 112,
+    });
+    expect(result.listings.find((l) => l.sourceId === "kerro-kaikille")?.rating).toBeUndefined();
+    expect(
+      result.screenings.find((s) => s.sourceId === "kerro-kaikille-202610131400"),
+    ).toMatchObject({ audio: ["sv"], dubbed: true, unmappedLabels: [] });
+    const extra = parseBioPallas(
+      snapshot({
+        html: HTML.replace("<p>1h 52min -K12-</p>", "<p>1h 52min -K12-</p><p>EXTRANÄYTÖS</p>"),
+      }),
+      SITE,
+    );
+    expect(extra.screenings.flatMap((s) => s.unmappedLabels)).toEqual([]);
+  });
 });

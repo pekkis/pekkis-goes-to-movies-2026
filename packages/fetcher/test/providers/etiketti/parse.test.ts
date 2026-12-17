@@ -8,6 +8,7 @@ import {
   sharedShowtimes,
   SHOWTIMES_URL,
   siteSnapshot,
+  spans,
   type Showtimes,
 } from "../../../src/providers/etiketti/fetch.ts";
 import { parseEtiketti, roomName } from "../../../src/providers/etiketti/parse.ts";
@@ -157,17 +158,38 @@ describe("eTiketti API", () => {
 });
 
 describe("fetching eTiketti", () => {
-  it("makes one GET of the showtimes", async () => {
-    const urls: string[] = [];
-    const http = {
-      getJson: async (url: string) => {
-        urls.push(url);
+  const recording = (requests: unknown[][]) =>
+    ({
+      getJson: async (...args: unknown[]) => {
+        requests.push(args);
         return { data: [{ clientId: "a" }], meta: {} };
       },
-    } as unknown as HttpClient;
-    const result = await loadShowtimes(http, () => new Date("2026-12-12T13:00:00Z"));
-    expect(urls).toEqual([SHOWTIMES_URL]);
-    expect(result).toEqual({ fetchedAt: "2026-12-12T13:00:00.000Z", data: [{ clientId: "a" }] });
+    }) as unknown as HttpClient;
+
+  it("makes one GET of the pull's days, from and to both included", async () => {
+    const requests: unknown[][] = [];
+    const result = await loadShowtimes(
+      recording(requests),
+      { from: "2026-12-17", days: 7 },
+      () => new Date("2026-12-17T13:00:00Z"),
+    );
+    expect(requests).toEqual([[SHOWTIMES_URL, { from: "2026-12-17", to: "2026-12-23" }]]);
+    expect(result).toEqual({ fetchedAt: "2026-12-17T13:00:00.000Z", data: [{ clientId: "a" }] });
+  });
+
+  it("reads a long pull in consecutive spans of at most 31 days", async () => {
+    expect(spans("2027-01-01", 31)).toEqual([{ from: "2027-01-01", to: "2027-01-31" }]);
+    expect(spans("2027-01-01", 62)).toEqual([
+      { from: "2027-01-01", to: "2027-01-31" },
+      { from: "2027-02-01", to: "2027-03-03" },
+    ]);
+    const requests: unknown[][] = [];
+    const result = await loadShowtimes(recording(requests), { from: "2027-01-01", days: 40 });
+    expect(requests.map(([, span]) => span)).toEqual([
+      { from: "2027-01-01", to: "2027-01-31" },
+      { from: "2027-02-01", to: "2027-02-09" },
+    ]);
+    expect(result.data).toHaveLength(2);
   });
 
   it("shares one request among the sites, and caches it for 45 minutes", async () => {

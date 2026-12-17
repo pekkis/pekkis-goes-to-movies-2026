@@ -90,16 +90,14 @@ describe("site configs", () => {
     ]);
   });
 
-  it("gives every eTiketti site its own API client, and every venue a theater id", () => {
+  it("gives every eTiketti site its own API client, and every venue its own theater id", () => {
     expect(ETIKETTI_SITES).toHaveLength(23);
     const clients = ETIKETTI_SITES.map((s) => s.clientId);
     expect(new Set(clients).size).toBe(clients.length);
-    // Cine Nikkilä was not in the API yet (2026-12-12).
-    expect(
-      ETIKETTI_SITES.flatMap((s) =>
-        s.venues.filter((v) => v.theaterId === undefined).map((v) => `${s.provider}/${v.slug}`),
-      ),
-    ).toEqual(["cine/nikkila"]);
+    for (const site of ETIKETTI_SITES) {
+      const theaters = site.venues.map((v) => v.theaterId);
+      expect(new Set(theaters).size, site.provider).toBe(theaters.length);
+    }
   });
 
   it("every configured Nexxo venue has coordinates", () => {

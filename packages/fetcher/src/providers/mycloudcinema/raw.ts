@@ -61,6 +61,7 @@ export const RawShowtime = z.looseObject({
   version_dbox: Flag.optional(),
   version_imax: Flag.optional(),
   version_luxe: Flag.optional(),
+  version_infinity_vision: Flag.optional(),
   version_kids: Flag.optional(),
 });
 export type RawShowtime = z.infer<typeof RawShowtime>;

@@ -97,6 +97,7 @@ export const Feature = z.enum([
   "dbox",
   "atmos",
   "luxe",
+  "infinity-vision",
   "plus",
   "prime",
 ]);

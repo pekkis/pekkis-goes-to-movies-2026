@@ -29,7 +29,8 @@ const TIME = /^Klo\s+(\d{1,2})[.:](\d{2})$/i;
 /** "1h 52min -K12-", "1h 33min -K-16-", "1h 26min -S-" */
 /** "Original language with subtitles FI/SV" (2026-12-07). */
 const SUBTITLED = /^Original language with subtitles ([A-Z]{2}(?:\/[A-Z]{2})*)$/i;
-const FACTS = /^(?:(\d+)\s*h)?\s*(\d+)\s*min\s*-?(S|K-?\d{1,2})?-?$/i;
+// "-K?-": a rating not decided yet (2026-12-17), so none.
+const FACTS = /^(?:(\d+)\s*h)?\s*(\d+)\s*min\s*-?(S|K-?\d{1,2}|K\?)?-?$/i;
 
 /** Pure: the front page + site config -> normalized batch. */
 export const parseBioPallas = (raw: BioPallasRawSnapshot, site: BioPallasSite): ProviderBatch => {
@@ -118,7 +119,7 @@ export const parseBioPallas = (raw: BioPallasRawSnapshot, site: BioPallasSite): 
     }
     const age = facts?.[3]?.toUpperCase().replace("-", "");
     const rating = age ? finnishRating(age) : undefined;
-    if (age && !rating) {
+    if (age && age !== "K?" && !rating) {
       unmapped.push(`rating:${age}`);
     }
     const runtime = facts ? Number(facts[1] ?? 0) * 60 + Number(facts[2]) : 0;
@@ -129,7 +130,12 @@ export const parseBioPallas = (raw: BioPallasRawSnapshot, site: BioPallasSite): 
 
     const { title: unprefixed, rule } = splitTitlePrefix(rawTitle, prefixRules);
     const { title, version: titleVersion } = splitVersion(unprefixed);
-    const version = { ...lineVersion, ...titleVersion };
+    // A label line may state the language: the site's own spelling "På Svesnska" (2026-12-17).
+    const ruleVersion: Version = {
+      ...(lineRule?.audio && { audio: lineRule.audio }),
+      ...(lineRule?.dubbed !== undefined && { dubbed: lineRule.dubbed }),
+    };
+    const version = { ...lineVersion, ...ruleVersion, ...titleVersion };
     const filmKey = slugify(title);
     const listingId = makeId(P, "film", filmKey);
     if (!listings.has(listingId)) {

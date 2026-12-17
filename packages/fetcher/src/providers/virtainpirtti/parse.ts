@@ -18,6 +18,8 @@ import type { VirtainPirttiSite } from "./sites.ts";
 const WEEKDAYS = ["ma", "ti", "ke", "to", "pe", "la", "su"];
 /** "Kerro kaikille K-12", "Unohdettu saari K-7 dub.", "Pirjo i Sverige -S-". */
 const HEAD = /^(.+?)\s+(-S-|K-?\d{1,2})(\s+dub\.?)?$/i;
+/** The rating on a line of its own: "Dyyni: Osa kolme", then "K-12" (2026-12-17). */
+const RATING_LINE = /^(?:-S-|K-?\d{1,2})(?:\s+dub\.?)?$/i;
 /** "pe 16.10. klo 15.15*": the star points to the footnote. */
 const ROW = /^(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.?\s+klo\s+(\d{1,2})[.:](\d{2})(\*)?$/i;
 /** A row's star ends it; a star before words is the footnote ("la 7.11. *tekstitys suomeksi)"). */
@@ -56,7 +58,9 @@ export const parseVirtainPirtti = (
   }
   let unreadable = 0;
   for (const lines of films) {
-    const head = lines[0]!.match(HEAD);
+    const head = (RATING_LINE.test(lines[1] ?? "") ? `${lines[0]!} ${lines[1]!}` : lines[0]!).match(
+      HEAD,
+    );
     const rows = lines.filter((l) => ROWISH.test(l));
     if (!head) {
       unreadable += rows.length;
