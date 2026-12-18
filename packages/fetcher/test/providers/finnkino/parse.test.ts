@@ -264,6 +264,23 @@ describe("parseFinnkino", () => {
     expect(findSeries("Neulonta")).toBe("neulekino");
   });
 
+  it('reads "IV" as Infinity Vision (2026-12-18)', () => {
+    const raw = snapshot();
+    const response = raw.showtimes["fixture"] as {
+      showtimes: { id: string; attributeIds: string[] }[];
+      relatedData: { attributes: unknown[] };
+    };
+    response.relatedData.attributes.push({
+      id: "X1",
+      name: { text: "Infinity Vision" },
+      shortName: { text: "IV" },
+    });
+    response.showtimes.find((s) => s.id === "1004-5833")!.attributeIds.push("X1");
+    const parsed = show(parseFinnkino(raw), "1004-5833");
+    expect(parsed.presentation.formats).toContain("infinity-vision");
+    expect(parsed.unmappedLabels).toEqual([]);
+  });
+
   it("reports an attribute it does not know", () => {
     const raw = snapshot();
     const response = raw.showtimes["fixture"] as {

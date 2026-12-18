@@ -18,6 +18,8 @@ it.each([
   ["serbia", "sr"],
   ["malajalam", "ml"],
   ["Kurdish", "ku"],
+  // Kino Myyri (2026-12-18).
+  ["sinhala", "si"],
   ["albania", "sq"],
   // The genitive (Kino Myyri, 2026-10-30).
   ["saksan", "de"],

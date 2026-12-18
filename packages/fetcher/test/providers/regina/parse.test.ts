@@ -55,6 +55,15 @@ describe("parseRegina", () => {
     });
   });
 
+  it('reads "35 mm & DCP" as either print: not 35 mm, and not flagged (2026-12-18)', () => {
+    const film = CASABLANCA.replace("<span>35 mm</span>", "<span>35 mm & DCP</span>");
+    expect(film).not.toBe(CASABLANCA);
+    const result = parseRegina(snapshot({ films: { "121177": film } }), SITE);
+    // Which print plays is not said: the default, as for a film page without a print.
+    expect(result.screenings[0]?.presentation.projection).toBe("digital");
+    expect(result.screenings.flatMap((s) => s.unmappedLabels)).toEqual([]);
+  });
+
   it("keeps the screenings when a film page fails, and says so", () => {
     const result = parseRegina(snapshot({ films: { "121177": null } }), SITE);
     expect(result.warnings.map((w) => w.code)).toEqual(["film-page-missing"]);

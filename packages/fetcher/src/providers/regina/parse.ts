@@ -137,7 +137,11 @@ const detailsOf = (html: string): Details => {
     : [];
   const print = field("kopiotieto").toLowerCase();
   const projection = print ? own(PRINTS, print) : undefined;
-  if (print && !projection) {
+  // "35 mm & dcp": two prints, which one plays not said (2026-12-18): no print, as when
+  // the page names none.
+  const prints = print.split(/\s*&\s*/);
+  const eitherPrint = prints.length > 1 && prints.every((p) => own(PRINTS, p));
+  if (print && !projection && !eitherPrint) {
     unmapped.push(`print:${print}`);
   }
   // The age limit is an image: alt="Ikäraja: K12".

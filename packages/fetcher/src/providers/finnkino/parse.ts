@@ -94,6 +94,8 @@ const FORMATS: Record<string, Feature> = {
   LUXE: "luxe",
   "4DX": "4dx",
   ScreenX: "screenx",
+  // Infinity Vision: Marvel's branded screenings of Avengers: Doomsday (2026-12-18).
+  IV: "infinity-vision",
 };
 
 const TAGS: Record<string, ScreeningTag> = {

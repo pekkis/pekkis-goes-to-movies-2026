@@ -245,7 +245,7 @@ const parseScreening = (
   if (s.version_luxe) {
     formats.add("luxe");
   }
-  // BioRex's premium large format (2026-12-17).
+  // Infinity Vision: Marvel's branded screenings of Avengers: Doomsday (2026-12-17).
   if (s.version_infinity_vision) {
     formats.add("infinity-vision");
   }
