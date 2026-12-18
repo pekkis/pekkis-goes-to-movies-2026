@@ -217,9 +217,9 @@ packages/backend/               @pgtm/backend: PostgreSQL (Kysely), ingest, sear
 
 ## Tools
 
-- **Node 26, managed by pnpm:** `devEngines.runtime` in `package.json` pins it, and pnpm downloads it for every script (`pnpm pull`, `pnpm test`, …), whatever `node` your shell has. Docker uses the same Node, pinned by version and digest (`node:26.15.0-alpine3.24@sha256:…`); Postgres too. Bump them with `devEngines`; Dependabot opens PRs for newer images and GitHub Actions (`.github/dependabot.yml`; the workflow's Postgres image is kept in step with `compose.yaml` by hand), and nothing updates without a merge.
+- **Node 26, managed by pnpm:** `devEngines.runtime` in `package.json` pins it, and pnpm downloads it for every script (`pnpm pull`, `pnpm test`, …), whatever `node` your shell has. Docker uses the same Node, pinned by version and digest (`node:26.15.1-alpine3.24@sha256:…`); Postgres too. Bump them with `devEngines`; Dependabot opens PRs for newer images and GitHub Actions (`.github/dependabot.yml`; the workflow's Postgres image is kept in step with `compose.yaml` by hand), and nothing updates without a merge.
 - **pnpm 12**, configured in `pnpm-workspace.yaml`:
-  - `minimumReleaseAge` 1 day
+  - `minimumReleaseAge` 1 day; `minimumReleaseAgeExclude` lets in exact versions sooner, each with its reason (only with the maintainer's approval: `node@26.15.1`, a security release)
   - `trustPolicy: no-downgrade`
   - `blockExoticSubdeps`
   - `strictDepBuilds`

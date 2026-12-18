@@ -4,7 +4,7 @@
 
 # The base image is pinned by version and digest: an update is a deliberate change, made
 # together with devEngines in package.json (Dependabot opens the PRs; .github/dependabot.yml).
-FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS build
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS build
 # pnpm pinned to the repo's packageManager. Installed with npm here, outside the project
 # (devEngines blocks npm only inside it).
 RUN npm install --global pnpm@12.29.0
@@ -26,7 +26,7 @@ RUN pnpm --filter @pgtm/backend build \
  && pnpm --filter @pgtm/backend deploy --prod --legacy /out \
  && cp -r packages/backend/dist /out/dist
 
-FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS runtime
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS runtime
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./
