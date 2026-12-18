@@ -106,6 +106,8 @@ const ENGLISH_NAMES: Record<string, Lang> = {
   bulgarian: "bg",
   faroese: "fo",
   malayalam: "ml",
+  // Kino Myyri (2026-12-18).
+  sinhala: "si",
   // Cinema Orion (2026-12-08).
   kurdish: "ku",
 };
