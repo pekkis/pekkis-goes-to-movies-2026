@@ -9,6 +9,11 @@ packages:
 # Do not install versions younger than one day (minutes). Most malicious
 # releases are caught and unpublished within hours.
 minimumReleaseAge: 1440
+# Exact versions let in younger, each with its reason (approved by the maintainer):
+# - node@26.15.1: the security release for CVE-2026-143945 (JSON.parse RCE in every Node 26
+#   up to 26.15.0), from the Node.js project itself. Approved 2026-12-18.
+minimumReleaseAgeExclude:
+  - node@26.15.1
 # Refuse a package whose publish trust level dropped (e.g. lost provenance).
 trustPolicy: no-downgrade
 # Exact versions exempted after checking them by hand (approved by the maintainer):
