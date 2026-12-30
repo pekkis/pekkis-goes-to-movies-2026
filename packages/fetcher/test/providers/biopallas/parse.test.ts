@@ -152,4 +152,16 @@ describe("parseBioPallas", () => {
     );
     expect(extra.screenings.flatMap((s) => s.unmappedLabels)).toEqual([]);
   });
+
+  it('reads "Ennakkoensi-ilta Karjaalla" as a preview (2026-12-30)', () => {
+    const html = HTML.replace(
+      "<p>1h 52min -K12-</p>",
+      "<p>1h 52min -K12-</p><p>Ennakkoensi-ilta Karjaalla</p>",
+    );
+    expect(
+      parseBioPallas(snapshot({ html }), SITE).screenings.find(
+        (s) => s.sourceId === "kerro-kaikille-202610131400",
+      ),
+    ).toMatchObject({ tags: ["preview"], unmappedLabels: [] });
+  });
 });

@@ -95,6 +95,14 @@ describe("parseKinoYlari", () => {
       );
     });
 
+    it("skips rows over a month old, also over the new year (2026-12-21)", () => {
+      for (const from of ["2026-12-30", "2027-01-05"]) {
+        const r = parseKinoYlari(snapshot({ html, from }), SITE);
+        expect(r.warnings).toEqual([]);
+        expect(r.screenings).toEqual([]);
+      }
+    });
+
     it("warns about a dated line it cannot read instead of skipping it", () => {
       const broken = html.replace("16.00", "kello neljä");
       const r = parseKinoYlari(snapshot({ html: broken, from: "2026-11-13" }), SITE);

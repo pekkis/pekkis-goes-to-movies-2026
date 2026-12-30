@@ -12,8 +12,8 @@ const HTML = readFileSync(
   "utf8",
 );
 const snapshot = (overrides: Partial<KinoRioRawSnapshot> = {}): KinoRioRawSnapshot => ({
-  fetchedAt: "2026-10-16T06:00:00.000Z",
-  from: "2026-10-16",
+  fetchedAt: "2026-12-30T14:00:00.000Z",
+  from: "2026-12-30",
   days: 7,
   html: HTML,
   ...overrides,
@@ -29,55 +29,72 @@ describe("parseKinoRio", () => {
     expect(() => ProviderBatch.parse(batch)).not.toThrow();
     expect(batch.warnings).toEqual([]);
     expect(batch.provider).toMatchObject({ platform: "custom", booking: "door" });
+    // One listing per block; a note in bold is never a title (2026-12-28).
     expect(batch.listings.map((l) => l.title.fi).toSorted()).toEqual([
-      "DIGGER",
-      "Heart of the Beast",
-      "Pikku Kummitus Lapanen keppostelee",
+      "Angry Birds -elokuva 3",
+      "Avengers: Doomsday",
+      "Jumanji: Open World",
+      "Katti hatussa",
+      "Lex Julia",
     ]);
   });
 
-  it("reads the rows and the facts written beside them", () => {
-    expect(shows("DIGGER").map((s) => s.startsAt)).toEqual([
-      "2026-10-16T18:30:00+03:00",
-      "2026-10-18T13:45:00+03:00",
-      "2026-10-19T19:00:00+03:00",
-      "2026-10-21T19:15:00+03:00",
+  it("reads the rows over the new year, and the facts beside them", () => {
+    expect(shows("Lex Julia").map((s) => s.startsAt)).toEqual([
+      "2027-01-01T17:00:00+02:00",
+      "2027-01-03T14:00:00+02:00",
+      "2027-01-05T19:00:00+02:00",
     ]);
-    expect(listing("DIGGER")).toMatchObject({ runtimeMinutes: 128, rating: "K-12" });
-    expect(shows("DIGGER")[0]?.price).toMatchObject({ amountCents: 1500 });
-  });
-
-  it("reads a price row without a date, and the Finnish-dubbed note", () => {
-    expect(shows("Heart of the Beast")).toHaveLength(2);
-    expect(shows("Heart of the Beast")[0]?.price).toMatchObject({ amountCents: 1500 });
-    expect(shows("Pikku Kummitus Lapanen keppostelee")[0]).toMatchObject({
-      audio: ["fi"],
-      dubbed: true,
+    expect(listing("Lex Julia")).toMatchObject({ runtimeMinutes: 97, rating: "K-12" });
+    expect(shows("Lex Julia")[0]).toMatchObject({
+      price: { amountCents: 1600 },
+      presentation: { dimension: "2d" },
+      tags: [],
     });
   });
 
-  it('marks every row under "viimeiset näytökset" as a last screening', () => {
-    expect(shows("Heart of the Beast").map((s) => s.tags)).toEqual([
+  it("reads a 3D price as 3D screenings", () => {
+    expect(shows("Avengers: Doomsday")[0]).toMatchObject({
+      price: { amountCents: 1700 },
+      presentation: { dimension: "3d" },
+    });
+  });
+
+  it('reads the Finnish dub from "suomeksi puhuttu piirroselokuva"', () => {
+    expect(shows("Angry Birds -elokuva 3")[0]).toMatchObject({ audio: ["fi"], dubbed: true });
+    expect(shows("Lex Julia")[0]?.dubbed).toBeUndefined();
+  });
+
+  it('tags every row under "viimeiset esitykset", only the last under "viimeinen esitys"', () => {
+    expect(shows("Jumanji: Open World").map((s) => s.tags)).toEqual([
       ["last-screening"],
       ["last-screening"],
     ]);
-    expect(shows("Heart of the Beast")[0]?.labels).toEqual([
-      { source: "block.note", text: "viimeiset näytökset" },
+    expect(shows("Jumanji: Open World")[0]?.labels).toEqual([
+      { source: "block.note", text: "viimeiset esitykset" },
     ]);
-    expect(shows("DIGGER")[0]?.tags).toEqual([]);
+    const tagsUnder = (note: string) =>
+      parseKinoRio(snapshot({ html: HTML.replace("viimeiset esitykset", note) }), SITE)
+        .screenings.filter((s) => s.listingId === listing("Jumanji: Open World").id)
+        .map((s) => s.tags);
+    // The block's last row, 6.1., is outside the week.
+    expect(tagsUnder("viimeinen esitys")).toEqual([[], []]);
+    expect(shows("Katti hatussa").map((s) => s.tags)).toEqual([["last-screening"]]);
     // The film's premiere is not every row's.
-    const premiere = parseKinoRio(
-      snapshot({ html: HTML.replace("viimeiset näytökset", "Suomen ensi-ilta") }),
+    expect(tagsUnder("Suomen ensi-ilta")).toEqual([[], []]);
+  });
+
+  it("warns when the film blocks are gone", () => {
+    const result = parseKinoRio(
+      snapshot({ html: HTML.replaceAll("kr-front-movie", "another-theme") }),
       SITE,
-    ).screenings.filter((s) => s.listingId === listing("Heart of the Beast").id);
-    expect(premiere.map((s) => s.tags)).toEqual([[], []]);
-    expect(shows("Pikku Kummitus Lapanen keppostelee")[0]?.labels).toEqual([
-      { source: "block.note", text: "puhuttu suomeksi" },
-    ]);
+    );
+    expect(result.warnings.map((w) => w.code)).toEqual(["invalid-response"]);
+    expect(isIncomplete(result)).toBe(true);
   });
 
   it("warns about a row whose weekday fits no date", () => {
-    const broken = HTML.replace("Pe 16.10. klo 18.30", "La 16.10. klo 18.30");
+    const broken = HTML.replace("Ke 30.12. klo 19.30", "La 30.12. klo 19.30");
     const result = parseKinoRio(snapshot({ html: broken }), SITE);
     expect(result.warnings.map((w) => w.code)).toEqual(["invalid-row"]);
     expect(isIncomplete(result)).toBe(true);

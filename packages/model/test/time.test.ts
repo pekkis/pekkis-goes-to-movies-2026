@@ -11,8 +11,8 @@ import {
   isIsoDate,
   minutesUntil,
   nearestDate,
-  pastDateThisYear,
   parseLocalDateTime,
+  recentPastDate,
   toHelsinkiIso,
 } from "../src/time.ts";
 
@@ -148,14 +148,16 @@ describe("instants", () => {
   });
 });
 
-describe("pastDateThisYear", () => {
+describe("recentPastDate", () => {
   it.each([
     [20, 9, "2026-10-22", "2026-09-20"], // last month: an old post's screening
     [22, 10, "2026-10-22", undefined], // today is not past
     [24, 10, "2026-10-22", undefined], // still ahead
+    [27, 11, "2027-01-05", "2026-11-27"], // over the new year
+    [6, 1, "2027-01-05", undefined], // tomorrow, not a year ago
     [29, 2, "2026-10-22", undefined], // no such day this year
   ])("%d.%d. before %s is %s", (day, month, reference, expected) => {
-    expect(pastDateThisYear(day, month, reference)).toBe(expected);
+    expect(recentPastDate(day, month, reference)).toBe(expected);
   });
 });
 

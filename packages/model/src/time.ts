@@ -181,20 +181,30 @@ export const nearestDate = (
 };
 
 /**
- * The day in the reference date's year, when that is before the reference date: for a row
- * whose weekday fits last month's date rather than the year ahead that `nearestDate` picks
- * ("SU 20.9." on 2026-10-22 is 2026-09-20, a Sunday). Undefined otherwise.
+ * The day's latest occurrence before the reference date, at most `maxDays` back: for a row
+ * whose weekday fits a past date rather than the year ahead that `nearestDate` picks
+ * ("SU 20.9." on 2026-10-22 is 2026-09-20, a Sunday; "pe 27.11." on 2027-01-05 is
+ * 2026-11-27). Undefined otherwise: a day just ahead has its last occurrence almost a year
+ * back, so a mistyped weekday in the coming programme is never taken for a past row.
  */
-export const pastDateThisYear = (
+export const recentPastDate = (
   day: number,
   month: number,
   reference: string,
+  maxDays = 300,
 ): string | undefined => {
-  const ref = Temporal.PlainDate.from(reference);
-  try {
-    const date = Temporal.PlainDate.from({ year: ref.year, month, day }, { overflow: "reject" });
-    return Temporal.PlainDate.compare(date, ref) < 0 ? date.toString() : undefined;
-  } catch {
-    return undefined; // no such day that year (29.2.)
+  const year = Temporal.PlainDate.from(reference).year;
+  for (const y of [year, year - 1]) {
+    let date: Temporal.PlainDate;
+    try {
+      date = Temporal.PlainDate.from({ year: y, month, day }, { overflow: "reject" });
+    } catch {
+      continue; // no such day that year (29.2.)
+    }
+    const back = daysBetween(date.toString(), reference);
+    if (back > 0 && back <= maxDays) {
+      return date.toString();
+    }
   }
+  return undefined;
 };

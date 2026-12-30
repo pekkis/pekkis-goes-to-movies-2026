@@ -8,7 +8,7 @@ import {
   type Subtitles,
   type Warning,
 } from "@pgtm/model";
-import { dateWindow, helsinkiShowTime, nearestDate, pastDateThisYear } from "@pgtm/model/time";
+import { dateWindow, helsinkiShowTime, nearestDate, recentPastDate } from "@pgtm/model/time";
 import { load } from "cheerio";
 import { z } from "zod";
 import { normalizeLang } from "../../lib/lang.ts";
@@ -65,8 +65,8 @@ const rowStarts = (line: string, from: string): RowStarts | "skip" | "unreadable
   }
   if (!fits(date)) {
     // An old post's past screening: "SU 20.9." in late October is last month, not next
-    // September (2026-10-22). Its weekday fits this year's date, before today.
-    const past = pastDateThisYear(Number(m[2]), Number(m[3]), from);
+    // September (2026-10-22). Its weekday fits a past date.
+    const past = recentPastDate(Number(m[2]), Number(m[3]), from);
     return past && fits(past) ? "skip" : "unreadable";
   }
   const rest = (m[4] ?? "").trim();

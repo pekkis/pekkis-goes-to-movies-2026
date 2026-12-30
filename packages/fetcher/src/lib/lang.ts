@@ -137,6 +137,8 @@ const OTHER_NAMES: Record<string, Lang> = {
   latvia: "lv",
   georgia: "ka",
   gruusia: "ka",
+  // Kino Engel's misspelt "espanja" (2026-12-30).
+  epanja: "es",
   // Kino Konepaja (2026-11-24).
   serbia: "sr",
   albania: "sq",

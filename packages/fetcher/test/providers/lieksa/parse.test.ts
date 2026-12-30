@@ -53,12 +53,24 @@ describe("parseLieksa", () => {
     });
   });
 
+  it('reads an ordinary label after the time: "viimeinen näytös" (2026-12-30)', () => {
+    const noted = HTML.replace("Tekstitetty", "viimeinen näytös");
+    const result = parseLieksa(snapshot({ html: noted }), SITE);
+    expect(
+      result.screenings.find((s) => s.sourceId === "kerro-kaikille-202610201300"),
+    ).toMatchObject({
+      tags: ["last-screening"],
+      labels: [{ source: "row.note", text: "viimeinen näytös" }],
+      unmappedLabels: [],
+    });
+  });
+
   it("flags a note it does not know", () => {
-    const noted = HTML.replace("Tekstitetty", "Vauvakino");
+    const noted = HTML.replace("Tekstitetty", "Kahvitarjoilu");
     const result = parseLieksa(snapshot({ html: noted }), SITE);
     expect(
       result.screenings.find((s) => s.sourceId === "kerro-kaikille-202610201300")?.unmappedLabels,
-    ).toEqual(["note:Vauvakino"]);
+    ).toEqual(["note:Kahvitarjoilu"]);
   });
 
   it("places nothing when the weekday does not fit the date", () => {

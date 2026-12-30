@@ -38,6 +38,17 @@ const PRICE = /liput\s+(\d{1,3}(?:[.,]\d{1,2})?)\s*€/i;
 const RUNTIME = /kesto\s+(\d+)\s*h\s*(\d+)\s*min/i;
 const DUBBED = /\bdub\.?\s+suomeksi\b/i;
 
+/**
+ * The title: bold until December 2026, since then plain (2026-12-21), on the first line
+ * above the rows that is neither a teaser ("Jouluinen Event Cinema -näytös!") nor a note in
+ * parentheses.
+ */
+const titleOf = (bold: string, lines: string[]): string => {
+  const firstRow = lines.findIndex((l) => ROWISH.test(l));
+  const above = lines.slice(0, firstRow);
+  return bold || (above.find((l) => !/!$|^\(/.test(l)) ?? above[0] ?? "");
+};
+
 /** Pure: the cinema page + site config -> normalized batch. */
 export const parseKaarre = (raw: KaarreRawSnapshot, site: KaarreSite): ProviderBatch => {
   const P = site.provider;
@@ -61,7 +72,6 @@ export const parseKaarre = (raw: KaarreRawSnapshot, site: KaarreSite): ProviderB
   let unreadable = 0;
   for (const el of paragraphs) {
     const p = $(el);
-    const rawTitle = plainText(p.find("strong").first().text());
     const lines = (p.html() ?? "")
       .split(/<br\s*\/?>/i)
       .map((chunk) => plainText(load(chunk, null, false).text()))
@@ -70,6 +80,7 @@ export const parseKaarre = (raw: KaarreRawSnapshot, site: KaarreSite): ProviderB
     if (rows.length === 0) {
       continue; // notes (ticket sales, hashtags)
     }
+    const rawTitle = titleOf(plainText(p.find("strong").first().text()), lines);
     if (!rawTitle) {
       unreadable += rows.length;
       continue;

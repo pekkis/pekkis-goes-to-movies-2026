@@ -75,6 +75,28 @@ describe("parseKaarre", () => {
     expect(coffee?.unmappedLabels).toEqual(["note:kahvitarjoilu"]);
   });
 
+  it("reads a plain title above the rows, past a teaser and a note (2026-12-21)", () => {
+    const html = `<h2>Elokuvateatteri Kaarteen viikon elokuvaesitysten esitysajat</h2>
+      <p>BILLIE MAAILMOJEN V&Auml;LISS&Auml; (dub.)<br />Su 20.12. klo 15<br />La 2.1. klo 15.30<br />
+        Ik&auml;raja K7, liput 10 &euro;, kesto 1 h 49 min</p>
+      <p>Jouluinen Event Cinema -n&auml;yt&ouml;s!<br />P&Auml;HKIN&Auml;NS&Auml;RKIJ&Auml; -baletti&nbsp;<br />
+        (Hamburg ballett / Tshaikovski)<br />Su 20.12. klo 18<br />Ei ik&auml;rajaa, liput 23 &euro;, kesto 2 h</p>
+      <p>La 19.12. klo 16</p>`;
+    const result = parseKaarre(snapshot({ html, from: "2026-12-19" }), SITE);
+    expect(result.listings[0]).toMatchObject({
+      title: { fi: "BILLIE MAAILMOJEN VÄLISSÄ" },
+      runtimeMinutes: 109,
+    });
+    expect(result.listings[1]?.title.fi).toMatch(/^PÄHKINÄNSÄRKIJÄ/);
+    expect(result.screenings.map((s) => s.startsAt)).toEqual([
+      "2026-12-20T15:00:00+02:00",
+      "2026-12-20T18:00:00+02:00",
+      "2027-01-02T15:30:00+02:00",
+    ]);
+    // A row with no line above it has no title.
+    expect(result.warnings.map((w) => w.message)).toEqual([expect.stringMatching(/^1 /)]);
+  });
+
   it("warns about a row whose weekday fits no date", () => {
     const broken = HTML.replace("Pe 9.10. klo 18", "La 9.10. klo 18");
     const result = parseKaarre(snapshot({ html: broken }), SITE);

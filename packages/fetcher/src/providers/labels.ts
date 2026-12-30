@@ -84,6 +84,9 @@ export const LABELS: Record<string, LabelRule> = {
   "Viimeinen näytös": { tags: ["last-screening"] },
   "Viimeinen esitys": { tags: ["last-screening"] },
   "Viimeiset näytökset": { tags: ["last-screening"] },
+  "Viimeiset esitykset": { tags: ["last-screening"] },
+  // A re-run by request (Kino Visio, 2026-12-30).
+  Toiveuusinta: {},
   // Kino Pirtti (2026-10-27); Finnkino's attribute of the same name is in its own table.
   Klassikko: { tags: ["classic"] },
   // Audience
@@ -119,6 +122,8 @@ export const LABELS: Record<string, LabelRule> = {
   "Ooppera & Baletti": { tags: ["event-cinema"], event: true },
   Konsertti: { tags: ["event-cinema"], event: true },
   Tapahtuma: { event: true },
+  // "Other events": a New Year's show on stage (Kino Marilyn, 2026-12-30).
+  "Muut tapahtumat": { event: true },
   // A programme of short films as one screening (Cinema Niagara, 2026-12-12), or a day of
   // them, each film named after the prefix (Kino Laika, 2026-12-13): not on TMDB.
   Lyhytelokuvamaraton: { event: true },
