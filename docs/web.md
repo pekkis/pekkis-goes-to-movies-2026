@@ -235,7 +235,7 @@ When a name brings several films, the page lists each with its original title wh
   - a wide search is heavy. Seven days around Helsinki is about 3 MB of HTML, because the screenings are rendered and also passed to the island as props. nginx's gzip brings it to roughly a twentieth. Trimming the island's props or rendering only the first part would help.
 
 - **Typecheck:** `astro check` doesn't support TypeScript 7. `tsc` checks the `.ts`/`.tsx` files (`src/env.d.ts` declares `*.astro` modules), and the `.astro` templates themselves go unchecked.
-- **Formatting and linting:** oxfmt doesn't format `.astro` files. oxlint does check their frontmatter.
+- **Formatting and linting:** oxfmt formats `.astro` files (since 0.85, 2026-12-30); oxlint checks their frontmatter.
 
 ## Next
 

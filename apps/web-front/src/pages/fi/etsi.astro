@@ -13,22 +13,20 @@ const page = await loadFilmSearchPage(Astro.locals.api, Astro.url.searchParams);
 <Base title={page.q ? fi.filmSearchFor(page.q) : fi.filmSearch}>
   <h1 class={sprinkles({ marginBottom: "sm" })}>{fi.filmSearch}</h1>
   <FilmSearchBox client:idle initial={page.raw} />
-  {
-    !page.q ? (
-      <p>{fi.filmSearchTooShort}</p>
-    ) : page.hits.length === 0 ? (
-      <p>{fi.filmSearchNone(page.q)}</p>
-    ) : (
-      <ul role="list" class={sprinkles({ display: "grid", gap: "sm" })}>
-        {page.hits.map((hit) => (
-          <li>
-            <a href={hitPath(hit)}>{hit.film.title}</a>
-            {hitDetail(hit) && <span> · {hitDetail(hit)}</span>}
-            <br />
-            <span>{hitWhen(hit)}</span>
-          </li>
-        ))}
-      </ul>
-    )
-  }
+  {!page.q ? (
+    <p>{fi.filmSearchTooShort}</p>
+  ) : page.hits.length === 0 ? (
+    <p>{fi.filmSearchNone(page.q)}</p>
+  ) : (
+    <ul role="list" class={sprinkles({ display: "grid", gap: "sm" })}>
+      {page.hits.map((hit) => (
+        <li>
+          <a href={hitPath(hit)}>{hit.film.title}</a>
+          {hitDetail(hit) && <span> · {hitDetail(hit)}</span>}
+          <br />
+          <span>{hitWhen(hit)}</span>
+        </li>
+      ))}
+    </ul>
+  )}
 </Base>

@@ -21,31 +21,33 @@ const placeName = page.place?.kind === "city" ? page.place.name : fi.myLocation;
   <SearchForm page={page}>
     <LocateButton slot="locate" client:idle />
   </SearchForm>
-  {
-    page.state === "start" ? (
-      <p>{fi.startHint}</p>
-    ) : (
-      <>
-        {page.place && (
-          <p class={sprinkles({ marginBottom: "sm" })}>{fi.around(placeName, fi.km(page.params.radiusKm))}</p>
-        )}
-        {page.params.film && (
-          <p class={sprinkles({ marginBottom: "sm" })}>
-            {page.films.length
-              ? `${fi.filmsFound}: ${page.films.map(foundFilmLabel).join(", ")}`
-              : fi.noFilmFound(page.params.film)}
-          </p>
-        )}
-        {page.films.length > 1 && <p class={sprinkles({ marginBottom: "sm" })}>{fi.filmsFoundFuzzy}</p>}
-        <SearchResults
-          client:idle
-          screenings={page.screenings}
-          distances={page.distances}
-          providers={page.providers}
-          selection={toProps(selectionFromParams(Astro.url.searchParams))}
-          now={Astro.locals.now.toString()}
-        />
-      </>
-    )
-  }
+  {page.state === "start" ? (
+    <p>{fi.startHint}</p>
+  ) : (
+    <>
+      {page.place && (
+        <p class={sprinkles({ marginBottom: "sm" })}>
+          {fi.around(placeName, fi.km(page.params.radiusKm))}
+        </p>
+      )}
+      {page.params.film && (
+        <p class={sprinkles({ marginBottom: "sm" })}>
+          {page.films.length
+            ? `${fi.filmsFound}: ${page.films.map(foundFilmLabel).join(", ")}`
+            : fi.noFilmFound(page.params.film)}
+        </p>
+      )}
+      {page.films.length > 1 && (
+        <p class={sprinkles({ marginBottom: "sm" })}>{fi.filmsFoundFuzzy}</p>
+      )}
+      <SearchResults
+        client:idle
+        screenings={page.screenings}
+        distances={page.distances}
+        providers={page.providers}
+        selection={toProps(selectionFromParams(Astro.url.searchParams))}
+        now={Astro.locals.now.toString()}
+      />
+    </>
+  )}
 </Base>

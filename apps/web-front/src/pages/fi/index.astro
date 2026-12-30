@@ -20,21 +20,44 @@ const cities = citiesOf(venues);
 <Base title={fi.siteName}>
   <p class={sprinkles({ marginBottom: "md" })}>{fi.tagline}</p>
   <FilmSearchBox client:idle />
-  <p class={sprinkles({ marginBottom: "lg" })}><a href="/fi/haku">{fi.searchTitle} →</a></p>
+  <p class={sprinkles({ marginBottom: "lg" })}>
+    <a href="/fi/haku">{fi.searchTitle} →</a>
+  </p>
 
   <h1 class={sprinkles({ marginBottom: "sm" })}>{fi.newFilms}</h1>
   <p class={sprinkles({ marginBottom: "md" })}>{fi.newFilmsIntro}</p>
   <h2 class={sprinkles({ marginBottom: "sm" })}>{fi.comingThisWeek}</h2>
-  {films.coming.length ? <FilmGrid films={films.coming.map((o) => ({ film: o.film, note: openingNote(o) }))} /> : <p class={sprinkles({ marginBottom: "lg" })}>{fi.noNewFilms}</p>}
+  {films.coming.length ? (
+    <FilmGrid films={films.coming.map((o) => ({ film: o.film, note: openingNote(o) }))} />
+  ) : (
+    <p class={sprinkles({ marginBottom: "lg" })}>{fi.noNewFilms}</p>
+  )}
   <h2 class={sprinkles({ marginBottom: "sm" })}>{fi.openedThisWeek}</h2>
-  {films.opened.length ? <FilmGrid films={films.opened.map((o) => ({ film: o.film, note: openingNote(o) }))} /> : <p class={sprinkles({ marginBottom: "lg" })}>{fi.noNewFilms}</p>}
+  {films.opened.length ? (
+    <FilmGrid films={films.opened.map((o) => ({ film: o.film, note: openingNote(o) }))} />
+  ) : (
+    <p class={sprinkles({ marginBottom: "lg" })}>{fi.noNewFilms}</p>
+  )}
 
   <h2 class={sprinkles({ marginBottom: "sm" })}>{fi.reruns}</h2>
   <p class={sprinkles({ marginBottom: "md" })}>{fi.rerunsIntro}</p>
-  {films.reruns.length ? <FilmGrid films={films.reruns.map((c) => ({ film: c.film, note: fi.nextShowing(formatShortDay(c.nextShowing)) }))} /> : <p class={sprinkles({ marginBottom: "lg" })}>{fi.noReruns}</p>}
+  {films.reruns.length ? (
+    <FilmGrid
+      films={films.reruns.map((c) => ({
+        film: c.film,
+        note: fi.nextShowing(formatShortDay(c.nextShowing)),
+      }))}
+    />
+  ) : (
+    <p class={sprinkles({ marginBottom: "lg" })}>{fi.noReruns}</p>
+  )}
 
   <h2 class={sprinkles({ marginBottom: "md" })}>{fi.cities}</h2>
   <ul role="list" class={sprinkles({ display: "flex", flexWrap: "wrap", gap: "sm" })}>
-    {cities.map((c) => <li><a href={`/fi/kaupungit/${c.slug}`}>{c.name}</a></li>)}
+    {cities.map((c) => (
+      <li>
+        <a href={`/fi/kaupungit/${c.slug}`}>{c.name}</a>
+      </li>
+    ))}
   </ul>
 </Base>

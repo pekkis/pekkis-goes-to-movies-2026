@@ -16,6 +16,11 @@ const cities = citiesOf(venues);
   <h1 class={sprinkles({ marginBottom: "sm" })}>{fi.cities}</h1>
   <p class={sprinkles({ marginBottom: "md" })}>{fi.citiesIntro(cities.length)}</p>
   <ul role="list" class={sprinkles({ display: "flex", flexWrap: "wrap", gap: "sm" })}>
-    {cities.map((c) => <li><a href={`/fi/kaupungit/${c.slug}`}>{c.name}</a> ({fi.venueCount(counts.get(c.name)?.length ?? 0)})</li>)}
+    {cities.map((c) => (
+      <li>
+        <a href={`/fi/kaupungit/${c.slug}`}>{c.name}</a> (
+        {fi.venueCount(counts.get(c.name)?.length ?? 0)})
+      </li>
+    ))}
   </ul>
 </Base>

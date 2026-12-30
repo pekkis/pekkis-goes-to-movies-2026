@@ -5,7 +5,7 @@
 # together with devEngines in package.json (Dependabot opens the PRs; .github/dependabot.yml).
 FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS build
 # pnpm pinned to the repo's packageManager; installed with npm outside the project.
-RUN npm install --global pnpm@12.29.0
+RUN npm install --global pnpm@12.31.0
 WORKDIR /repo
 
 # Manifests first, so dependency layers are cached until they change.
