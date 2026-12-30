@@ -34,7 +34,9 @@ const canonical = new URL(Astro.url.pathname, SITE_URL || Astro.site || Astro.ur
           paddingY: "md",
         })}
       >
-        <a class={css.brand} href="/fi/">{fi.siteName}</a>
+        <a class={css.brand} href="/fi/">
+          {fi.siteName}
+        </a>
         <nav class={sprinkles({ display: "flex", gap: "md" })}>
           <a href="/fi/">{fi.frontPage}</a>
           <a href="/fi/haku">{fi.search}</a>
@@ -43,10 +45,14 @@ const canonical = new URL(Astro.url.pathname, SITE_URL || Astro.site || Astro.ur
           <a href="/fi/erikoisnaytokset">{fi.specials}</a>
         </nav>
       </header>
-      <main class={css.main}><slot /></main>
+      <main class={css.main}>
+        <slot />
+      </main>
       <footer class={css.footer}>
         <p>{fi.sourceNote}</p>
-        <p class={sprinkles({ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "sm" })}>
+        <p
+          class={sprinkles({ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "sm" })}
+        >
           <a href="https://www.themoviedb.org/">
             <img src="/tmdb-logo.svg" alt="TMDB" width="110" height="14" />
           </a>

@@ -23,28 +23,25 @@ const cities = citiesOf(venues);
     aria-label={fi.mapLabel}
     data-venues={JSON.stringify(venuesToGeoJson(venues))}
     hidden
-  >
-  </div>
+  ></div>
   <h2 class={sprinkles({ marginBottom: "sm" })}>{fi.venuesByCity}</h2>
   <dl>
-    {
-      cities.map((c) => (
-        <>
-          <dt class={sprinkles({ marginTop: "sm" })}>
-            <a href={`/fi/kaupungit/${citySlug(c.name)}`}>{c.name}</a>
-          </dt>
-          <dd>
-            <ul role="list" class={sprinkles({ display: "flex", flexWrap: "wrap", gap: "md" })}>
-              {(byCity.get(c.name) ?? []).map((v) => (
-                <li>
-                  <a href={venuePath(v)}>{v.name}</a>
-                </li>
-              ))}
-            </ul>
-          </dd>
-        </>
-      ))
-    }
+    {cities.map((c) => (
+      <>
+        <dt class={sprinkles({ marginTop: "sm" })}>
+          <a href={`/fi/kaupungit/${citySlug(c.name)}`}>{c.name}</a>
+        </dt>
+        <dd>
+          <ul role="list" class={sprinkles({ display: "flex", flexWrap: "wrap", gap: "md" })}>
+            {(byCity.get(c.name) ?? []).map((v) => (
+              <li>
+                <a href={venuePath(v)}>{v.name}</a>
+              </li>
+            ))}
+          </ul>
+        </dd>
+      </>
+    ))}
   </dl>
   <script>
     import { mountVenueMap } from "../../lib/map/venue-map.ts";

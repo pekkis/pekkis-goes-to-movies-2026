@@ -16,7 +16,9 @@ const page = await loadVenuePage(
   Astro.params.venue ?? "",
   Astro.url.searchParams.get("date"),
 );
-if (!page) {Astro.response.status = 404;}
+if (!page) {
+  Astro.response.status = 404;
+}
 const venue = page?.venue;
 const website = safeHref(venue?.url ?? venue?.provider.homepage);
 const address = [venue?.address, [venue?.postalCode, venue?.city].filter(Boolean).join(" ")]
@@ -24,39 +26,55 @@ const address = [venue?.address, [venue?.postalCode, venue?.city].filter(Boolean
   .join(", ");
 ---
 
-{
-  page && venue ? (
-    <Base title={`${venueLabel(venue)} – ${formatDay(page.date)}`} description={`${venue.name}, ${venue.city}: ${fi.films(groupByFilm(page.screenings).length)} ${formatDay(page.date)}.`}>
-      <h1>{venue.name}</h1>
-      <p class={sprinkles({ marginBottom: "md" })}>
-        {address}
-        {venue.geo && <> · <a href={osmUrl(venue.geo)}>{fi.showOnMap}</a></>}
-        {website && <> · <a href={website} rel="external">{fi.cinemaWebsite}</a></>}
-        {" · "}<a href={`/fi/kaupungit/${citySlug(venue.city)}`}>{venue.city}</a>
-      </p>
-      <p class={sprinkles({ marginBottom: "md" })}>
-        {formatDay(page.date)} · {fi.films(groupByFilm(page.screenings).length)}
-      </p>
-      <p class={sprinkles({ marginBottom: "md" })}>
-        {venue.updatedAt ? fi.updatedAt(formatMoment(venue.updatedAt)) : fi.neverUpdated}
-      </p>
-      {venue.lastCheck?.status === "failed" && (
-        <p role="status" class={sprinkles({ marginBottom: "md" })}><strong>{fi.sourceDown(formatMoment(venue.lastCheck.checkedAt))}</strong></p>
+{page && venue ? (
+  <Base
+    title={`${venueLabel(venue)} – ${formatDay(page.date)}`}
+    description={`${venue.name}, ${venue.city}: ${fi.films(groupByFilm(page.screenings).length)} ${formatDay(page.date)}.`}
+  >
+    <h1>{venue.name}</h1>
+    <p class={sprinkles({ marginBottom: "md" })}>
+      {address}
+      {venue.geo && (
+        <>
+          {" "}
+          · <a href={osmUrl(venue.geo)}>{fi.showOnMap}</a>
+        </>
       )}
-      <DateNav date={page.date} />
-      {
-        page.screenings.length ? (
-          <VenueProgramme client:idle screenings={page.screenings} now={Astro.locals.now.toString()} />
-        ) : (
-          <p>{fi.noScreenings}</p>
-        )
-      }
-    </Base>
-  ) : (
-    <Base title={fi.venueNotFound}>
-      <h1>{fi.venueNotFound}</h1>
-      <p><a href="/fi/">{fi.cities}</a></p>
-    </Base>
-  )
-}
-
+      {website && (
+        <>
+          {" "}
+          ·{" "}
+          <a href={website} rel="external">
+            {fi.cinemaWebsite}
+          </a>
+        </>
+      )}
+      {" · "}
+      <a href={`/fi/kaupungit/${citySlug(venue.city)}`}>{venue.city}</a>
+    </p>
+    <p class={sprinkles({ marginBottom: "md" })}>
+      {formatDay(page.date)} · {fi.films(groupByFilm(page.screenings).length)}
+    </p>
+    <p class={sprinkles({ marginBottom: "md" })}>
+      {venue.updatedAt ? fi.updatedAt(formatMoment(venue.updatedAt)) : fi.neverUpdated}
+    </p>
+    {venue.lastCheck?.status === "failed" && (
+      <p role="status" class={sprinkles({ marginBottom: "md" })}>
+        <strong>{fi.sourceDown(formatMoment(venue.lastCheck.checkedAt))}</strong>
+      </p>
+    )}
+    <DateNav date={page.date} />
+    {page.screenings.length ? (
+      <VenueProgramme client:idle screenings={page.screenings} now={Astro.locals.now.toString()} />
+    ) : (
+      <p>{fi.noScreenings}</p>
+    )}
+  </Base>
+) : (
+  <Base title={fi.venueNotFound}>
+    <h1>{fi.venueNotFound}</h1>
+    <p>
+      <a href="/fi/">{fi.cities}</a>
+    </p>
+  </Base>
+)}

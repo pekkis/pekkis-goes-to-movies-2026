@@ -19,32 +19,37 @@ const page = await loadFilmPage(
 if (page?.kind === "redirect") {
   return Astro.redirect(`${page.path}${Astro.url.search}`, 301);
 }
-if (!page) {Astro.response.status = 404;}
+if (!page) {
+  Astro.response.status = 404;
+}
 ---
 
-{
-  page ? (
-    <Base title={`${page.film.title} – ${formatDay(page.date)}`} description={page.film.overview.fi ?? undefined}>
-      <FilmHead film={page.film} />
-      <h2 class={sprinkles({ marginBottom: "sm" })}>{fi.screeningsByDay}</h2>
-      <FilmDays client:idle days={page.days} date={page.date} search={Astro.url.search} />
-      {page.screenings.length ? (
-        <SearchResults
-          client:idle
-          screenings={page.screenings}
-          distances={{}}
-          providers={page.providers}
-          selection={toProps(selectionFromParams(Astro.url.searchParams))}
-          now={Astro.locals.now.toString()}
-        />
-      ) : (
-        <p>{fi.noScreeningsOn(formatDay(page.date))}</p>
-      )}
-    </Base>
-  ) : (
-    <Base title={fi.filmNotFound}>
-      <h1>{fi.filmNotFound}</h1>
-      <p><a href="/fi/haku">{fi.searchTitle}</a></p>
-    </Base>
-  )
-}
+{page ? (
+  <Base
+    title={`${page.film.title} – ${formatDay(page.date)}`}
+    description={page.film.overview.fi ?? undefined}
+  >
+    <FilmHead film={page.film} />
+    <h2 class={sprinkles({ marginBottom: "sm" })}>{fi.screeningsByDay}</h2>
+    <FilmDays client:idle days={page.days} date={page.date} search={Astro.url.search} />
+    {page.screenings.length ? (
+      <SearchResults
+        client:idle
+        screenings={page.screenings}
+        distances={{}}
+        providers={page.providers}
+        selection={toProps(selectionFromParams(Astro.url.searchParams))}
+        now={Astro.locals.now.toString()}
+      />
+    ) : (
+      <p>{fi.noScreeningsOn(formatDay(page.date))}</p>
+    )}
+  </Base>
+) : (
+  <Base title={fi.filmNotFound}>
+    <h1>{fi.filmNotFound}</h1>
+    <p>
+      <a href="/fi/haku">{fi.searchTitle}</a>
+    </p>
+  </Base>
+)}

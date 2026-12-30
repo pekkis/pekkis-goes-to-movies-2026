@@ -219,7 +219,7 @@ packages/backend/               @pgtm/backend: PostgreSQL (Kysely), ingest, sear
 
 - **Node 26, managed by pnpm:** `devEngines.runtime` in `package.json` pins it, and pnpm downloads it for every script (`pnpm pull`, `pnpm test`, …), whatever `node` your shell has. Docker uses the same Node, pinned by version and digest (`node:26.15.1-alpine3.24@sha256:…`); Postgres too. Bump them with `devEngines`; Dependabot opens PRs for newer images and GitHub Actions (`.github/dependabot.yml`; the workflow's Postgres image is kept in step with `compose.yaml` by hand), and nothing updates without a merge.
 - **pnpm 12**, configured in `pnpm-workspace.yaml`:
-  - `minimumReleaseAge` 1 day; `minimumReleaseAgeExclude` lets in exact versions sooner, each with its reason (only with the maintainer's approval: `node@26.15.1`, a security release)
+  - `minimumReleaseAge` 1 day; `minimumReleaseAgeExclude` may let in an exact version sooner, with its reason (only with the maintainer's approval: a security release)
   - `trustPolicy: no-downgrade`
   - `blockExoticSubdeps`
   - `strictDepBuilds`
@@ -234,10 +234,10 @@ packages/backend/               @pgtm/backend: PostgreSQL (Kysely), ingest, sear
   - `zod` v4, `ky`, `p-queue`;
   - `cheerio` (HTML sources);
   - `playwright` (Finnkino token, and `design:render` at the root; the installed Chrome);
-  - `mermaid` (root dev dependency: `design:render` draws design documents' diagrams offline);
+  - `mermaid` 12 (root dev dependency: `design:render` draws design documents' diagrams offline; 13 draws the journeys tiny and off-theme, 2026-12-30);
   - `kysely` + `pg` (+ `kysely-codegen`);
   - `hono` + `@hono/zod-openapi` + `@scalar/hono-api-reference`;
   - `tsdown` (Docker bundle only);
   - website: `astro` (+ `@astrojs/node`, `@astrojs/react`), `react`, `@vanilla-extract/*` (css, vite-plugin, sprinkles, recipes, dynamic), `hono/client`, `jotai` (shared client state), `maplibre-gl` (the map page only, with OpenFreeMap tiles). Interactive and live UI is React islands, rendered on the server first and hydrated `client:idle`; no hand-written DOM scripts for UI (the map excepted).
-- **Website caveats:** `astro check` does not support TypeScript 7 yet, so `tsc` checks the `.ts`/`.tsx` files and `.astro` files stay thin. oxlint checks `.astro` frontmatter; oxfmt does not format `.astro` files.
+- **Website caveats:** `astro check` does not support TypeScript 7 yet, so `tsc` checks the `.ts`/`.tsx` files and `.astro` files stay thin. oxlint checks `.astro` frontmatter; oxfmt formats `.astro` files (since 0.85).
 - **No general utility library** (remeda, lodash, es-toolkit). Node 26's built-ins cover what the code needs (see development.md).
