@@ -5,7 +5,7 @@ import {
   type Screening,
   type Warning,
 } from "@pgtm/model";
-import { dateWindow, helsinkiShowTime, nearestDate } from "@pgtm/model/time";
+import { dateWindow, helsinkiShowTime, nearestDate, recentPastDate } from "@pgtm/model/time";
 import { load } from "cheerio";
 import { COMMON_TITLE_PREFIXES, splitTitlePrefix, splitVersion } from "../labels.ts";
 import { byStartThenId, finnishRating, plainText, slugify } from "../parsing.ts";
@@ -80,9 +80,13 @@ export const parseKinoYlari = (raw: KinoYlariRawSnapshot, site: KinoYlariSite): 
     const age = (titleAge?.[2] ?? after.match(AGE)?.[1])?.toUpperCase();
     const rating = age && age !== "K?" ? finnishRating(age) : undefined;
     const unmapped = age && age !== "K?" && !rating ? [`rating:${age}`] : [];
+    const onItsWeekday = (d: string | undefined) =>
+      d !== undefined && WEEKDAYS[Temporal.PlainDate.from(d).dayOfWeek - 1] === m[1]!.toLowerCase();
     const date = nearestDate(Number(m[2]), Number(m[3]), raw.from);
-    const fits =
-      date && WEEKDAYS[Temporal.PlainDate.from(date).dayOfWeek - 1] === m[1]!.toLowerCase();
+    const fits = onItsWeekday(date);
+    if (!fits && onItsWeekday(recentPastDate(Number(m[2]), Number(m[3]), raw.from))) {
+      continue; // over a month old, still on the page (2026-12-21)
+    }
     const start =
       date &&
       fits &&

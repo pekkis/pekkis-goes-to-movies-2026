@@ -27,9 +27,13 @@ const ROW =
   /^(ma|ti|ke|to|pe|la|su)\s+(\d{1,2})\.(\d{1,2})\.?\s+klo\s+(\d{1,2})[.:](\d{2})\s*(.*)$/i;
 const ROWISH = /^(ma|ti|ke|to|pe|la|su)\s+\d/i;
 const RUNTIME = /Kesto:\s*(\d+)\s*h\s*(\d+)\s*min/i;
-const AGE = /Ikäraja:\s*(S|K-?\d{1,2})\b/i;
-const PRICE = /Liput\s*:\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*€/i;
-const DUBBED = /^puhuttu suomeksi$/i;
+const AGE = /^(S|K-?\d{1,2})$/i;
+/** "Liput: 16 €", "Liput: 17 € / 3D": the 3D screenings' price. */
+const PRICE = /Liput\s*:\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*€(\s*\/\s*3D\b)?/i;
+/** "puhuttu suomeksi", "suomeksi puhuttu piirroselokuva". */
+const DUBBED = /^(?:puhuttu suomeksi|suomeksi puhuttu)\b/i;
+/** "viimeinen esitys": one of the rows, the last; "viimeiset esitykset": all of them. */
+const ONE_LAST = /^viimeinen\b/i;
 
 /** Pure: the front page + site config -> normalized batch. */
 export const parseKinoRio = (raw: KinoRioRawSnapshot, site: KinoRioSite): ProviderBatch => {
@@ -42,49 +46,49 @@ export const parseKinoRio = (raw: KinoRioRawSnapshot, site: KinoRioSite): Provid
   const listings = new Map<string, FilmListing>();
   const screenings = new Map<string, Screening>();
 
-  // One block per film between the separators; blocks without a list are not films.
-  const blocks = raw.html
-    .split(/<hr\b[^>]*>/i)
-    .map((chunk) => load(chunk, null, false))
-    .filter((b) => b("li").length > 0);
+  const $ = load(raw.html);
+  const blocks = $("article.kr-front-movie").toArray();
   if (blocks.length === 0) {
     warnings.push({ code: "invalid-response", message: "No film blocks on the front page" });
   }
   let unreadable = 0;
-  for (const $ of blocks) {
-    const rawTitle = $("p strong")
-      .toArray()
-      .map((el) => plainText($(el).text()))
-      .find((t) => t && !/^Lue lisää$/i.test(t) && !DUBBED.test(t));
-    const lines = $("li")
-      .toArray()
-      .map((el) => plainText($(el).text()));
-    const notes = $("p")
-      .toArray()
-      .map((el) => plainText($(el).text()));
-    const facts = lines.join(" ");
+  for (const el of blocks) {
+    const texts = (selector: string) =>
+      $(el)
+        .find(selector)
+        .toArray()
+        .map((e) => plainText($(e).text()))
+        .filter(Boolean);
+    const rawTitle = plainText($(el).find("h2").first().text());
+    const lines = texts(".kr-shows li").filter((l) => ROWISH.test(l));
+    const notes = texts(".kr-extra p, .kr-front-note p");
+    const facts = texts(".kr-front-facts > div").join(" ");
     const duration = facts.match(RUNTIME);
     const runtime = duration ? Number(duration[1]) * 60 + Number(duration[2]) : 0;
-    const age = facts.match(AGE)?.[1]?.toUpperCase().replace("-", "");
+    // The rating is a symbol among the content warnings ("Väkivalta").
+    const age = $(el)
+      .find(".kr-symbols a")
+      .toArray()
+      .map((a) => $(a).attr("aria-label") ?? "")
+      .find((label) => AGE.test(label))
+      ?.toUpperCase()
+      .replace("-", "");
     const rating = age ? finnishRating(age) : undefined;
     const unmapped = age && !rating ? [`rating:${age}`] : [];
-    const price = toCents(facts.match(PRICE)?.[1], { zeroIsFree: false });
+    const priced = facts.match(PRICE);
+    const price = toCents(priced?.[1], { zeroIsFree: false });
     const dubbed = notes.some((n) => DUBBED.test(n));
     // Block notes the label table knows are kept as labels. Only "viimeiset näytökset"
-    // speaks of every row listed; "Suomen ensi-ilta" is the film's, not each row's.
+    // speaks of the rows listed; "Suomen ensi-ilta" is the film's, not each row's.
     const known = notes.filter((n) => findLabel(n, LABELS));
-    const lastRows = labelEffects(known.map((n) => findLabel(n, LABELS))).tags.includes(
-      "last-screening",
-    );
+    const last = known.find((n) => findLabel(n, LABELS)?.tags?.includes("last-screening"));
+    const lastRows = last === undefined ? [] : ONE_LAST.test(last) ? lines.slice(-1) : lines;
     if (!rawTitle) {
-      unreadable += lines.filter((l) => ROWISH.test(l)).length;
+      unreadable += lines.length;
       continue;
     }
     const { title: unprefixed, rule, label } = splitTitlePrefix(rawTitle, prefixRules);
     const effects = labelEffects([rule]);
-    const tags = [
-      ...new Set([...effects.tags, ...(lastRows ? (["last-screening"] as const) : [])]),
-    ];
     const labels: RawLabel[] = [
       ...(label ? [{ source: "title.prefix", text: label }] : []),
       ...known.map((note) => ({ source: "block.note", text: note })),
@@ -93,7 +97,7 @@ export const parseKinoRio = (raw: KinoRioRawSnapshot, site: KinoRioSite): Provid
     const filmKey = slugify(title);
     const listingId = makeId(P, "film", filmKey);
 
-    for (const line of lines.filter((l) => ROWISH.test(l))) {
+    for (const line of lines) {
       const m = line.match(ROW);
       const date = m ? nearestDate(Number(m[2]), Number(m[3]), raw.from) : undefined;
       const fits =
@@ -140,11 +144,20 @@ export const parseKinoRio = (raw: KinoRioRawSnapshot, site: KinoRioSite): Provid
         listingId,
         startsAt: start.startsAt,
         businessDate: start.businessDate,
-        presentation: { projection: "digital", dimension: version.dimension ?? "2d", formats: [] },
+        presentation: {
+          projection: "digital",
+          dimension: version.dimension ?? (priced?.[2] ? "3d" : "2d"),
+          formats: [],
+        },
         audio: audio ? [audio] : [],
         ...((version.dubbed !== undefined || dubbed) && { dubbed: version.dubbed ?? dubbed }),
         subtitles: { kind: "unknown" },
-        tags,
+        tags: [
+          ...new Set([
+            ...effects.tags,
+            ...(lastRows.includes(line) ? (["last-screening"] as const) : []),
+          ]),
+        ],
         series: effects.series,
         availability: "unknown",
         ...(price !== undefined && { price: { amountCents: price, currency: "EUR" as const } }),

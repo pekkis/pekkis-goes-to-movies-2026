@@ -385,6 +385,10 @@ describe("the shared label table", () => {
       tags: ["classic"],
     });
     expect(findLabel("Erikoisnäytös", LABELS)).toEqual({});
+    // Kino Rio, Kino Visio, Kino Marilyn (2026-12-30).
+    expect(findLabel("viimeiset esitykset", LABELS)).toEqual({ tags: ["last-screening"] });
+    expect(findLabel("toiveuusinta!", LABELS)).toEqual({});
+    expect(findLabel("Muut tapahtumat", LABELS)).toEqual({ event: true });
   });
 
   it("merges rules: lists deduplicated, single facts from the last rule that states one", () => {

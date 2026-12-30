@@ -20,6 +20,8 @@ it.each([
   ["Kurdish", "ku"],
   // Kino Myyri (2026-12-18).
   ["sinhala", "si"],
+  // Misspelt "espanja" (Kino Engel, 2026-12-30).
+  ["epanja", "es"],
   ["albania", "sq"],
   // The genitive (Kino Myyri, 2026-10-30).
   ["saksan", "de"],

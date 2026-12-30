@@ -98,4 +98,15 @@ describe("parseAlatalo: Elokuvateatteri Huvimylly", () => {
       { venue: "raahe", at: "2026-11-01T18:00:00+02:00", title: "Lapin Sota", rating: "K-16" },
     ]);
   });
+
+  it("reads a marker closed by an en dash: -k12/9– (2026-12-30)", () => {
+    const html = fixture("huvimylly-etusivu.html").replace(/-k16[^<]*/i, "-k12/9–");
+    expect(html).toContain("–");
+    const result = parseAlatalo(snapshot(html), HUVIMYLLY);
+    expect(
+      titled(result)
+        .filter((s) => s.title === "Lapin Sota")
+        .map((s) => s.rating),
+    ).toEqual(["K-12", "K-12"]);
+  });
 });

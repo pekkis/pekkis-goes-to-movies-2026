@@ -34,6 +34,8 @@ export const BIOPALLAS_SITES: BioPallasSite[] = defineSites(BioPallasSite, [
       },
     ],
     titlePrefixes: {
+      // "A preview in Karjaa", the cinema's own town (2026-12-30).
+      "Ennakkoensi-ilta Karjaalla": { tags: ["preview"] },
       // A misspelt "På svenska" under the title (2026-12-17).
       "På Svesnska": { audio: "sv", dubbed: true },
     },

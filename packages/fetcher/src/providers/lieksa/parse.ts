@@ -9,7 +9,14 @@ import {
 import { dateWindow, helsinkiShowTime, nearestDate } from "@pgtm/model/time";
 import { load } from "cheerio";
 import { own } from "../../lib/records.ts";
-import { COMMON_TITLE_PREFIXES, splitTitlePrefix, splitVersion } from "../labels.ts";
+import {
+  COMMON_TITLE_PREFIXES,
+  findLabel,
+  LABELS,
+  labelEffects,
+  splitTitlePrefix,
+  splitVersion,
+} from "../labels.ts";
 import { byStartThenId, finnishRating, plainText, slugify, toCents } from "../parsing.ts";
 import { providerOf, toVenue } from "../sites.ts";
 import type { LieksaRawSnapshot } from "./fetch.ts";
@@ -104,7 +111,9 @@ export const parseLieksa = (raw: LieksaRawSnapshot, site: LieksaSite): ProviderB
       const unmapped = [...iconUnmapped];
       const note = m[6]?.toLowerCase();
       const noteRule = note ? own(NOTES, note) : undefined;
-      if (note && !noteRule) {
+      // "viimeinen näytös" (2026-12-30): the shared table knows the ordinary labels.
+      const sharedRule = note && !noteRule ? findLabel(note, LABELS) : undefined;
+      if (note && !noteRule && !sharedRule) {
         unmapped.push(`note:${m[6]}`);
       }
       if (!listings.has(listingId)) {
@@ -120,6 +129,7 @@ export const parseLieksa = (raw: LieksaRawSnapshot, site: LieksaSite): ProviderB
           kind: rule?.event ? "event" : "film",
         });
       }
+      const effects = labelEffects([rule, sharedRule]);
       const sourceId = `${filmKey}-${start.startsAt.slice(0, 16).replace(/[-T:]/g, "")}`;
       const id = makeId(P, "show", sourceId);
       screenings.set(id, {
@@ -134,13 +144,14 @@ export const parseLieksa = (raw: LieksaRawSnapshot, site: LieksaSite): ProviderB
         audio: version.audio ? [version.audio] : [],
         ...(version.dubbed !== undefined && { dubbed: version.dubbed }),
         subtitles: noteRule?.subtitles ?? { kind: "unknown" },
-        tags: [...(rule?.tags ?? [])],
-        series: rule?.series ? [rule.series] : [],
-        availability: "unknown",
+        tags: effects.tags,
+        series: effects.series,
+        availability: effects.availability ?? "unknown",
         ...(price !== undefined && { price: { amountCents: price, currency: "EUR" as const } }),
         // Tickets at the door: the page.
         ticketUrl: `${site.homepage}/`,
         unmappedLabels: unmapped,
+        ...(m[6] && { labels: [{ source: "row.note", text: m[6] }] }),
         fetchedAt: raw.fetchedAt,
       });
     }

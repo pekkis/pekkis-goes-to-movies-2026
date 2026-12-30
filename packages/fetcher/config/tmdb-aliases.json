@@ -1353,5 +1353,130 @@
     "tmdb": 423516,
     "title": "Viiru ja Pesonen - paras joulu ikinä",
     "note": "Pettson & Findus – Juligheten (2016): the Finnish title is exact and the runtime close; a Christmas rerun, so the year is outside the window."
+  },
+  "biorex:film:1558": {
+    "tmdb": 1300926,
+    "title": "Angry Birds -elokuva 3",
+    "note": "The Angry Birds Movie 3 (2026), 98 min. TMDB has no Finnish title; runtime equal, Finland among the countries. Other cinemas follow as siblings."
+  },
+  "finnkino:film:HO00000518": {
+    "tmdb": 1300926,
+    "title": "Angry Birds -elokuva 3",
+    "note": "The Angry Birds Movie 3 (2026), 98 min. TMDB has no Finnish title; as biorex:film:1558. One of the three links that let listings without a runtime follow."
+  },
+  "savonkinot:film:162": {
+    "tmdb": 1300926,
+    "title": "Angry Birds -elokuva 3",
+    "note": "The Angry Birds Movie 3 (2026), 98 min. TMDB has no Finnish title; as biorex:film:1558. One of the three links that let listings without a runtime follow."
+  },
+  "finnkino:film:HO00000745": {
+    "tmdb": 1145110,
+    "title": "KING",
+    "note": "King (किंग, 2026-12-23): Finnkino's is in Hindi, 198 min, Bollywood; TMDB's only Hindi film of that name this year."
+  },
+  "cinemantsala:film:1059": {
+    "tmdb": 1702759,
+    "title": "Royal Ballet & Opera 2026/27: Carmen",
+    "note": "The same title and season on TMDB (2026-11-10), which states no runtime."
+  },
+  "cinemaorion:film:955c207c-58d2-4ef0-b13b-b9a491e6badc": {
+    "tmdb": 558582,
+    "title": "First Cow",
+    "note": "First Cow (2020): title exact, 122 vs 122 min, K-12; the 2022 stated is its Finnish premiere's year."
+  },
+  "kinokonepaja:film:67c66117-1f83-47cd-af9b-02d4d1e92491": {
+    "tmdb": 115,
+    "title": "Big Lebowski: Brunssi-näytös",
+    "note": "The Big Lebowski (1998), a brunch screening; the year is stated, 112 vs 117 min."
+  },
+  "kinotapiola:film:amelie": {
+    "tmdb": 194,
+    "title": "Amélie",
+    "note": "Le Fabuleux Destin d'Amélie Poulain (2001), back in Finnish cinemas since 2026-06-09; 121 vs 123 min. Not the animation of 2025 (77 min)."
+  },
+  "kurikankino:film:dyyni-osa-kolme": {
+    "tmdb": 1170608,
+    "title": "Dyyni: Part Three",
+    "note": "Dune: Part Three (2026), Dyyni: Osa kolme; 150 vs 150 min. The title mixes the languages, the address says dyyni-osa-kolme."
+  },
+  "biosavoy:film:jonsson-ligen-wall-enberg": {
+    "tmdb": 1502173,
+    "title": "JÖNSSON LIGEN & WALL ENBERG",
+    "note": "Jönssonligan & Wall Enberg (2026), misspelt."
+  },
+  "kinohuovi:film:asterix-ja-nubian-valtakunta": {
+    "tmdb": 1084728,
+    "title": "ASTERIX JA NUBIAN VALTAKUNTA",
+    "note": "Astérix: Le Royaume de Nubie (2026), Asterix: Nubian valtakunta elsewhere; 85 vs 86 min."
+  },
+  "alatalo:film:avengers": {
+    "tmdb": 1003596,
+    "title": "Avengers",
+    "note": "Avengers: Doomsday (2026): K-12 and in every cinema this week; the programme shortens the title."
+  },
+  "huvimylly:film:avengers": {
+    "tmdb": 1003596,
+    "title": "Avengers",
+    "note": "Avengers: Doomsday (2026): K-12, as alatalo:film:avengers."
+  },
+  "riviera:film:30641": {
+    "tmdb": null,
+    "title": "Twin Peaks: Kausi 2",
+    "note": "The second season of the TV series, not a film."
+  },
+  "biodux:film:angry-birds-pa-svenska": {
+    "tmdb": 1300926,
+    "title": "Angry Birds på svenska",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; the Swedish dub's title line."
+  },
+  "biomarlon:film:angry-birds-elokuva-3": {
+    "tmdb": 1300926,
+    "title": "ANGRY BIRDS -ELOKUVA 3",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; 90 min against 98 is the cinema's rounding (its runtimes are often short), too far for a sibling."
+  },
+  "elavienkuvien:film:angry-birds-elokuva-3": {
+    "tmdb": 1300926,
+    "title": "Angry Birds -elokuva 3",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; its runtime of 90 min is too far from 98 for a sibling."
+  },
+  "elokuvateatterikaarre:film:angry-birds-3-elokuva": {
+    "tmdb": 1300926,
+    "title": "ANGRY BIRDS 3 -elokuva",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; 98 min; the words in another order."
+  },
+  "huvimylly:film:angry-birds": {
+    "tmdb": 1300926,
+    "title": "Angry Birds",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; the title shortened; K-7, touring with this week's new films, as at Movie Company Alatalo."
+  },
+  "julia:film:1879": {
+    "tmdb": 1300926,
+    "title": "Angry Birds Movie 3",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; the title half in English."
+  },
+  "kinoengel:film:angry-birds-movie-3": {
+    "tmdb": 1300926,
+    "title": "Angry Birds Movie 3",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; the title half in English; runtime close."
+  },
+  "kinohamina:film:angry-birds-3-elokuva": {
+    "tmdb": 1300926,
+    "title": "Angry Birds 3- elokuva",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; the words in another order; runtime close."
+  },
+  "kinohuovi:film:angry-birds-3-elokuva": {
+    "tmdb": 1300926,
+    "title": "ANGRY BIRDS 3 -elokuva",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; the words in another order; runtime close."
+  },
+  "kinokellokas:film:379": {
+    "tmdb": 1300926,
+    "title": "Angry Birds -elokuva 3 -elokuva *puhumme suomea!*",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; a doubled \"-elokuva\" and a language note in the title; runtime close."
+  },
+  "marita:film:angry-birds-movie-3": {
+    "tmdb": 1300926,
+    "title": "Angry Birds Movie 3",
+    "note": "The Angry Birds Movie 3 (2026), as biorex:film:1558; the title half in English."
   }
 }
